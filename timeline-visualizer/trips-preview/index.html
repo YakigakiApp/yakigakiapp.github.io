@@ -322,12 +322,14 @@
   }
   #trips:hover { opacity: .85; }
   #note.error { color: var(--danger); }
-  #note { font-size: 11px; color: var(--ink-2); line-height: 1.6; margin: 8px 0 0; }
-  #note button {
+  #note { font-size: 11px; color: var(--ink-2); line-height: 1.6; margin: 4px 0 0; }
+  .only { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 14px; margin-top: 6px; }
+  .only .check { padding: 7px 0; }
+  .only button {
     padding: 0; border: 0; border-bottom: 1px solid var(--line-2);
-    font: inherit; background: none; color: var(--ink-2); cursor: pointer;
+    font: inherit; font-size: 11px; background: none; color: var(--ink-2); cursor: pointer;
   }
-  #note button:hover { color: var(--ink); }
+  .only button:hover { color: var(--ink); }
 
   /* ---- チェックボックス・ラジオ ---- */
 
@@ -684,7 +686,11 @@
         <button type="button" data-pick="365" data-i18n="range.preset365">1年</button>
         <button type="button" data-pick="all" data-i18n="range.presetAll">全期間</button>
       </div>
-      <p id="note" role="status" hidden><span id="note-msg"></span> <button id="fix-home" type="button" hidden></button></p>
+      <div class="only">
+        <label class="check"><input type="checkbox" id="only-trips" /><span data-i18n="trips.only">日常の移動を除く</span></label>
+        <button id="fix-home" type="button" hidden></button>
+      </div>
+      <p id="note" role="status" hidden></p>
     </section>
 
     <section id="stats-section">
@@ -707,7 +713,7 @@
         <div><span class="swatch" style="background:var(--transit)"></span><span data-i18n="legend.transit">電車・バス</span><b id="d-transit">–</b></div>
         <div><span class="swatch" style="background:var(--air)"></span><span data-i18n="legend.air">飛行機・船</span><b id="d-air">–</b></div>
         <div><span class="swatch" style="background:var(--other)"></span><span data-i18n="legend.other">その他・不明</span><b id="d-other">–</b></div>
-        <div><span id="gap-swatch" class="swatch gap"></span><span data-i18n="legend.gap">記録が途切れた区間</span><b id="gap-legend-style" data-i18n="options.gapDotted">点線</b></div>
+        <div><span id="gap-swatch" class="swatch gap solid"></span><span data-i18n="legend.gap">記録が途切れた区間</span><b id="gap-legend-style" data-i18n="options.gapSolid">細い実線</b></div>
       </div>
     </section>
 
@@ -781,8 +787,8 @@
           <div class="field">
             <label for="gap-style" data-i18n="options.gapStyle">補完区間の線</label>
             <select id="gap-style">
-              <option value="dotted" selected data-i18n="options.gapDotted">点線</option>
-              <option value="solid" data-i18n="options.gapSolid">細い実線</option>
+              <option value="solid" selected data-i18n="options.gapSolid">細い実線</option>
+              <option value="dotted" data-i18n="options.gapDotted">点線</option>
             </select>
           </div>
         </div>
@@ -879,7 +885,10 @@ const I18N = {
     "trips.button": "2026年の旅",
     "trips.title": "2026年の旅 {n}回",
     "trips.titleOne": "2026年の旅 {n}回",
-    "trips.none": "2026年の旅行は見つかりませんでした。日常の移動だけのようです。",
+    "trips.only": "日常の移動を除く",
+    "trips.count": "旅行 {n}回",
+    "trips.countOne": "旅行 {n}回",
+    "trips.none": "この期間に旅行は見つかりませんでした。チェックを外すと、すべての移動が見られます。",
     "trips.noYear": "このファイルには2026年の記録がありません。",
     "trips.noHome": "自宅の場所を判定できませんでした。地図で自宅をタップしてください。",
     "trips.fixHome": "自宅の判定を直す",
@@ -951,7 +960,9 @@ const I18N = {
 
     "share.save": "画像を保存",
     "share.saving": "保存中…",
-    "share.saved": "{name} を保存しました。",
+    "share.saved": "{name} をダウンロードしました。",
+    "share.savedFiles": "{name} をダウンロードしました。「ファイル」アプリの「ダウンロード」に入ります。",
+    "share.inApp": "このアプリの中では保存できません。Chrome や Safari で開き直してください。",
     "share.failed": "画像を保存できませんでした: {msg}",
     "share.blobFailed": "画像を作れませんでした",
     "share.periodLabel": "期間",
@@ -1042,7 +1053,10 @@ const I18N = {
     "trips.button": "Trips of 2026",
     "trips.title": "{n} trips in 2026",
     "trips.titleOne": "{n} trip in 2026",
-    "trips.none": "No trips found in 2026. It looks like everyday movement only.",
+    "trips.only": "Hide everyday movement",
+    "trips.count": "{n} trips",
+    "trips.countOne": "{n} trip",
+    "trips.none": "No trips found in this period. Uncheck the box to see all movement.",
     "trips.noYear": "This file has no records from 2026.",
     "trips.noHome": "Couldn't work out where home is. Tap your home on the map.",
     "trips.fixHome": "Correct home location",
@@ -1114,7 +1128,9 @@ const I18N = {
 
     "share.save": "Save image",
     "share.saving": "Saving…",
-    "share.saved": "Saved {name}.",
+    "share.saved": "Downloaded {name}.",
+    "share.savedFiles": "Downloaded {name}. Look in Downloads in the Files app.",
+    "share.inApp": "Saving doesn't work inside this app. Open this page in Chrome or Safari.",
     "share.failed": "Couldn't save the image: {msg}",
     "share.blobFailed": "Couldn't create the image",
     "share.periodLabel": "Period",
@@ -1207,7 +1223,10 @@ const I18N = {
     "trips.button": "2026년의 여행",
     "trips.title": "2026년의 여행 {n}회",
     "trips.titleOne": "2026년의 여행 {n}회",
-    "trips.none": "2026년의 여행을 찾지 못했습니다. 일상적인 이동만 있는 것 같습니다.",
+    "trips.only": "일상 이동 제외",
+    "trips.count": "여행 {n}회",
+    "trips.countOne": "여행 {n}회",
+    "trips.none": "이 기간에는 여행이 없습니다. 체크를 해제하면 모든 이동을 볼 수 있습니다.",
     "trips.noYear": "이 파일에는 2026년 기록이 없습니다.",
     "trips.noHome": "집의 위치를 판단하지 못했습니다. 지도에서 집을 탭해 주세요.",
     "trips.fixHome": "집 위치 바로잡기",
@@ -1279,7 +1298,9 @@ const I18N = {
 
     "share.save": "이미지 저장",
     "share.saving": "저장 중…",
-    "share.saved": "{name}을(를) 저장했습니다.",
+    "share.saved": "{name} 파일을 다운로드했습니다.",
+    "share.savedFiles": "{name} 파일을 다운로드했습니다. '파일' 앱의 '다운로드'에 저장됩니다.",
+    "share.inApp": "이 앱 안에서는 저장할 수 없습니다. Chrome이나 Safari에서 다시 열어 주세요.",
     "share.failed": "이미지를 저장하지 못했습니다: {msg}",
     "share.blobFailed": "이미지를 만들지 못했습니다",
     "share.periodLabel": "기간",
@@ -1371,7 +1392,10 @@ const I18N = {
     "trips.button": "2026年的旅行",
     "trips.title": "2026年的旅行 {n}次",
     "trips.titleOne": "2026年的旅行 {n}次",
-    "trips.none": "没有找到2026年的旅行，似乎只有日常出行。",
+    "trips.only": "排除日常出行",
+    "trips.count": "旅行 {n}次",
+    "trips.countOne": "旅行 {n}次",
+    "trips.none": "这段期间没有找到旅行。取消勾选即可查看所有移动。",
     "trips.noYear": "此文件中没有2026年的记录。",
     "trips.noHome": "无法判断住处的位置。请在地图上点按您的住处。",
     "trips.fixHome": "修正住处位置",
@@ -1443,7 +1467,9 @@ const I18N = {
 
     "share.save": "保存图片",
     "share.saving": "保存中…",
-    "share.saved": "已保存 {name}。",
+    "share.saved": "已下载 {name}。",
+    "share.savedFiles": "已下载 {name}，可在“文件”App 的“下载”中找到。",
+    "share.inApp": "在此应用内无法保存。请用 Chrome 或 Safari 重新打开。",
     "share.failed": "无法保存图片：{msg}",
     "share.blobFailed": "无法生成图片",
     "share.periodLabel": "时间范围",
@@ -1533,7 +1559,10 @@ const I18N = {
     "trips.button": "2026年的旅行",
     "trips.title": "2026年的旅行 {n}次",
     "trips.titleOne": "2026年的旅行 {n}次",
-    "trips.none": "找不到2026年的旅行，似乎只有日常移動。",
+    "trips.only": "排除日常移動",
+    "trips.count": "旅行 {n}次",
+    "trips.countOne": "旅行 {n}次",
+    "trips.none": "這段期間沒有找到旅行。取消勾選即可查看所有移動。",
     "trips.noYear": "此檔案中沒有2026年的紀錄。",
     "trips.noHome": "無法判斷住處的位置。請在地圖上點按您的住處。",
     "trips.fixHome": "修正住處位置",
@@ -1605,7 +1634,9 @@ const I18N = {
 
     "share.save": "儲存圖片",
     "share.saving": "儲存中…",
-    "share.saved": "已儲存 {name}。",
+    "share.saved": "已下載 {name}。",
+    "share.savedFiles": "已下載 {name}，可在「檔案」App 的「下載項目」中找到。",
+    "share.inApp": "在此應用程式內無法儲存。請用 Chrome 或 Safari 重新開啟。",
     "share.failed": "無法儲存圖片：{msg}",
     "share.blobFailed": "無法產生圖片",
     "share.periodLabel": "時間範圍",
@@ -2680,8 +2711,8 @@ function buildGaps(tracks) {
 /* ============================================================
  * 旅行の抽出
  *
- * 1 年ぶんの記録から、日々の移動を抜いて旅行だけを残す。設定は画面に出さず、
- * 基準はすべてここの定数で持つ。流れは次の 4 つ。
+ * 記録から日々の移動を抜いて、旅行だけを残す。設定は画面に出さず、基準は
+ * すべてここの定数で持つ。流れは次の 4 つ。
  *
  *   1. 夜を過ごした場所から自宅を割り出す (引っ越しがあれば時期ごとに)
  *   2. 自宅を出てから戻るまでを 1 つの「外出」として区切る
@@ -2692,15 +2723,20 @@ function buildGaps(tracks) {
  * 点ごとに「自宅から X km 以内を消す」としないのは、それだと旅行の始めと
  * 終わりの線まで欠けるため。外出の単位で残すか捨てるかを決める。
  *
+ * 1 から 3 は、見ている期間によらず記録の全体で行う。7 日ぶんだけ見ても、どこが
+ * 自宅で何が日常かは分からない。同じ外出が期間の選び方で旅行になったりならな
+ * かったりするのも防げる。結果は控えておき、期間を変えても計算し直さない。
+ *
  * 自宅の場所は計算の途中で使うだけで、保存も送信もしない。
  * ============================================================ */
 
-const TRIP_YEAR = 2026;
+const TRIP_YEAR = 2026; // ワンタッチのボタンで振り返る年
 
 const TRIP_HOME_R = 3000;          // 自宅からこの範囲は「家にいる」とみなす
 const TRIP_DAY_M = 80000;          // 日帰りは、これ以上離れたら旅行
 const TRIP_NIGHT_M = 30000;        // 泊まりなら、これ以上離れたら旅行
-const TRIP_ROUTINE = 24;           // 同じ場所へこれ以上通っていれば、通勤などの日常
+const TRIP_ROUTINE = 24;           // 同じ場所へ 1 年にこれ以上通っていれば、通勤などの日常
+const TRIP_ROUTINE_MS = 366 * 24 * HOUR;
 const TRIP_ROUTINE_MAX_NIGHTS = 2; // ただし、これより長い泊まりは旅行として残す
 const FLIGHT_MIN_M = 100000;       // 飛行機と記録された移動でも、これより短ければ信用しない
 const FLIGHT_MIN_MPS = 58;         // 同じく、これより遅ければ信用しない (約 210km/h)
@@ -2711,7 +2747,6 @@ const TRIP_CITY_R = 10000;         // 旅行先で、この範囲の動きは 1 
 const TRIP_CITY_MS = HOUR;         // これより短い立ち寄りは街とせず、道中として描く
 const TRIP_MOVE_NIGHTS = 30;       // 別の場所でこれ以上続けて夜を過ごしたら引っ越し
 const TRIP_LOST_MS = 14 * 24 * HOUR;   // 記録がこれ以上途切れたら、別の外出として扱う
-const TRIP_MARGIN_MS = 75 * 24 * HOUR; // 年の前後もこれだけ読む (自宅の判定と、年またぎの旅)
 
 const DAY_MS = 24 * HOUR;
 const NIGHT_MS = 5 * HOUR; // 0 時から 5 時を夜とする
@@ -2725,21 +2760,19 @@ const NIGHT_MS = 5 * HOUR; // 0 時から 5 時を夜とする
 const solarMs = (t, lng) => t + (wrap180(lng) / 15) * HOUR;
 
 /** 経路・滞在・移動の端点を、時刻順の 1 本の点列にする。src は経路の番号 (無ければ -1) */
-function tripAnchors(from, to) {
+function tripAnchors() {
   const all = [];
-  const within = (a, b) => b >= from && a <= to;
   state.tracks.forEach((track, src) => {
-    if (!within(track.start, track.end)) return;
     const points = despikeEl.checked && !track.straight ? despike(track.points).points : track.points;
     for (const p of points) all.push({ t: p.t, lat: p.lat, lng: wrap180(p.lng), src });
   });
   for (const v of state.visits) {
-    if (v.start === null || !(v.end >= v.start) || !within(v.start, v.end)) continue;
+    if (v.start === null || !(v.end >= v.start)) continue;
     all.push({ t: v.start, lat: v.lat, lng: v.lng, src: -1 });
     all.push({ t: v.end, lat: v.lat, lng: v.lng, src: -1 });
   }
   for (const m of state.moves) {
-    if (!(m.end > m.start) || !within(m.start, m.end)) continue;
+    if (!(m.end > m.start)) continue;
     all.push({ t: m.start, lat: m.from.lat, lng: m.from.lng, src: -1 });
     all.push({ t: m.end, lat: m.to.lat, lng: m.to.lng, src: -1 });
   }
@@ -2904,6 +2937,16 @@ function splitOutings(a, homes) {
   return out;
 }
 
+/** 並びの中で、before が成り立たなくなる最初の位置 */
+function lowerBound(list, before) {
+  let lo = 0, hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (before(list[mid])) lo = mid + 1; else hi = mid;
+  }
+  return lo;
+}
+
 const tripCell = (p, dy, dx) => `${Math.round(p.lat / 0.05) + dy},${Math.round(p.lng / 0.06) + dx}`;
 
 /**
@@ -2964,8 +3007,8 @@ function measureOuting(o, a, dwells, homes) {
   // 遠い側でいちばん長く居た所を、行き先とする
   o.main = farAt;
   let longest = 0;
-  for (const d of dwells) {
-    if (d.end < a[o.from].t || d.start > a[o.to].t) continue;
+  for (let k = lowerBound(dwells, (d) => d.j < o.from); k < dwells.length && dwells[k].i <= o.to; k++) {
+    const d = dwells[k];
     if (d.end - d.start > longest && haversine(base, d) > far * 0.5) { longest = d.end - d.start; o.main = d; }
   }
   // 1 点だけ飛んだ誤差を旅行にしないよう、遠い点が 2 つ以上あることを求める
@@ -2985,7 +3028,13 @@ function isRoutine(o, outings, a) {
   if (o.nights > TRIP_ROUTINE_MAX_NIGHTS) return false;
   const keys = [];
   for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) keys.push(tripCell(o.main, dy, dx));
-  const same = outings.filter((other) => keys.some((k) => other.cells.has(k)));
+  // 数えるのは、この外出を真ん中に置いた 1 年。記録の端では、はみ出さないようにずらす
+  const at = a[o.from].t, last = a[a.length - 1].t - TRIP_ROUTINE_MS;
+  const since = Math.max(a[0].t, Math.min(last, at - TRIP_ROUTINE_MS / 2)), until = since + TRIP_ROUTINE_MS;
+  const same = [];
+  for (let k = lowerBound(outings, (x) => a[x.to].t < since); k < outings.length && a[outings[k].from].t < until; k++) {
+    if (keys.some((key) => outings[k].cells.has(key))) same.push(outings[k]);
+  }
   if (same.length < TRIP_ROUTINE) return false;
   // 飛行機かどうかは点を細かく見るので、必要になった外出だけ調べて控える
   const flew = (x) => (x.flew ??= x.away && usedFlight(x, a));
@@ -3154,37 +3203,42 @@ function buildTripTracks(a, nodes, trip, legBase) {
   return { tracks: out, legs: leg - legBase + 1 };
 }
 
-/**
- * TRIP_YEAR の旅行を集める。
- *
- * 返す error は、画面に出す理由: "noYear" (その年の記録が無い)、
- * "noHome" (自宅が分からない)、"none" (旅行が無い)。
- * 年をまたぐ旅行は、途中で切らずに丸ごと入れる。
- */
-function collectTrips() {
-  const empty = (error, homes) => ({ error, homes: homes || [], list: [], tracks: [] });
-  const from = new Date(TRIP_YEAR, 0, 1).getTime(), to = new Date(TRIP_YEAR + 1, 0, 1).getTime();
-  if (!state.tracks.some((t) => t.end >= from && t.start < to)) return empty("noYear");
+let analysis = null; // analyzeTrips() の控え。ファイル・自宅・移動手段・誤差の除去が変わったら捨てる
 
-  const a = tripAnchors(from - TRIP_MARGIN_MS, to + TRIP_MARGIN_MS);
+/** 記録の全体から、自宅と、旅行 (点列と、両端が自宅かどうか) を割り出す */
+function analyzeTrips() {
+  if (analysis && analysis.despiked === despikeEl.checked) return analysis;
+  const a = tripAnchors();
   const dwells = tripDwells(a, 0, a.length - 1);
   const homes = findHomes(dwells);
-  if (!homes.length) return empty("noHome");
+  const trips = [];
+  if (homes.length) {
+    const outings = splitOutings(a, homes);
+    for (const o of outings) measureOuting(o, a, dwells, homes);
+    for (const o of outings) {
+      if (!o.away || isRoutine(o, outings, a)) continue;
+      const pts = a.slice(o.from, o.to + 1);
+      if (o.home) pts[0] = tightenEnd(pts[0], pts[1]);
+      if (o.back) pts[pts.length - 1] = tightenEnd(pts[pts.length - 1], pts[pts.length - 2]);
+      trips.push({ pts, home: !!o.home, back: !!o.back });
+    }
+  }
+  return analysis = { despiked: despikeEl.checked, homes, trips };
+}
 
-  const outings = splitOutings(a, homes);
-  for (const o of outings) measureOuting(o, a, dwells, homes);
-
+/**
+ * from から to までの旅行を集める。期間の端にかかる旅行は、途中で切らずに丸ごと入れる。
+ *
+ * 返す error は、画面に出す理由: "noHome" (自宅が分からない)、"none" (旅行が無い)。
+ */
+function collectTrips(from, to) {
+  const { homes, trips } = analyzeTrips();
   const list = [], tracks = [];
   let legs = 0;
-  for (const o of outings) {
-    if (!o.away || isRoutine(o, outings, a)) continue;
-    const pts = a.slice(o.from, o.to + 1);
-    if (o.home) pts[0] = tightenEnd(pts[0], pts[1]);
-    if (o.back) pts[pts.length - 1] = tightenEnd(pts[pts.length - 1], pts[pts.length - 2]);
+  for (const { pts, home, back } of trips) {
     const first = pts[0], last = pts[pts.length - 1];
     if (last.t < from || first.t >= to) continue;
-
-    const nodes = collapseCities(pts, !!o.home, !!o.back);
+    const nodes = collapseCities(pts, home, back);
     const built = nodes.length > 1 ? buildTripTracks(pts, nodes, list.length, legs) : null;
     if (!built || !built.tracks.length) continue;
     legs += built.legs;
@@ -3192,7 +3246,7 @@ function collectTrips() {
     // 日付は、その場所の時刻で控える
     list.push({ from: solarMs(first.t, first.lng), to: solarMs(last.t, last.lng) });
   }
-  return { error: list.length ? null : "none", homes, list, tracks };
+  return { error: !homes.length ? "noHome" : list.length ? null : "none", list, tracks };
 }
 
 /** 同じ旅行の中の途切れは、時間や速さを問わずつなぐ。別の旅行とはつながない */
@@ -3280,10 +3334,10 @@ const state = {
   segments: [],    // 読み込んだ元データ。書き出しのために保持する
   visits: [],      // 滞在。自宅の判定と、旅行の抽出に使う
   moves: [],       // activity の始点・終点。旅行の抽出に使う
-  pick: null,      // 押されている期間のボタン ("trips" / "7" / … / "all")。直接選んだら "custom"
-  noteKey: null,   // ボタンの下に出している文の i18n キーと、差し込む値
+  pick: null,      // 今の期間を選んだボタン ("trips" (= 2026年) / "7" / … / "all")。直接選んだら "custom"
+  noteKey: null,   // チェックボックスの下に出している文の i18n キーと、差し込む値
   noteParams: null,
-  trips: null,     // collectTrips() の結果。旅行の表示中だけ入る
+  trips: null,     // collectTrips() の結果。日常の移動を除いている間だけ入る
   show: null,      // 再生の時間割と場面 (buildShow)
   manualHomes: [], // 地図をタップして直した自宅。端末にも保存しない
   pickingHome: false,
@@ -3340,7 +3394,7 @@ const gapStyleEl = $("gap-style");
 const skipEl = $("skip"), holdEl = $("hold"), exportBtn = $("export"), shareBtn = $("share");
 const shareTextEl = $("share-text");
 const captionEl = $("caption"), elapsedEl = $("elapsed");
-const noteEl = $("note"), noteMsgEl = $("note-msg"), fixHomeBtn = $("fix-home");
+const noteEl = $("note"), onlyEl = $("only-trips"), fixHomeBtn = $("fix-home");
 const mainEl = $("main"), startEl = $("start"), viewInfoEl = $("view-info");
 const zoomAutoEl = $("zoom-auto"), zoomFixedEl = $("zoom-fixed"), scaleEl = $("scale");
 
@@ -3395,8 +3449,9 @@ function saveBlob(blob, name) {
   link.href = url;
   link.download = name;
   link.click();
-  // 画像は JSON より大きく、click の直後だと保存が始まる前に消えることがある
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  // すぐに捨てると、保存が始まる前に消えることがある。iPhone では「ダウンロード
+  // しますか」に答えるまで始まらないので、長めに残しておく。
+  setTimeout(() => URL.revokeObjectURL(url), 5 * 60000);
 }
 
 /** 進捗を出し、ブラウザに描画の機会を渡してから次の処理へ進む */
@@ -3433,6 +3488,9 @@ async function loadFile(file) {
   state.visits = parsed.visits;
   state.moves = parsed.moves;
   state.manualHomes = [];
+  analysis = null;
+  onlyEl.checked = false;
+  stopPickingHome();
   state.unknownTypes = parsed.unknownTypes;
   state.edits = new Set();
   updateExportButton();
@@ -3473,7 +3531,9 @@ function showMain() {
 }
 
 /* ---- 何を振り返るか ----
- * ボタンはどれも、押すとその期間を選んで再生まで進む。
+ * ボタンはどれも、押すとその期間を選んで再生まで進む。日常の移動を除くかどうかは
+ * チェックボックスが決め、どの期間にも同じように効く。2026年の旅だけは、1 回押せば
+ * 済むように、ボタンの側でチェックを付ける。
  */
 
 /** 期間の欄を、選んだボタンに合わせる */
@@ -3496,29 +3556,29 @@ function setRange(pick) {
   state.noteKey = null;
 }
 
-let foundTrips = null; // choose() が確かめた結果。render() が同じ計算を繰り返さないよう渡す
-
+/** 期間を選んで、始めから再生する。"custom" なら欄の日付をそのまま使う */
 async function choose(pick) {
   if (!state.tracks.length) return;
   await mapReady;
-  stopPickingHome();
   pauseAnimation();
-
   if (pick === "trips") {
-    const found = collectTrips();
-    if (found.error) {
-      // 旅行が見つからなければ、今見えている地図はそのままにして理由だけを伝える
-      if (state.pick === "trips") { setRange("30"); render(); }
-      state.noteKey = "trips." + found.error;
-      if (found.error === "noHome") startPickingHome();
-      updateUI();
-      return;
-    }
-    foundTrips = found;
+    const from = new Date(TRIP_YEAR, 0, 1).getTime(), to = new Date(TRIP_YEAR + 1, 0, 1).getTime();
+    if (!state.tracks.some((t) => t.end >= from && t.start < to)) { setNote("trips.noYear"); return; }
+    onlyEl.checked = true;
   }
-  setRange(pick);
+  replay(pick);
+}
+
+async function replay(pick) {
+  pauseAnimation();
+  stopPickingHome();
+  if (onlyEl.checked && !analysis) { // 何年ぶんもあると数秒かかる。押さったことを見せる
+    setNote("status.building");
+    await new Promise((r) => setTimeout(r, 32));
+  }
+  if (pick === "custom") state.noteKey = null; else setRange(pick);
   render();
-  if (!state.show) return;
+  if (!state.show || state.pickingHome) return;
   prefetchTiles(state.show);
   // 最初の場面の少し手前から寄っていく。今の地図の位置から飛ぶと、始まりが慌ただしい
   const { x, y, z } = state.show.keys[0];
@@ -3529,6 +3589,8 @@ async function choose(pick) {
 for (const btn of document.querySelectorAll("[data-pick]")) {
   btn.addEventListener("click", () => choose(btn.dataset.pick));
 }
+
+onlyEl.addEventListener("change", () => replay(state.pick));
 
 // 日付と時刻を直接選んだときは、続けて直すことが多いので、再生までは進めない
 for (const el of [fromEl, toEl, fromTimeEl, toTimeEl]) {
@@ -3544,21 +3606,27 @@ gapStyleEl.addEventListener("change", applyGapStyle);
 exportBtn.addEventListener("click", exportJSON);
 
 function tripsTitle(n) {
-  return t(n === 1 ? "trips.titleOne" : "trips.title", { n: n.toLocaleString(LOCALE) });
+  const key = state.pick === "trips" ? "trips.title" : "trips.count";
+  return t(n === 1 ? key + "One" : key, { n: n.toLocaleString(LOCALE) });
 }
+
+/** 今見ている期間。日付だけで書く */
+const periodText = () => dateRange(state.summary.fromMs, state.summary.toMs - 1);
+
+/** 旅行の回数に、2026年の旅でなければ期間を添える */
+const tripsPeriod = (n) => tripsTitle(n) + (state.pick === "trips" ? "" : `  ${periodText()}`);
 
 /** ボタンの選ばれ方と、その下の一文を今の状態に合わせる */
 function updateUI() {
   for (const btn of document.querySelectorAll("[data-pick]")) {
-    btn.setAttribute("aria-pressed", String(state.pick === btn.dataset.pick));
+    const pick = btn.dataset.pick;
+    btn.setAttribute("aria-pressed", String(state.pick === pick && (pick !== "trips" || onlyEl.checked)));
   }
-  const canFix = !!state.trips || state.noteKey === "trips.none" || state.pickingHome;
-  noteMsgEl.textContent = state.pickingHome && state.noteKey !== "trips.noHome" ? t("trips.pickHome")
-    : state.noteKey ? t(state.noteKey, state.noteParams)
-    : state.trips ? tripsTitle(state.trips.list.length) : "";
+  noteEl.textContent = state.pickingHome && state.noteKey !== "trips.noHome" ? t("trips.pickHome")
+    : state.noteKey ? t(state.noteKey, state.noteParams) : "";
   noteEl.classList.toggle("error", state.noteKey === "share.failed");
-  noteEl.hidden = !noteMsgEl.textContent;
-  fixHomeBtn.hidden = !canFix;
+  noteEl.hidden = !noteEl.textContent;
+  fixHomeBtn.hidden = !onlyEl.checked;
   fixHomeBtn.textContent = t(state.pickingHome ? "trips.cancel" : "trips.fixHome");
   updateCaption();
 }
@@ -3587,7 +3655,7 @@ function dateRange(from, to, timeZone) {
 
 /** 地図の左上の見出し。今どの日 (何回目の旅) を流しているか */
 function updateCaption() {
-  captionEl.hidden = !state.show && !state.pickingHome;
+  captionEl.hidden = !state.summary && !state.pickingHome;
   captionEl.disabled = state.pickingHome;
   if (captionEl.hidden) return;
   const moving = !anim.resting && anim.play < state.show?.moveEnd;
@@ -3597,9 +3665,9 @@ function updateCaption() {
     const { list } = state.trips;
     const n = moving ? sceneAt(anim.play).part : -1;
     // 旅行の日付は、その場所の時刻で控えてある
-    text = n < 0 ? tripsTitle(list.length) : `${n + 1}/${list.length}  ${dateRange(list[n].from, list[n].to, "UTC")}`;
+    text = n < 0 ? tripsPeriod(list.length) : `${n + 1}/${list.length}  ${dateRange(list[n].from, list[n].to, "UTC")}`;
   } else {
-    text = moving ? dateRange(anim.t, anim.t) : dateRange(state.summary.fromMs, state.summary.toMs - 1);
+    text = moving ? dateRange(anim.t, anim.t) : periodText();
   }
   if (captionEl.textContent !== text) captionEl.textContent = text;
 }
@@ -3610,9 +3678,10 @@ let homePins = [];
 
 function startPickingHome() {
   pauseAnimation();
+  stopPickingHome();
   state.pickingHome = true;
   document.body.classList.add("picking-home");
-  const homes = state.trips ? state.trips.homes : collectTrips().homes;
+  const { homes } = analyzeTrips();
   homePins = homes.map((h) => {
     const el = document.createElement("div");
     el.className = "home-pin";
@@ -3633,7 +3702,10 @@ function stopPickingHome() {
 fixHomeBtn.addEventListener("click", () => {
   if (!state.pickingHome) { startPickingHome(); return; }
   stopPickingHome();
-  if (state.noteKey === "trips.noHome") state.noteKey = null;
+  if (state.noteKey === "trips.noHome") { // 自宅が分からなければ、日常と旅行は分けられない
+    state.noteKey = null;
+    onlyEl.checked = false;
+  }
   if (state.show) { rest(anim.finished); fitView(700); }
   updateUI();
 });
@@ -3641,7 +3713,8 @@ fixHomeBtn.addEventListener("click", () => {
 map.on("click", (e) => {
   if (!state.pickingHome) return;
   state.manualHomes.push({ lat: e.lngLat.lat, lng: wrap180(e.lngLat.lng) });
-  choose("trips");
+  analysis = null;
+  replay(state.pick);
 });
 
 // 再生中に地図へ触れたら、カメラを人に渡す。動かさずに離しただけなら続ける
@@ -3669,10 +3742,12 @@ function render() {
     [fromMs, toMs] = [toMs, fromMs];
   }
 
-  // 旅行の表示では、期間で切る代わりに抽出した旅行の経路を使う。以降の統計・
-  // 共有画像・再生は、どちらの経路でも同じ流れに乗る。
-  state.trips = state.pick === "trips" ? foundTrips || collectTrips() : null;
-  foundTrips = null;
+  // 日常の移動を除くときは、期間で切る代わりに抽出した旅行の経路を使う。以降の統計・
+  // 共有画像・再生は、どちらの経路でも同じ流れに乗る。自宅が分からなければ、
+  // 選んでもらう間の目印になるよう、すべての移動を出しておく。
+  const found = onlyEl.checked ? collectTrips(fromMs, toMs) : null;
+  const homeless = !!found && found.error === "noHome";
+  state.trips = homeless ? null : found;
   const raw = state.trips ? state.trips.tracks
     : filterTracks(state.tracks, state.dayIndex, fromMs, toMs);
 
@@ -3735,6 +3810,10 @@ function render() {
 
   prepareAnimation(view);
   fitView(600);
+  if (homeless) {
+    state.noteKey = "trips.noHome";
+    startPickingHome();
+  }
   updateUI();
 }
 
@@ -3778,7 +3857,7 @@ function applyGapStyle() {
 function renderStatus() {
   const info = state.statusInfo;
   if (!info) return;
-  if (info.noResults) { viewInfoEl.textContent = ""; setNote("err.noTracksInRange"); return; }
+  if (info.noResults) { viewInfoEl.textContent = ""; setNote(state.trips ? "trips.none" : "err.noTracksInRange"); return; }
   const notes = [t("status.tracksPoints", {
     tracks: info.tracksCount.toLocaleString(LOCALE), points: info.pointsCount.toLocaleString(LOCALE),
   })];
@@ -5281,6 +5360,7 @@ function setTrackType(track, type) {
     state.edits.add(target);
   }
   updateExportButton();
+  analysis = null; // 飛行機に直した外出は、日常から外れることがある
   render();
 }
 
@@ -5603,7 +5683,7 @@ function composeShareImage(shot) {
   g.fillStyle = c("ink");
   g.font = font(14.5);
   g.fillText(
-    sum.trips ? tripsTitle(sum.trips)
+    sum.trips ? tripsPeriod(sum.trips)
       : `${fmtClock.format(new Date(sum.fromMs))} → ${fmtClock.format(new Date(sum.toMs))}`,
     PAD + measure.measureText(periodLabel).width + u(9), top + yRange
   );
@@ -5656,9 +5736,9 @@ function composeShareImage(shot) {
 }
 
 function shareFileName(sum) {
-  if (sum.trips) return `timeline-trips-${TRIP_YEAR}.png`;
-  const from = dayKey(sum.fromMs), to = dayKey(sum.toMs);
-  return `timeline-${from === to ? from : from + "_" + to}.png`;
+  if (sum.trips && state.pick === "trips") return `timeline-trips-${TRIP_YEAR}.png`;
+  const from = dayKey(sum.fromMs), to = dayKey(sum.toMs - 1); // 24:00 までなら、その日まで
+  return `timeline-${sum.trips ? "trips-" : ""}${from === to ? from : from + "_" + to}.png`;
 }
 
 /**
@@ -5670,19 +5750,33 @@ const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
 const IS_ANDROID = /Android/.test(navigator.userAgent);
 
 /**
- * 画像の渡し方を端末で分ける。
- *
- * PC ではファイルとして保存する。共有シートが先に出ると、描けた画像を見る前に
- * 送り先を選ばされ、閉じれば何も残らない。保存しておけば、開いて確かめてから
- * いつもの手順で送れる。
- *
- * スマートフォンでは共有シートに渡す。iPhone はここを通らないと写真に入らず、
- * 「ファイル」に落ちた画像を写真へ移すのは手間が多い。シートの「画像を保存」で
- * 写真に入れておけば、あとから写真アプリで確かめられる。Android も同じ。
- *
- * 分け方は画面ではなく端末で決める。タッチできる PC は指で操作していても
- * 保存の方が合っており、逆にマウスを繋いだスマートフォンでも写真は写真のまま。
+ * ほかのアプリの中で開いているか (LINE や Instagram でリンクを押したときなど)。
+ * そうした画面にはダウンロードの仕組みが無く、保存を押しても何も起きない。
  */
+const IN_APP = /; wv\)|FBAN|FBAV|Instagram|\bLine\/|MicroMessenger/.test(navigator.userAgent) ||
+               (IS_IOS && !/Safari\//.test(navigator.userAgent));
+
+/**
+ * 画像や動画を端末に保存する。画面の下に出す文の i18n キーを返す。
+ *
+ * どの端末でも、押したらそのままダウンロードする。ダウンロードできない
+ * アプリ内の画面だけは共有の画面に渡し、それも無ければ開き直してもらう。
+ */
+async function saveMedia(blob, name) {
+  if (!IN_APP) {
+    saveBlob(blob, name);
+    return IS_IOS ? "share.savedFiles" : "share.saved";
+  }
+  const file = new File([blob], name, { type: blob.type });
+  if (!navigator.canShare || !navigator.canShare({ files: [file] })) throw new Error(t("share.inApp"));
+  try {
+    await navigator.share({ files: [file] });
+  } catch (err) {
+    if (!err || err.name !== "AbortError") throw new Error(t("share.inApp")); // 閉じただけなら何も言わない
+  }
+  return null;
+}
+
 async function saveMapImage() {
   if (!state.summary || shareBtn.classList.contains("busy")) return;
   shareBtn.classList.add("busy");
@@ -5697,21 +5791,8 @@ async function saveMapImage() {
     });
     const name = shareFileName(sum);
 
-    if ((IS_IOS || IS_ANDROID) && navigator.canShare) {
-      const file = new File([blob], name, { type: "image/png" });
-      if (navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file] });
-          return; // 写真への保存も送信も、シートの側で終わる
-        } catch (err) {
-          if (err && err.name === "AbortError") return; // 閉じただけ
-          // シートが開けなかったときは、そのまま保存へ落とす
-        }
-      }
-    }
-
-    saveBlob(blob, name);
-    setNote("share.saved", { name });
+    const key = await saveMedia(blob, name);
+    if (key) setNote(key, { name });
   } catch (err) {
     setNote("share.failed", { msg: err && err.message ? err.message : err });
   } finally {
