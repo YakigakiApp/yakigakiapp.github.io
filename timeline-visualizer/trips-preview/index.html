@@ -558,7 +558,8 @@
     box-shadow: 0 1px 4px rgba(23, 25, 29, .16);
     cursor: pointer;
   }
-  #caption[hidden] { display: none; }
+  #caption[hidden], #caption b[hidden] { display: none; }
+  #caption b { display: block; margin-top: 2px; font-size: 19px; font-weight: 700; line-height: 1.15; }
   #caption:disabled { cursor: default; }
   #caption::before {
     content: ""; width: 0; height: 0; flex: none; margin-right: -4px;
@@ -743,7 +744,7 @@
         <div><span class="swatch" style="background:var(--transit)"></span><span data-i18n="legend.transit">電車・バス</span><b id="d-transit">–</b></div>
         <div><span class="swatch" style="background:var(--air)"></span><span data-i18n="legend.air">飛行機・船</span><b id="d-air">–</b></div>
         <div><span class="swatch" style="background:var(--other)"></span><span data-i18n="legend.other">その他・不明</span><b id="d-other">–</b></div>
-        <div><span id="gap-swatch" class="swatch gap solid"></span><span data-i18n="legend.gap">記録が途切れた区間</span><b id="gap-legend-style" data-i18n="options.gapSolid">細い実線</b></div>
+        <div><span id="gap-swatch" class="swatch gap solid"></span><span data-i18n="legend.gap">補完した区間</span><b id="d-gap">–</b></div>
       </div>
     </section>
 
@@ -842,7 +843,7 @@
 
 <div id="map-wrap">
   <div id="map"></div>
-  <button id="caption" type="button" hidden></button>
+  <button id="caption" type="button" hidden><span><span id="caption-text"></span><b id="caption-meter"></b></span></button>
   <div id="saves">
   <button id="video" type="button" disabled>
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -961,7 +962,8 @@ const I18N = {
     "legend.transit": "電車・バス",
     "legend.air": "飛行機・船",
     "legend.other": "その他・不明",
-    "legend.gap": "記録が途切れた区間",
+    "legend.gap": "補完した区間",
+    "legend.gapPart": "上のうち {d}",
 
     "player.h": "再生",
     "player.playAria": "再生",
@@ -1140,7 +1142,8 @@ const I18N = {
     "legend.transit": "Train & bus",
     "legend.air": "Flight & ferry",
     "legend.other": "Other / unknown",
-    "legend.gap": "Gap in recording",
+    "legend.gap": "Filled-in gaps",
+    "legend.gapPart": "{d} of the above",
 
     "player.h": "Playback",
     "player.playAria": "Play",
@@ -1321,7 +1324,8 @@ const I18N = {
     "legend.transit": "기차·버스",
     "legend.air": "비행기·배",
     "legend.other": "기타·알 수 없음",
-    "legend.gap": "기록이 끊긴 구간",
+    "legend.gap": "이어 준 구간",
+    "legend.gapPart": "위 거리 중 {d}",
 
     "player.h": "재생",
     "player.playAria": "재생",
@@ -1501,7 +1505,8 @@ const I18N = {
     "legend.transit": "火车·公交",
     "legend.air": "飞机·轮船",
     "legend.other": "其他·未知",
-    "legend.gap": "记录中断的区间",
+    "legend.gap": "补全的区间",
+    "legend.gapPart": "其中 {d}",
 
     "player.h": "播放",
     "player.playAria": "播放",
@@ -1679,7 +1684,8 @@ const I18N = {
     "legend.transit": "火車·公車",
     "legend.air": "飛機·船",
     "legend.other": "其他·不明",
-    "legend.gap": "記錄中斷的區間",
+    "legend.gap": "補全的區間",
+    "legend.gapPart": "其中 {d}",
 
     "player.h": "播放",
     "player.playAria": "播放",
@@ -2786,8 +2792,12 @@ function fasterCategory(a, b) {
  */
 function buildGaps(tracks) {
   const bySpan = new Array(tracks.length).fill(null);
+  let prev = tracks[0]; // これまでで、いちばん遅くまで続いた経路
   for (let i = 1; i < tracks.length; i++) {
-    const prev = tracks[i - 1], cur = tracks[i];
+    // 直前の経路が、もっと長い経路の時間の中に収まっていることがある。その間の
+    // 移動は長い方が記録しているので、空白とみなすと同じ道のりを二重に数えてしまう。
+    if (tracks[i - 1].end >= prev.end) prev = tracks[i - 1];
+    const cur = tracks[i];
     const a = prev.points[prev.points.length - 1];
     const b = cur.points[0];
 
@@ -3502,7 +3512,7 @@ const smoothEl = $("smooth"), despikeEl = $("despike"), followEl = $("follow"), 
 const gapStyleEl = $("gap-style");
 const skipEl = $("skip"), holdEl = $("hold"), exportBtn = $("export"), shareBtn = $("share"), videoBtn = $("video");
 const shareTextEl = $("share-text");
-const captionEl = $("caption"), elapsedEl = $("elapsed");
+const captionEl = $("caption"), captionTextEl = $("caption-text"), captionMeterEl = $("caption-meter"), elapsedEl = $("elapsed");
 const noteEl = $("note"), onlyEl = $("only-trips"), fixHomeBtn = $("fix-home");
 const mainEl = $("main"), startEl = $("start"), viewInfoEl = $("view-info");
 const zoomAutoEl = $("zoom-auto"), zoomFixedEl = $("zoom-fixed"), scaleEl = $("scale");
@@ -3787,7 +3797,19 @@ function updateCaption() {
   const moving = !anim.resting && anim.play < state.show?.moveEnd;
   const text = state.pickingHome ? t("trips.pickHome") : moving ? movingLabel()
     : state.trips ? tripsPeriod(state.trips.list.length) : periodText();
-  if (captionEl.textContent !== text) captionEl.textContent = text;
+  if (captionTextEl.textContent !== text) captionTextEl.textContent = text;
+  updateMeter();
+}
+
+/** 見出しの下の、線と一緒に増えていく距離。流していないときは全体の距離を出す */
+function updateMeter() {
+  const show = state.pickingHome ? null : state.show;
+  captionMeterEl.hidden = !show;
+  if (!show) return;
+  const text = meterText(show.meter(anim.play));
+  if (captionMeterEl.textContent !== text) captionMeterEl.textContent = text;
+  // 桁が増えても見出しの幅が動かないよう、始めから最後の数字のぶんを空けておく
+  captionMeterEl.style.minWidth = `${fmtDistance(state.summary.distance).length * 0.62}em`;
 }
 
 /* 自宅を直す。今どこを自宅と見ているかを地図に出し、次のタップをその場所とする。 */
@@ -3905,12 +3927,22 @@ function render() {
     distance += state.meters[i];
     duration += Math.max(0, t.end - t.start);
   });
+  // つないだ空白も、描いた線 (大圏航路) の長さを移動距離に入れる。手段は線の色と同じ。
+  // その間のいつ動いていたかは分からないので、移動時間には入れない。
+  let bridged = 0;
+  for (const gap of state.gaps) {
+    if (!gap) continue;
+    const d = gap.angle * EARTH_R;
+    byCategory[gap.category] += d;
+    bridged += d;
+  }
+  distance += bridged;
   if (state.trips) selected = selected.filter((t) => !t.dot); // 線を繋ぐための点は数えない
 
   // 表示用の文字列は言語ごとに変わるので、元の数値を state に控えておき
   // renderStats() / renderStatus() で組み立てる。言語を切り替えたときも
   // ここへは戻らず、同じ数値から文字列だけ作り直す。
-  state.stats = { hasView: view.length > 0, distance, duration, byCategory,
+  state.stats = { hasView: view.length > 0, distance, duration, byCategory, bridged,
     tracksCount: selected.length, pointsCount: total };
   renderStats();
 
@@ -3951,20 +3983,16 @@ function renderStats() {
   for (const c of CATEGORIES) {
     $("d-" + c).textContent = s.byCategory[c] > 0 ? fmtDistance(s.byCategory[c]) : "–";
   }
+  $("d-gap").textContent = s.bridged > 0 ? t("legend.gapPart", { d: fmtDistance(s.bridged) }) : "–";
   $("s-dist").textContent = s.hasView ? fmtDistance(s.distance) : "–";
   $("s-time").textContent = s.hasView ? fmtDuration(s.duration) : "–";
   $("s-tracks").textContent = s.tracksCount.toLocaleString(LOCALE);
   $("s-points").textContent = s.pointsCount.toLocaleString(LOCALE);
 }
 
-/** 選択中の補完線に凡例の見本と名前を合わせる。 */
+/** 選択中の補完線に凡例の見本を合わせる */
 function updateGapStyleLabel() {
-  const solid = gapStyleEl.value === "solid";
-  const label = $("gap-legend-style");
-  const key = solid ? "options.gapSolid" : "options.gapDotted";
-  label.setAttribute("data-i18n", key);
-  label.textContent = t(key);
-  $("gap-swatch").classList.toggle("solid", solid);
+  $("gap-swatch").classList.toggle("solid", gapStyleEl.value === "solid");
 }
 
 /** 表示だけを切り替え、再生位置・一時停止状態は保つ。線は trail が描くときに選び直す */
@@ -4369,7 +4397,7 @@ function paceScene(sc, flatD) {
  * 映っている。
  */
 
-const SCENE_PADDING = { top: 56, bottom: 48, left: 40, right: 40 };
+const SCENE_PADDING = { top: 74, bottom: 48, left: 40, right: 40 };
 let scenePadding = SCENE_PADDING; // 動画を作る間だけ、上の題名のぶん広く取る
 
 function cameraOf(bounds, style) {
@@ -4785,6 +4813,47 @@ const trail = {
   },
 };
 
+/* ---- 距離計 ----
+ * 線と一緒に増えていく距離。画面と動画のどちらもこれを使い、最後は統計の移動距離と
+ * 同じ数字になる。
+ */
+
+/** 再生を始めて ms 後までに、線が何 m 進んだかを返す関数を作る */
+function buildMeter(show) {
+  const times = [], meters = [];
+  let sum = 0;
+  for (const sc of show.scenes) for (const part of sc.parts) {
+    const v = sc.verts, along = [0];
+    for (let i = part.first + 1; i <= part.last; i++) { // 地図の上の長さを、緯度で実際の長さの比に直す
+      const wide = Math.cos((latOfY(v[i].y) * Math.PI) / 180);
+      along.push(along[along.length - 1] + Math.hypot(v[i].x - v[i - 1].x, v[i].y - v[i - 1].y) * wide);
+    }
+    const whole = along[along.length - 1], length = part.kind === "gap" ? state.gaps[part.s].angle * EARTH_R : state.meters[part.s];
+    along.forEach((d, i) => { times.push(v[part.first + i].t); meters.push(sum + (whole ? (length * d) / whole : 0)); });
+    sum += length;
+  }
+  return (ms) => {
+    if (ms >= show.moveEnd) return state.summary.distance; // 統計の数字とぴったり同じにする
+    let lo = 0, hi = times.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (times[mid] <= ms) lo = mid; else hi = mid - 1;
+    }
+    if (times[lo] > ms) return 0;
+    const span = lo + 1 < times.length ? times[lo + 1] - times[lo] : 0;
+    return span > 0 ? meters[lo] + (meters[lo + 1] - meters[lo]) * ((ms - times[lo]) / span) : meters[lo];
+  };
+}
+
+/** 数え上げの途中の距離。単位と小数の桁を最後の数字に揃え、途中で変えない */
+function meterText(m) {
+  const end = state.summary.distance;
+  if (m >= end) return fmtDistance(end);
+  if (end < 1000) return Math.round(m) + " m";
+  const digits = end >= 100000 ? 0 : 1;
+  return (m / 1000).toLocaleString(LOCALE, { minimumFractionDigits: digits, maximumFractionDigits: digits }) + " km";
+}
+
 /* ---- 今どこか ---- */
 
 /** 速度を「おまかせ」で流しているか。選んだときは、実際の時間に比例した再生になる */
@@ -4897,6 +4966,7 @@ function prepareAnimation(view) {
 
   state.show = buildShow(view);
   const ok = !!state.show;
+  if (ok) state.show.meter = buildMeter(state.show);
   playBtn.disabled = seekEl.disabled = !ok;
   if (ok) {
     anim.t0 = flat[0].t;
@@ -5298,6 +5368,7 @@ function frame(now) {
     return;
   }
   drawClock(now);
+  updateMeter();
   anim.raf = requestAnimationFrame(frame);
 }
 
@@ -6085,7 +6156,7 @@ function planFilmHead(g) {
     return { px, width: g.measureText(text).width };
   };
   const room = FILM_VIEW[0] - FILM_PAD * 2;
-  const head = { face, meter: buildMeter() };
+  const head = { face };
   head.title = t(year ? "video.titleYear" : state.trips ? "video.titleTrips" : "video.titleAll");
   head.period = year ? "" : periodText(); // 2026年の旅は、題名が期間を言っている
   head.titlePx = size(head.title, 650, 16, head.period ? room * 0.6 : room).px;
@@ -6113,42 +6184,6 @@ function planFilmHead(g) {
   return head;
 }
 
-/** 線がどこまで進んだときに何 m かの表。線の無い、記録が途切れた区間では増えない */
-function buildMeter() {
-  const times = [], meters = [];
-  let sum = 0;
-  for (const sc of state.show.scenes) for (const part of sc.parts) {
-    const v = sc.verts, along = [0];
-    for (let i = part.first + 1; i <= part.last; i++) { // 地図の上の長さを、緯度で実際の長さの比に直す
-      const wide = Math.cos((latOfY(v[i].y) * Math.PI) / 180);
-      along.push(along[along.length - 1] + Math.hypot(v[i].x - v[i - 1].x, v[i].y - v[i - 1].y) * wide);
-    }
-    const whole = along[along.length - 1], length = part.kind === "gap" ? 0 : state.meters[part.s];
-    along.forEach((d, i) => { times.push(v[part.first + i].t); meters.push(sum + (whole ? (length * d) / whole : 0)); });
-    sum += length;
-  }
-  return (ms) => {
-    if (ms >= state.show.moveEnd) return state.summary.distance; // 統計の数字とぴったり同じにする
-    let lo = 0, hi = times.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi + 1) >> 1;
-      if (times[mid] <= ms) lo = mid; else hi = mid - 1;
-    }
-    if (times[lo] > ms) return 0;
-    const span = lo + 1 < times.length ? times[lo + 1] - times[lo] : 0;
-    return span > 0 ? meters[lo] + (meters[lo + 1] - meters[lo]) * ((ms - times[lo]) / span) : meters[lo];
-  };
-}
-
-/** 数え上げの途中の距離。単位と小数の桁を最後の数字に揃え、途中で変えない */
-function meterText(m) {
-  const end = state.summary.distance;
-  if (m >= end) return fmtDistance(end);
-  if (end < 1000) return Math.round(m) + " m";
-  const digits = end >= 100000 ? 0 : 1;
-  return (m / 1000).toLocaleString(LOCALE, { minimumFractionDigits: digits, maximumFractionDigits: digits }) + " km";
-}
-
 /** 地図の画に、題名の帯と出典を重ねて 1 コマにする */
 function composeFilmFrame(g, W, H, head) {
   const u = W / FILM_VIEW[0], left = FILM_PAD * u, right = W - left;
@@ -6170,7 +6205,7 @@ function composeFilmFrame(g, W, H, head) {
   font(700, head.metersPx);
   const cell = Math.max(..."0123456789".split("").map((c) => g.measureText(c).width));
   let x = left;
-  for (const c of meterText(head.meter(anim.play))) {
+  for (const c of meterText(state.show.meter(anim.play))) {
     const w = g.measureText(c).width, digit = c >= "0" && c <= "9";
     g.fillText(c, digit ? x + (cell - w) / 2 : x, 60 * u);
     x += digit ? cell : w;
