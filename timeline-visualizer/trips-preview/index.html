@@ -2140,7 +2140,7 @@ function parseTimeline(json) {
       const ms = s || parseLatLng(a.start), me = e || parseLatLng(a.end);
       if (ms && me && start !== null && end !== null) {
         moves.push({
-          start, end, type: ownType, category: categoryOf(ownType),
+          start, end, type: ownType, category: categoryOf(ownType), seg: segIndex,
           from: { lat: ms[0], lng: ms[1] }, to: { lat: me[0], lng: me[1] },
         });
       }
@@ -2685,7 +2685,8 @@ function buildGaps(tracks) {
  *
  *   1. 夜を過ごした場所から自宅を割り出す (引っ越しがあれば時期ごとに)
  *   2. 自宅を出てから戻るまでを 1 つの「外出」として区切る
- *   3. 遠くへ行った外出だけを旅行として残す
+ *   3. 遠くへ行った外出だけを旅行として残す。通い慣れた場所は日常とみなして
+ *      除くが、飛行機を使った外出は何回行っていても残す
  *   4. 旅行先の街の中の動きを 1 点にまとめ、街から街への線だけにする
  *
  * 点ごとに「自宅から X km 以内を消す」としないのは、それだと旅行の始めと
@@ -2701,6 +2702,11 @@ const TRIP_DAY_M = 80000;          // 日帰りは、これ以上離れたら旅
 const TRIP_NIGHT_M = 30000;        // 泊まりなら、これ以上離れたら旅行
 const TRIP_ROUTINE = 24;           // 同じ場所へこれ以上通っていれば、通勤などの日常
 const TRIP_ROUTINE_MAX_NIGHTS = 2; // ただし、これより長い泊まりは旅行として残す
+const FLIGHT_MIN_M = 100000;       // 飛行機と記録された移動でも、これより短ければ信用しない
+const FLIGHT_MIN_MPS = 58;         // 同じく、これより遅ければ信用しない (約 210km/h)
+const FLIGHT_SURE_M = 500000;      // この距離なら、遅くても記録どおり飛行機とみなす
+const FLIGHT_FAST_M = 150000;      // 記録が無くても、この距離を地上では出せない速さで動いたか、
+const FLIGHT_HOP_M = 800000;       // 途中の点が 1 つも無いままこれだけ離れていれば、飛行機とみなす
 const TRIP_CITY_R = 10000;         // 旅行先で、この範囲の動きは 1 つの街にまとめる
 const TRIP_CITY_MS = HOUR;         // これより短い立ち寄りは街とせず、道中として描く
 const TRIP_MOVE_NIGHTS = 30;       // 別の場所でこれ以上続けて夜を過ごしたら引っ越し
@@ -2900,6 +2906,44 @@ function splitOutings(a, homes) {
 
 const tripCell = (p, dy, dx) => `${Math.round(p.lat / 0.05) + dy},${Math.round(p.lng / 0.06) + dx}`;
 
+/**
+ * 飛行機を使った外出か。
+ *
+ * 記録された移動手段だけには頼れない。機内では記録が途切れて「電車」や「不明」に
+ * なることがあり、逆に新幹線の通勤が「飛行機」と付くこともある。そこで、付いて
+ * いる場合は距離と速さが飛行機らしいかを確かめ、付いていない場合は地上では
+ * 出せない速さで動いた区間を探す。
+ *
+ * 新幹線は、駅の間を直線で測ると速くても 200km/h 前後に収まる。
+ */
+function usedFlight(o, a) {
+  const start = a[o.from].t, end = a[o.to].t;
+  const flying = (type) => /^(IN_)?(FLY|FLIGHT|AIRPLANE)/.test(type || "");
+  const likely = (p, q, ms) => {
+    const d = haversine(p, q);
+    return d >= FLIGHT_SURE_M || (d >= FLIGHT_MIN_M && d / Math.max(60, ms / 1000) >= FLIGHT_MIN_MPS);
+  };
+  const during = (m) => flying(m.type) && m.start >= start - HOUR / 60 && m.end <= end + HOUR / 60;
+  if (state.moves.some((m) => during(m) && likely(m.from, m.to, m.end - m.start))) return true;
+  if (state.tracks.some((k) => during(k) && likely(k.points[0], k.points[k.points.length - 1], k.end - k.start))) return true;
+
+  // 測位の誤差で飛んだだけなら、30 分もしないうちに元の場所へ戻る。i の前と j の後を見て除く
+  const stays = (i, j, d) => {
+    for (let k = j + 1; k <= o.to && (k === j + 1 || a[k].t - a[j].t <= HOUR / 2); k++) if (haversine(a[i], a[k]) < d / 2) return false;
+    for (let k = i - 1; k >= o.from && (k === i - 1 || a[i].t - a[k].t <= HOUR / 2); k--) if (haversine(a[j], a[k]) < d / 2) return false;
+    return true;
+  };
+  for (let i = o.from; i < o.to; i++) {
+    for (let j = i + 1; j <= o.to && (j === i + 1 || a[j].t - a[i].t <= HOUR); j++) {
+      const d = haversine(a[i], a[j]);
+      if (d < FLIGHT_FAST_M) continue;
+      const fast = d / Math.max(60, (a[j].t - a[i].t) / 1000) > CATEGORY_MAX_SPEED.transit;
+      if ((fast || (j === i + 1 && d >= FLIGHT_HOP_M)) && stays(i, j, d)) return true;
+    }
+  }
+  return false;
+}
+
 /** 外出を測る: いちばん遠い所、泊まった夜の数、主な行き先 */
 function measureOuting(o, a, dwells, homes) {
   const base = o.home || homeAt(homes, a[o.from].t);
@@ -2930,14 +2974,22 @@ function measureOuting(o, a, dwells, homes) {
   if (o.home && o.back && haversine(o.home, o.back) > TRIP_HOME_R && !o.nights) o.away = false;
 }
 
-/** 同じ場所へ何度も通っているなら、遠くても日常とみなす */
-function isRoutine(o, outings) {
+/**
+ * 同じ場所へ何度も通っているなら、遠くても日常とみなす。
+ *
+ * 飛行機を使った外出は、マイル修行のように何十回あっても日常にしない。陸路で
+ * 通った回数にも数えない。飛行機で何度も行く街へたまに新幹線で行ったとき、
+ * そちらだけが日常として消えてしまう。
+ */
+function isRoutine(o, outings, a) {
   if (o.nights > TRIP_ROUTINE_MAX_NIGHTS) return false;
   const keys = [];
   for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) keys.push(tripCell(o.main, dy, dx));
-  let n = 0;
-  for (const other of outings) if (keys.some((k) => other.cells.has(k)) && ++n >= TRIP_ROUTINE) return true;
-  return false;
+  const same = outings.filter((other) => keys.some((k) => other.cells.has(k)));
+  if (same.length < TRIP_ROUTINE) return false;
+  // 飛行機かどうかは点を細かく見るので、必要になった外出だけ調べて控える
+  const flew = (x) => (x.flew ??= x.away && usedFlight(x, a));
+  return !flew(o) && same.filter((x) => !flew(x)).length >= TRIP_ROUTINE;
 }
 
 /** 自宅にいた最後の点から出発まで、何日も空くことがある。出発の時刻を次の点から逆算する */
@@ -3125,7 +3177,7 @@ function collectTrips() {
   const list = [], tracks = [];
   let legs = 0;
   for (const o of outings) {
-    if (!o.away || isRoutine(o, outings)) continue;
+    if (!o.away || isRoutine(o, outings, a)) continue;
     const pts = a.slice(o.from, o.to + 1);
     if (o.home) pts[0] = tightenEnd(pts[0], pts[1]);
     if (o.back) pts[pts.length - 1] = tightenEnd(pts[pts.length - 1], pts[pts.length - 2]);
@@ -5218,6 +5270,7 @@ function setTrackType(track, type) {
   for (const t of state.tracks) {
     if ((t.actSeg ?? t.seg) === target) { t.type = type; t.category = categoryOf(type); }
   }
+  for (const m of state.moves) if (m.seg === target) { m.type = type; m.category = categoryOf(type); }
 
   // 元のセグメントにも書く。activity を持たない経路もあるので、その場合は作る。
   const seg = state.segments[target];
