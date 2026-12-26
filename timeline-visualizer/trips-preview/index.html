@@ -834,7 +834,7 @@ const I18N = {
     "trips.fixHome": "自宅の判定を直す",
     "trips.pickHome": "地図で自宅をタップしてください",
     "trips.cancel": "やめる",
-    "trips.speedAuto": "自動（全体で約1分）",
+    "trips.speedAuto": "自動（全体で約30秒）",
 
     "stats.h": "統計",
     "stats.dist": "移動距離",
@@ -994,7 +994,7 @@ const I18N = {
     "trips.fixHome": "Correct home location",
     "trips.pickHome": "Tap your home on the map",
     "trips.cancel": "Cancel",
-    "trips.speedAuto": "Auto (about 1 min in total)",
+    "trips.speedAuto": "Auto (about 30 sec in total)",
 
     "stats.h": "Stats",
     "stats.dist": "Distance",
@@ -1156,7 +1156,7 @@ const I18N = {
     "trips.fixHome": "집 위치 바로잡기",
     "trips.pickHome": "지도에서 집을 탭해 주세요",
     "trips.cancel": "취소",
-    "trips.speedAuto": "자동 (전체 약 1분)",
+    "trips.speedAuto": "자동 (전체 약 30초)",
 
     "stats.h": "통계",
     "stats.dist": "이동 거리",
@@ -1317,7 +1317,7 @@ const I18N = {
     "trips.fixHome": "修正住处位置",
     "trips.pickHome": "请在地图上点按您的住处",
     "trips.cancel": "取消",
-    "trips.speedAuto": "自动（全程约1分钟）",
+    "trips.speedAuto": "自动（全程约30秒）",
 
     "stats.h": "统计",
     "stats.dist": "移动距离",
@@ -1476,7 +1476,7 @@ const I18N = {
     "trips.fixHome": "修正住處位置",
     "trips.pickHome": "請在地圖上點按您的住處",
     "trips.cancel": "取消",
-    "trips.speedAuto": "自動（全程約1分鐘）",
+    "trips.speedAuto": "自動（全程約30秒）",
 
     "stats.h": "統計",
     "stats.dist": "移動距離",
@@ -2618,6 +2618,8 @@ const mapReady = new Promise((resolve) => {
       },
     });
 
+    map.addLayer(tripTrail);
+
     applyGapStyle(); // 読み込み完了前に選ばれた線種も地図へ反映する
     resolve();
   });
@@ -3170,7 +3172,7 @@ function buildTripGaps(view) {
     else if (mps > CATEGORY_MAX_SPEED[category]) category = "transit";
     const angle = centralAngle(a, b);
     return {
-      category, angle, trip: cur.trip,
+      category, angle,
       from: { lat: a.lat, lng: a.lng }, to: { lat: b.lat, lng: b.lng },
       coords: greatCircle(a, b, angle),
     };
@@ -3181,35 +3183,54 @@ function buildTripGaps(view) {
  * 旅行の再生の段取り
  *
  * 実際の時間に比例させて流すと、飛行機の 12 時間が延々と続き、日帰りの旅は
- * 一瞬で終わる。そこで区間ごとに画面の上での長さを割り振り、全体を 1 分ほどに
- * 収める。長い区間ほど長く映すが、距離の差ほどには開かせない。
+ * 一瞬で終わる。そこで場面ごとに画面の上での長さを割り振り、全体を 30 秒ほどに
+ * 収める。先の道は描かず、通った線だけを描いて、最後まで残す。
  *
  * 映す範囲も旅行ごとに合わせる。1 年ぶんを 1 枚に入れたままだと、海外へ一度
  * 行っただけで国内の旅が点になる。大陸をまたぐような移動と、その先での動きも
  * 別の場面に分ける。
  * ------------------------------------------------------------ */
 
-const SHOW_TARGET_MS = 60000;  // 全体の長さの目安
-const SHOW_SCENE_MS = 850;     // 場面の切り替えで地図が動く時間
-const SHOW_MAX_SCENE_MS = 8000;// 旅行が少ないときに、間延びさせない上限
-const SHOW_LOCAL_M = 150000;   // 長旅の前後のこれより狭い動きは、長旅と同じ場面に入れる
+const SHOW_TARGET_MS = 30000;     // 全体の長さの目安
+const SHOW_INTRO_MS = 700;        // 押してから線が動き出すまで。この間に最初の旅へ寄る
+const SHOW_OUTRO_MS = 1500;       // 最後に、1 年ぶんの全体へ引く時間
+const SHOW_MIN_SCENE_MS = 1100;   // 旅行が多い年でも、1 場面をこれより短くしない
+const SHOW_MAX_SCENE_MS = 5000;   // 旅行が少ない年に、間延びさせない
+const SHOW_LOCAL_M = 150000;      // 長旅の前後のこれより狭い動きは、長旅と同じ場面に入れる
+const SHOW_EASE = 0.3;            // 場面の始めと終わりの、加速・減速に使う割合
+const SHOW_ZOOM_STEP = 3.6;       // 続く場面どうしの縮尺の差。大きいほど寄れるが、動きが忙しくなる
+const SHOW_MAX_DT = 150;          // 1 フレームで進める上限。引っ掛かった後に飛ばさない
+const SCENE_FIT = { padding: { top: 56, bottom: 48, left: 40, right: 40 }, maxZoom: 10 };
 
-function buildTripShow(view) {
-  const flat = state.flat;
-  if (flat.length < 2) return null;
+const mercX = (lng) => lng / 360 + 0.5;
+const mercY = (lat) => 0.5 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / (2 * Math.PI);
+const lngOfX = (x) => (x - 0.5) * 360;
+const latOfY = (y) => (Math.atan(Math.exp((0.5 - y) * 2 * Math.PI)) * 360) / Math.PI - 90;
+const smooth01 = (k) => { k = Math.min(1, Math.max(0, k)); return k * k * k * (k * (k * 6 - 15) + 10); };
 
-  // 移動手段を問わず、区間 (leg) と空白をひと続きの単位として並べる
+/** 道のりの割合 f に着く時刻の割合。始めに加速し、終わりに減速する */
+function easedTime(f) {
+  const r = SHOW_EASE, v = 1 / (1 - r);
+  if (f <= 0) return 0;
+  if (f >= 1) return 1;
+  const ramp = (v * r) / 2;
+  if (f < ramp) return Math.sqrt((2 * r * f) / v);
+  if (f > 1 - ramp) return 1 - Math.sqrt((2 * r * (1 - f)) / v);
+  return f / v + r / 2;
+}
+
+/** view を場面に分ける: [{ trip, long, parts, bounds }] */
+function splitScenes(view) {
   const units = [];
   view.forEach((track, s) => {
     const add = (kind, dist) => {
       const air = (kind === "gap" ? state.gaps[s].category : track.category) === "air";
       const last = units[units.length - 1];
-      const parts = [{ kind, s }];
       if (last && last.trip === track.trip && last.leg === track.leg && last.air === air) {
-        last.parts.push(...parts);
+        last.parts.push({ kind, s });
         last.dist += dist;
       } else {
-        units.push({ trip: track.trip, leg: track.leg, air, parts, dist });
+        units.push({ trip: track.trip, leg: track.leg, air, parts: [{ kind, s }], dist });
       }
     };
     if (state.gaps[s]) add("gap", state.gaps[s].angle * EARTH_R);
@@ -3226,65 +3247,466 @@ function buildTripShow(view) {
     const b = partsBounds(parts);
     return b ? haversine({ lat: b.getSouth(), lng: b.getWest() }, { lat: b.getNorth(), lng: b.getEast() }) : 0;
   };
-
-  let scenes = [];
   const join = (list) => list.reduce((out, sc) => {
     const last = out[out.length - 1];
     if (last && last.trip === sc.trip && last.long === sc.long) last.parts.push(...sc.parts);
     else out.push({ ...sc, parts: [...sc.parts] });
     return out;
   }, []);
-  scenes = join(units.map((u) => ({ trip: u.trip, long: u.dist >= TRIP_LONG_M, parts: u.parts })));
+
+  let scenes = join(units.map((u) => ({ trip: u.trip, long: u.dist >= TRIP_LONG_M, parts: u.parts })));
   // 空港までの数十 km のような短い動きは、長旅の場面に含める
   const hasLong = new Set(scenes.filter((sc) => sc.long).map((sc) => sc.trip));
   for (const sc of scenes) {
     if (!sc.long && hasLong.has(sc.trip) && extentOf(sc.parts) < SHOW_LOCAL_M) sc.long = true;
   }
   scenes = join(scenes);
-
-  const sceneOfTrack = new Array(view.length).fill(0), sceneOfGap = new Array(view.length).fill(-1);
-  scenes.forEach((sc, n) => {
-    sc.bounds = partsBounds(sc.parts);
-    for (const p of sc.parts) (p.kind === "gap" ? sceneOfGap : sceneOfTrack)[p.s] = n;
-  });
-
-  // flat の点から次の点までを、画面の上で何 ms かけて進むか
-  const edge = new Float64Array(flat.length); // edge[i] は i → i+1
-  const legKm = new Map();
-  const moving = new Uint8Array(flat.length);
-  let fixed = 0;
-  for (let i = 0; i + 1 < flat.length; i++) {
-    const s = state.spanOf[i], next = state.spanOf[i + 1];
-    if (s === next || state.gaps[next]) {
-      edge[i] = haversine(flat[i], flat[i + 1]) / 1000;
-      moving[i] = 1;
-      legKm.set(view[next].leg, (legKm.get(view[next].leg) || 0) + edge[i]);
-    } else {
-      // 次の旅行へ移る間と、街に着いたときのひと呼吸
-      edge[i] = view[s].trip !== view[next].trip ? 500 : view[s].leg !== view[next].leg ? 250 : 0;
-      fixed += edge[i];
-    }
-  }
-  const legWeight = (km) => (km > 0.1 ? Math.max(1, km ** 0.4) : 0);
-  let weights = 0;
-  for (const km of legKm.values()) weights += legWeight(km);
-  const budget = Math.max(
-    scenes.length * 1200,
-    Math.min(scenes.length * SHOW_MAX_SCENE_MS, SHOW_TARGET_MS - scenes.length * SHOW_SCENE_MS - fixed)
-  );
-  const playAt = new Float64Array(flat.length); // 点 i に着く時刻 (ms)
-  for (let i = 0; i + 1 < flat.length; i++) {
-    let ms = edge[i];
-    if (moving[i]) {
-      const km = legKm.get(view[state.spanOf[i + 1]].leg);
-      ms = km > 0.1 ? (Math.max(350, budget * legWeight(km) / weights) * edge[i]) / km : 0;
-    }
-    playAt[i + 1] = playAt[i] + ms;
-  }
-  return { playAt, total: Math.max(1, playAt[flat.length - 1]), scenes, sceneOfTrack, sceneOfGap };
+  for (const sc of scenes) sc.bounds = partsBounds(sc.parts);
+  return scenes;
 }
 
-/** 旅行の自動再生で流しているか。速度を自分で選んだときは、ふつうの再生に戻る */
+function cameraOf(bounds) {
+  const c = map.cameraForBounds(bounds, SCENE_FIT);
+  if (!c) return null;
+  const center = maplibregl.LngLat.convert(c.center);
+  return { x: mercX(center.lng), y: mercY(center.lat), z: c.zoom };
+}
+
+/**
+ * 旅行の再生を組み立てる。画面に出す線の頂点すべてに、そこを通る時刻
+ * (再生を始めてからの ms) を持たせておき、再生中は時刻だけを進める。
+ *
+ * 線の速さは画面の上での速さで決める。場面の中では一定にし、始めと終わりだけ
+ * 緩める。街に着くたびに止めたり、移動手段ごとに速さを変えたりはしない。
+ */
+function buildTripShow(view) {
+  if (state.flat.length < 2) return null;
+  const scenes = splitScenes(view).filter((sc) => sc.bounds);
+  if (!scenes.length) return null;
+
+  let total = 0;
+  for (const t of view) total += t.points.length;
+  const rounds = !smoothEl.checked || total > 20000 ? 0 : total > 8000 ? 1 : 2;
+
+  // 1. 線の形。[x, y] はメルカトル座標 (0〜1)
+  let lastX = null;
+  for (const sc of scenes) {
+    const cam = cameraOf(sc.bounds);
+    sc.px = 512 * 2 ** (cam ? cam.z : 4); // この場面の縮尺で、座標の 1 が何 px か
+    sc.verts = [];
+    for (const part of sc.parts) {
+      const gap = part.kind === "gap" ? state.gaps[part.s] : null;
+      const track = view[part.s];
+      part.first = sc.verts.length;
+      let line = gap ? gap.coords : track.points.map((p) => [p.lng, p.lat]);
+      line = line.map(([lng, lat]) => {
+        let x = mercX(lng);
+        if (lastX !== null) x += Math.round(lastX - x); // 日付変更線をまたいでも続ける
+        lastX = x;
+        return [x, mercY(lat)];
+      });
+      if (rounds && line.length > 2) line = chaikin(line, rounds);
+      const longest = 12 / sc.px; // 長い線分は刻み、加速と減速を滑らかに効かせる
+      line.forEach((p, i) => {
+        const q = line[i - 1];
+        const n = q ? Math.min(400, Math.ceil(Math.hypot(p[0] - q[0], p[1] - q[1]) / longest)) : 1;
+        for (let k = 1; k <= n; k++) {
+          sc.verts.push(k === n ? { x: p[0], y: p[1] }
+            : { x: q[0] + ((p[0] - q[0]) * k) / n, y: q[1] + ((p[1] - q[1]) * k) / n });
+        }
+      });
+      part.last = sc.verts.length - 1;
+    }
+    // 道のり。GPS の細かな揺れで足踏みしないよう、画面で見えない動きは数えない
+    const v = sc.verts, tol = 1.5 / sc.px;
+    v[0].d = 0;
+    let anchor = 0;
+    for (let i = 1; i < v.length; i++) {
+      const step = Math.hypot(v[i].x - v[anchor].x, v[i].y - v[anchor].y);
+      if (step < tol && i < v.length - 1) continue;
+      for (let k = anchor + 1; k <= i; k++) v[k].d = v[anchor].d + (step * (k - anchor)) / (i - anchor);
+      anchor = i;
+    }
+    sc.length = v[v.length - 1].d || 0;
+  }
+
+  // 2. 場面ごとの長さ。画面の上で長い線ほど長く映すが、差は開かせすぎない。
+  // 縮尺の動きが収まる長さは必ず取る
+  const show = { scenes, bounds: boundsOf(view, state.gaps) };
+  planKeys(show);
+  const budget = SHOW_TARGET_MS - SHOW_INTRO_MS - SHOW_OUTRO_MS;
+  const weight = scenes.map((sc) => Math.max(60, sc.length * sc.px) ** 0.6);
+  const clamp = (ms, n) => Math.max(SHOW_MIN_SCENE_MS, show.need[n], Math.min(SHOW_MAX_SCENE_MS, ms));
+  let lo = 0, hi = 1e6; // 上限と下限で切っても合計が budget になる倍率を探す
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2;
+    if (weight.reduce((sum, w, n) => sum + clamp(w * mid, n), 0) < budget) lo = mid; else hi = mid;
+  }
+  let at = SHOW_INTRO_MS;
+  scenes.forEach((sc, n) => {
+    sc.t0 = at;
+    at = sc.t1 = at + clamp(weight[n] * lo, n);
+    for (const v of sc.verts) v.t = sc.t0 + (sc.t1 - sc.t0) * (sc.length ? easedTime(v.d / sc.length) : 0);
+  });
+
+  // 3. 記録された点が画面に出る時刻。日付の表示とシークに使う
+  const flat = state.flat, playAt = new Float64Array(flat.length);
+  const spanFirst = new Map();
+  for (let i = flat.length - 1; i >= 0; i--) spanFirst.set(state.spanOf[i], i);
+  for (const sc of scenes) for (const part of sc.parts) {
+    if (part.kind === "gap") continue;
+    const from = spanFirst.get(part.s), n = view[part.s].points.length;
+    const v = sc.verts;
+    // 点の並びと線の並びを、それぞれの道のりの割合で突き合わせる
+    const cum = [0];
+    for (let i = 1; i < n; i++) cum.push(cum[i - 1] + haversine(flat[from + i - 1], flat[from + i]));
+    let k = part.first;
+    const run = v[part.last].d - v[part.first].d;
+    for (let i = 0; i < n; i++) {
+      const d = v[part.first].d + (cum[n - 1] ? (cum[i] / cum[n - 1]) * run : 0);
+      while (k < part.last && v[k].d < d) k++;
+      playAt[from + i] = v[k].t;
+    }
+  }
+  for (let i = 1; i < playAt.length; i++) playAt[i] = Math.max(playAt[i], playAt[i - 1]);
+
+  Object.assign(show, { playAt, moveEnd: at, total: at + SHOW_OUTRO_MS });
+  planMoves(show);
+  tripTrail.load(show, view);
+  return show;
+}
+
+/* ---- カメラ ----
+ * 場面ごとに地図を止めて動かし直すと、線も地図もそのたびに止まる。そこで
+ * 線を動かしたまま、場面の境目をまたいでゆっくり縮尺を変える。旅行はどれも
+ * 自宅で始まり自宅で終わるので、境目では両方の場面に現在地が映っている。
+ */
+
+/** 2 つの視野 { x, y, z } の間を、見た目の速さが一定になるように結ぶ (van Wijk の式) */
+function cameraPath(a, b) {
+  const rho = 1.1, width = (map.getCanvas().clientWidth || 800) / 512;
+  const w0 = width / 2 ** a.z, w1 = width / 2 ** b.z;
+  const dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy);
+  if (dist < w0 * 1e-4) {
+    return { length: Math.abs(Math.log(w1 / w0)) / rho,
+      at: (k) => ({ x: a.x + dx * k, y: a.y + dy * k, z: a.z + (b.z - a.z) * k }) };
+  }
+  const r2 = rho * rho, d2 = dist * dist;
+  const b0 = (w1 * w1 - w0 * w0 + r2 * r2 * d2) / (2 * w0 * r2 * dist);
+  const b1 = (w1 * w1 - w0 * w0 - r2 * r2 * d2) / (2 * w1 * r2 * dist);
+  const r0 = Math.log(Math.sqrt(b0 * b0 + 1) - b0), r1 = Math.log(Math.sqrt(b1 * b1 + 1) - b1);
+  const S = (r1 - r0) / rho;
+  return { length: S, at: (k) => {
+    if (k <= 0) return a;
+    if (k >= 1) return b;
+    const s = k * S, cosh0 = Math.cosh(r0);
+    const u = (w0 / (r2 * dist)) * (cosh0 * Math.tanh(rho * s + r0) - Math.sinh(r0));
+    const w = (w0 * cosh0) / Math.cosh(rho * s + r0);
+    return { x: a.x + u * dx, y: a.y + u * dy, z: Math.log2(width / w) };
+  } };
+}
+
+const moveMs = (path) => Math.min(2400, 700 + 520 * path.length);
+
+/** 場面ごとの視野を決める */
+function planKeys(show) {
+  const { scenes } = show;
+  const w = map.getCanvas().clientWidth, h = map.getCanvas().clientHeight;
+  const cams = scenes.map((sc) => cameraOf(sc.bounds) || { x: 0.9, y: 0.4, z: 4 });
+  // 世界全体から街まで一気に寄ると目が回るので、前後の場面との差を抑える
+  for (let i = 1; i < cams.length; i++) cams[i].z = Math.min(cams[i].z, cams[i - 1].z + SHOW_ZOOM_STEP);
+  for (let i = cams.length - 2; i >= 0; i--) cams[i].z = Math.min(cams[i].z, cams[i + 1].z + SHOW_ZOOM_STEP);
+
+  const near = (cam, prev) => (prev ? { ...cam, x: cam.x + Math.round(prev.x - cam.x) } : cam);
+  const keys = show.keys = [];
+  scenes.forEach((sc, n) => {
+    const prev = keys[n - 1], cam = near(cams[n], prev);
+    // 今の視野に十分な大きさで収まっているなら、地図は動かさない
+    let keep = false;
+    if (prev && cam.z - prev.z < 0.9) {
+      const px = 512 * 2 ** prev.z;
+      keep = sc.verts.every((v) => {
+        const dx = (v.x - prev.x - Math.round(v.x - prev.x)) * px, dy = (v.y - prev.y) * px;
+        return Math.abs(dx) < w / 2 - 28 && dy > -h / 2 + 50 && dy < h / 2 - 40;
+      });
+    }
+    keys.push(keep ? prev : cam);
+  });
+  show.whole = near(cameraOf(show.bounds) || keys[keys.length - 1], keys[keys.length - 1]);
+
+  // 境目 i (場面 i-1 と i の間) の動き。引くときは線が着く前に、寄るときは次の線が
+  // 出てから、多くを動かす。いつも広い方の視野の側で動くので、現在地が外へ出ない
+  show.turns = keys.map((key, i) => {
+    if (!i || key === keys[i - 1]) return null;
+    const path = cameraPath(keys[i - 1], key), ms = moveMs(path);
+    const early = key.z < keys[i - 1].z ? 0.75 : 0.25;
+    return { path, before: ms * early, after: ms * (1 - early) };
+  });
+  show.need = keys.map((_, i) => ((show.turns[i] ? show.turns[i].after : 0) +
+    (show.turns[i + 1] ? show.turns[i + 1].before : 0)));
+}
+
+/** 視野を動かす時間を、場面の長さに当てはめる */
+function planMoves(show) {
+  const { scenes, turns, keys } = show;
+  const fit = (i) => Math.min(1, (scenes[i].t1 - scenes[i].t0) / Math.max(1, show.need[i]));
+  show.moves = [];
+  turns.forEach((turn, i) => {
+    if (!turn) return;
+    show.moves.push({
+      from: scenes[i].t0 - turn.before * fit(i - 1), to: scenes[i].t0 + turn.after * fit(i), path: turn.path,
+    });
+  });
+  show.moves.push({ from: show.moveEnd - 200, to: show.total, path: cameraPath(keys[keys.length - 1], show.whole) });
+}
+
+function showCamera(ms) {
+  const { moves, keys } = state.show;
+  let cam = keys[0];
+  for (const m of moves) {
+    if (ms < m.from) break;
+    cam = m.path.at(smooth01((ms - m.from) / (m.to - m.from)));
+  }
+  return cam;
+}
+
+const mapCamera = () => { const c = map.getCenter(); return { x: mercX(c.lng), y: mercY(c.lat), z: map.getZoom() }; };
+
+/** 今の地図の位置から、再生のカメラへ滑らかに乗せ直す */
+function blendCamera() {
+  anim.camFrom = mapCamera();
+  anim.camAt = performance.now();
+  anim.camMs = 0; // 最初のフレームで、動く量から決める
+  anim.camFree = false;
+}
+
+/** 旅行の再生のカメラ。追尾中は updateCamera() に、指で動かしている間は人に任せる */
+function updateShowCamera(now) {
+  if (followEl.checked || anim.camFree) return;
+  let cam = showCamera(anim.play);
+  if (anim.camFrom) {
+    const from = { ...anim.camFrom, x: anim.camFrom.x + Math.round(cam.x - anim.camFrom.x) };
+    const path = cameraPath(from, cam);
+    if (!anim.camMs) anim.camMs = moveMs(path);
+    const k = (now - anim.camAt) / anim.camMs;
+    if (k >= 1) anim.camFrom = null; else cam = path.at(smooth01(k));
+  }
+  map.jumpTo({ center: [lngOfX(cam.x), latOfY(cam.y)], zoom: cam.z });
+}
+
+/* ---- 線 ----
+ * ふつうの再生は、進むたびに線の形を作り直して地図へ送っている。線が長くなる
+ * ほど重くなり、地図の側で処理が済むまで線が遅れて付いてくる。旅行の再生では
+ * 線の形を始めに一度だけ GPU へ渡し、毎フレーム「今どこまで来たか」という
+ * 数字 1 つだけを送る。地図と同じフレームで描かれるので、線も現在地も遅れない。
+ */
+const TRAIL_FLOATS = 16;
+
+const tripTrail = {
+  id: "trip-trail",
+  type: "custom",
+  renderingMode: "2d",
+  data: null, count: 0, dirty: false, origin: [0, 0],
+
+  /** 線分ごとに四角を 1 つ。端を丸めた太線として、フラグメントシェーダが形を抜く */
+  load(show, view) {
+    let n = 0;
+    for (const sc of show.scenes) for (const p of sc.parts) n += p.last - p.first;
+    const data = new Float32Array(n * 6 * TRAIL_FLOATS);
+    const first = show.scenes[0].verts[0];
+    this.origin = [first.x, first.y]; // 桁落ちを防ぐため、始めの点からの差で持つ
+    const rgb = {};
+    for (const c of CATEGORIES) {
+      const hex = CATEGORY_COLOR[c].replace("#", "");
+      rgb[c] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+    }
+    let o = 0;
+    for (const sc of show.scenes) for (const part of sc.parts) {
+      const gap = part.kind === "gap";
+      const color = rgb[gap ? state.gaps[part.s].category : view[part.s].category] || rgb.other;
+      let along = 0;
+      for (let i = part.first; i < part.last; i++) {
+        const a = sc.verts[i], b = sc.verts[i + 1];
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        for (const [end, side] of [[0, -1], [0, 1], [1, 1], [0, -1], [1, 1], [1, -1]]) {
+          data.set([
+            a.x - first.x, a.y - first.y, b.x - first.x, b.y - first.y,
+            end, side, a.t, b.t, ...color, gap ? 1 : 0, along, len, 0, 0,
+          ], o);
+          o += TRAIL_FLOATS;
+        }
+        along += len;
+      }
+    }
+    this.data = data;
+    this.count = n * 6;
+    this.dirty = true;
+  },
+
+  onAdd(_, gl) {
+    const program = (vs, fs) => {
+      const p = gl.createProgram();
+      for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        gl.attachShader(p, s);
+      }
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || "shader");
+      return p;
+    };
+    this.line = program(`
+      precision highp float;
+      attribute vec4 a_ab; attribute vec4 a_edge; attribute vec4 a_color; attribute vec2 a_along;
+      uniform mat4 u_matrix; uniform vec2 u_view; uniform float u_now; uniform float u_half;
+      varying vec2 v_pos; varying float v_len; varying vec4 v_color; varying float v_along; varying float v_scale;
+      void main() {
+        vec2 a = a_ab.xy, b = a_ab.zw;
+        if (a_edge.z >= u_now) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+        float k = a_edge.w > u_now ? (u_now - a_edge.z) / (a_edge.w - a_edge.z) : 1.0;
+        b = mix(a, b, k); // 途中まで来ている線分は、現在地で切る
+        vec4 ca = u_matrix * vec4(a, 0.0, 1.0), cb = u_matrix * vec4(b, 0.0, 1.0);
+        vec2 sa = ca.xy / ca.w * u_view, sb = cb.xy / cb.w * u_view;
+        float len = length(sb - sa);
+        vec2 dir = len > 0.0001 ? (sb - sa) / len : vec2(1.0, 0.0);
+        float r = u_half + 1.0;
+        float x = a_edge.x > 0.5 ? len + r : -r;
+        float y = a_edge.y * r;
+        vec2 p = sa + dir * x + vec2(-dir.y, dir.x) * y;
+        gl_Position = vec4(p / u_view, 0.0, 1.0);
+        v_pos = vec2(x, y); v_len = len; v_color = a_color;
+        v_along = a_along.x; v_scale = len > 0.0001 ? a_along.y * k / len : 0.0;
+      }`, `
+      precision highp float;
+      uniform float u_half; uniform float u_dash; uniform float u_world;
+      varying vec2 v_pos; varying float v_len; varying vec4 v_color; varying float v_along; varying float v_scale;
+      void main() {
+        float d = length(vec2(v_pos.x - clamp(v_pos.x, 0.0, v_len), v_pos.y));
+        float alpha = clamp(u_half + 0.5 - d, 0.0, 1.0);
+        if (v_color.a > 0.5 && u_dash > 0.0) { // 記録が途切れた区間は点線
+          float at = (v_along + clamp(v_pos.x, 0.0, v_len) * v_scale) * u_world;
+          if (mod(at, u_dash * 2.0) > u_dash) alpha = 0.0;
+        }
+        if (alpha <= 0.0) discard;
+        gl_FragColor = vec4(v_color.rgb * alpha, alpha);
+      }`);
+    this.dot = program(`
+      precision highp float;
+      attribute vec2 a_corner; uniform mat4 u_matrix; uniform vec2 u_view; uniform vec2 u_at; uniform float u_r;
+      varying vec2 v_p;
+      void main() {
+        vec4 c = u_matrix * vec4(u_at, 0.0, 1.0);
+        v_p = a_corner * (u_r + 2.0);
+        gl_Position = vec4(c.xy / c.w + v_p / u_view, 0.0, 1.0);
+      }`, `
+      precision highp float;
+      uniform float u_r; uniform float u_ring; uniform vec3 u_ink; varying vec2 v_p;
+      void main() {
+        float d = length(v_p);
+        float alpha = clamp(u_r + 0.5 - d, 0.0, 1.0);
+        if (alpha <= 0.0) discard;
+        vec3 c = mix(u_ink, vec3(1.0), clamp(d - (u_r - u_ring) + 0.5, 0.0, 1.0));
+        gl_FragColor = vec4(c * alpha, alpha);
+      }`);
+    this.buffer = gl.createBuffer();
+    this.corners = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.corners);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  },
+
+  render(gl, args) {
+    if (!state.show || !this.count) return;
+    if (gl.bindVertexArray) gl.bindVertexArray(null);
+    const ratio = map.getPixelRatio();
+    const view = [gl.drawingBufferWidth / 2, gl.drawingBufferHeight / 2];
+    const zoom = map.getZoom();
+    const solid = gapStyleEl.value === "solid";
+    // ふつうの再生の、通った線の太さ (TRAVELED_WIDTH) と揃える
+    const width = zoom < 4 ? 2.5 : zoom < 10 ? 2.5 + (zoom - 4) / 4 : 4 + (Math.min(zoom, 16) - 10) / 2;
+    const half = (width * ratio) / 2;
+    const base = args.defaultProjectionData.mainMatrix;
+
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.STENCIL_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+    const attr = (p, name, size, stride, offset) => {
+      const at = gl.getAttribLocation(p, name);
+      if (at < 0) return -1;
+      gl.enableVertexAttribArray(at);
+      if (gl.vertexAttribDivisor) gl.vertexAttribDivisor(at, 0);
+      gl.vertexAttribPointer(at, size, gl.FLOAT, false, stride, offset);
+      return at;
+    };
+    const u = (p, name) => gl.getUniformLocation(p, name);
+    /** 原点を (x, y) へずらした行列。ずらす計算は桁の多い側 (JS) で済ませる */
+    const shifted = (x, y) => {
+      const m = Float32Array.from(base);
+      for (let i = 0; i < 4; i++) m[12 + i] = base[i] * x + base[4 + i] * y + base[12 + i];
+      return m;
+    };
+    const center = mercX(map.getCenter().lng);
+    // 世界は横に繰り返しているので、画面に掛かりうる隣の世界にも描く
+    const around = Math.round(center - this.origin[0]);
+    const worlds = [around - 1, around, around + 1];
+
+    gl.useProgram(this.line);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+    if (this.dirty) { gl.bufferData(gl.ARRAY_BUFFER, this.data, gl.STATIC_DRAW); this.dirty = false; }
+    const stride = TRAIL_FLOATS * 4;
+    const used = [attr(this.line, "a_ab", 4, stride, 0), attr(this.line, "a_edge", 4, stride, 16),
+      attr(this.line, "a_color", 4, stride, 32), attr(this.line, "a_along", 2, stride, 48)];
+    gl.uniform2fv(u(this.line, "u_view"), view);
+    gl.uniform1f(u(this.line, "u_now"), anim.play);
+    gl.uniform1f(u(this.line, "u_half"), solid ? half * 0.9 : half);
+    gl.uniform1f(u(this.line, "u_dash"), solid ? 0 : 5 * ratio);
+    gl.uniform1f(u(this.line, "u_world"), 512 * 2 ** zoom * ratio);
+    for (const w of worlds) {
+      gl.uniformMatrix4fv(u(this.line, "u_matrix"), false, shifted(this.origin[0] + w, this.origin[1]));
+      gl.drawArrays(gl.TRIANGLES, 0, this.count);
+    }
+    for (const at of used) if (at >= 0) gl.disableVertexAttribArray(at);
+
+    if (anim.play > 0 && anim.play < state.show.total) {
+      const head = showHead(anim.play);
+      gl.useProgram(this.dot);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.corners);
+      const at = attr(this.dot, "a_corner", 2, 0, 0);
+      gl.uniform2fv(u(this.dot, "u_view"), view);
+      gl.uniform2f(u(this.dot, "u_at"), 0, 0);
+      gl.uniform1f(u(this.dot, "u_r"), 9 * ratio);
+      gl.uniform1f(u(this.dot, "u_ring"), 2.5 * ratio);
+      gl.uniform3f(u(this.dot, "u_ink"), 0x17 / 255, 0x19 / 255, 0x1d / 255);
+      for (const w of worlds) {
+        gl.uniformMatrix4fv(u(this.dot, "u_matrix"), false, shifted(head.x + w, head.y));
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      gl.disableVertexAttribArray(at);
+    }
+  },
+};
+
+/** 再生を始めて ms 後の現在地 (メルカトル座標) */
+function showHead(ms) {
+  const { scenes } = state.show;
+  let sc = scenes[0];
+  for (const s of scenes) if (s.t0 <= ms) sc = s;
+  const v = sc.verts;
+  let lo = 0, hi = v.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (v[mid].t <= ms) lo = mid; else hi = mid - 1;
+  }
+  const a = v[lo], b = v[lo + 1];
+  if (!b || !(b.t > a.t)) return a;
+  const k = Math.min(1, Math.max(0, (ms - a.t) / (b.t - a.t)));
+  return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+}
+
+/** 旅行の自動再生で流しているか。速度を自分で選んだときは、実際の時間に比例した再生になる */
 function tripAuto() {
   return !!state.show && speedEl.value === "auto";
 }
@@ -3299,7 +3721,7 @@ function timeAtPlay(ms) {
   }
   const len = lo + 1 < playAt.length ? playAt[lo + 1] - playAt[lo] : 0;
   if (!(len > 0)) return flat[lo].t;
-  return flat[lo].t + (flat[lo + 1].t - flat[lo].t) * Math.min(1, (ms - playAt[lo]) / len);
+  return flat[lo].t + (flat[lo + 1].t - flat[lo].t) * Math.min(1, Math.max(0, ms - playAt[lo]) / len);
 }
 
 /** timeAtPlay の逆 */
@@ -3310,44 +3732,73 @@ function playAtTime(t) {
   return playAt[i] + (playAt[i + 1] - playAt[i]) * Math.min(1, Math.max(0, (t - flat[i].t) / (flat[i + 1].t - flat[i].t)));
 }
 
-function currentScene() {
-  const cross = crossingGapSpan();
-  return cross >= 0 ? state.show.sceneOfGap[cross] : state.show.sceneOfTrack[state.spanOf[headIndex()]];
+/** いま何回目の旅行を流しているか */
+function currentTrip() {
+  let trip = 0;
+  for (const sc of state.show.scenes) if (sc.t0 <= anim.play) trip = sc.trip;
+  return trip;
 }
 
-const SCENE_FIT = { padding: { top: 56, bottom: 48, left: 40, right: 40 }, maxZoom: 11 };
-
-/** いま流している旅行だけを濃く描き、ほかの旅行は薄く沈める。null で全部を濃く戻す */
-function highlightTrip(trip) {
-  const pick = (on, off) => (trip === null ? on : ["case", ["==", ["get", "trip"], trip], on, off]);
-  for (const id of ["traveled-line", "traveled-gaps-line"]) map.setPaintProperty(id, "line-opacity", pick(0.95, 0.12));
-  for (const id of ["routes-line", "gaps-line"]) map.setPaintProperty(id, "line-opacity", pick(0.22, 0.06));
+/** 旅行の再生を 1 フレーム進める。流し終えたら true */
+function advanceShow(dt, now) {
+  if (tripAuto()) {
+    anim.play = Math.min(state.show.total, anim.play + dt);
+    anim.t = anim.play >= state.show.moveEnd ? anim.t1 : timeAtPlay(anim.play);
+  } else if (anim.t < anim.t1) {
+    anim.t += dt * (Number(speedEl.value) || 3600);
+    if (skipEl.checked) skipIdle();
+    anim.t = Math.min(anim.t, anim.t1);
+    anim.play = Math.max(anim.play, playAtTime(anim.t));
+  } else {
+    anim.play = Math.min(state.show.total, Math.max(anim.play, state.show.moveEnd) + dt);
+  }
+  anim.index = indexAt(anim.t) + 1; // 時計の表示が、今の移動手段を引くのに使う
+  // 人に任せたカメラは、次の旅行が始まるところで引き取る
+  const trip = currentTrip();
+  if (anim.camFree && trip !== anim.camTrip && !map.isMoving()) blendCamera();
+  if (!anim.camFree) anim.camTrip = trip;
+  updateShowCamera(now);
+  map.triggerRepaint();
+  return anim.play >= state.show.total;
 }
 
-/** 旅行の場面が変わったら、地図をその範囲へ動かす。追尾中はカメラに任せる */
-function updateScene() {
-  if (!state.show) return;
-  const n = currentScene();
-  if (n === anim.scene) return;
-  anim.scene = n;
-  const { bounds, trip } = state.show.scenes[n];
-  highlightTrip(trip);
-  if (!bounds || followEl.checked) return;
-  map.fitBounds(bounds, { ...SCENE_FIT, duration: SHOW_SCENE_MS - 50 });
-  anim.holdUntil = performance.now() + SHOW_SCENE_MS;
+/** 再生していないときの見え方。止めた所のまま、または 1 年ぶんの線をすべて出す */
+function showAllTrips(duration) {
+  anim.play = state.show.total;
+  anim.t = anim.t1;
+  anim.index = state.flat.length;
+  if (state.show.bounds) map.fitBounds(state.show.bounds, { ...SCENE_FIT, duration });
+  map.triggerRepaint();
 }
 
-/** 最後まで流し終えたら、1 年ぶんの旅行を 1 枚で見せる */
-function endTripShow() {
-  anim.scene = -1;
-  highlightTrip(null);
-  if (!followEl.checked) fitTrips(900);
-  updateTripCaption();
-}
-
-function fitTrips(duration) {
-  const bounds = boundsOf(state.view, state.gaps);
-  if (bounds) map.fitBounds(bounds, { ...SCENE_FIT, duration });
+/**
+ * これから映す範囲の地図を、先に読んでおく。再生中に読みに行くと、縮尺が変わる
+ * たびに地図が後から出てきて、ちらついて見える。読む相手はいつもの地図の配信元
+ * だけで、読んだものはブラウザのキャッシュに入る。
+ */
+function prefetchTiles(show) {
+  const urls = new Set();
+  const cams = [...show.keys, show.whole];
+  const w = map.getCanvas().clientWidth, h = map.getCanvas().clientHeight;
+  for (const id of Object.keys(map.getStyle().sources)) {
+    const src = map.getSource(id);
+    if (!src || src.type !== "vector" || !src.tiles || !src.tiles.length) continue;
+    for (const cam of cams) {
+      const z = Math.max(src.minzoom || 0, Math.min(src.maxzoom ?? 14, Math.floor(cam.z)));
+      const n = 2 ** z, dx = w / 1024 / 2 ** cam.z, dy = h / 1024 / 2 ** cam.z;
+      for (let x = Math.floor((cam.x - dx) * n); x <= Math.floor((cam.x + dx) * n); x++) {
+        for (let y = Math.max(0, Math.floor((cam.y - dy) * n)); y <= Math.min(n - 1, Math.floor((cam.y + dy) * n)); y++) {
+          urls.add(src.tiles[0].replace("{z}", z).replace("{x}", ((x % n) + n) % n).replace("{y}", y));
+        }
+      }
+    }
+  }
+  const queue = [...urls].slice(0, 200);
+  const next = () => {
+    const url = queue.shift();
+    if (url && state.show === show) fetch(url).then((r) => r.arrayBuffer()).catch(() => {}).then(next);
+  };
+  for (let i = 0; i < 6; i++) next();
 }
 
 function gapsToGeoJSON(bySpan) {
@@ -3356,7 +3807,7 @@ function gapsToGeoJSON(bySpan) {
     if (!gap) continue;
     features.push({
       type: "Feature",
-      properties: { category: gap.category, trip: gap.trip ?? 0 },
+      properties: { category: gap.category },
       geometry: { type: "LineString", coordinates: gap.coords },
     });
   }
@@ -3376,7 +3827,7 @@ function traveledGapsGeoJSON(t) {
     if (!gap || (!done && span !== crossing)) return;
     features.push({
       type: "Feature",
-      properties: { category: gap.category, trip: gap.trip ?? 0 },
+      properties: { category: gap.category },
       geometry: {
         type: "LineString",
         coordinates: done ? gap.coords
@@ -3397,7 +3848,7 @@ function tracksToGeoJSON(tracks, iterations) {
       if (iterations && !t.straight) coords = chaikin(coords, iterations);
       return {
         type: "Feature",
-        properties: { category: t.category, type: t.type || "UNKNOWN", id: t.id, trip: t.trip ?? 0 },
+        properties: { category: t.category, type: t.type || "UNKNOWN", id: t.id },
         geometry: { type: "LineString", coordinates: coords },
       };
     }),
@@ -3406,6 +3857,15 @@ function tracksToGeoJSON(tracks, iterations) {
 
 /** 再生表示の切り替え。全体経路を薄くし、走破済みと現在地を出す。 */
 function setPlaybackView(on) {
+  // 旅行の線は tripTrail が描く。元の経路は隠し、縮尺が変わるたびの作り直しを
+  // 省く。止まっている間だけ、タップで手段を直せるよう透明で戻す
+  for (const id of ["routes-line", "gaps-line", "traveled-line", "traveled-gaps-line", "head-circle"]) {
+    const shown = !state.show || (id === "routes-line" && !on);
+    if (map.getLayoutProperty(id, "visibility") !== (shown ? "visible" : "none")) {
+      map.setLayoutProperty(id, "visibility", shown ? "visible" : "none");
+    }
+  }
+  if (state.show) { map.setPaintProperty("routes-line", "line-opacity", 0); return; }
   map.setPaintProperty("routes-line", "line-opacity", on ? 0.22 : 0.85);
   map.setPaintProperty("gaps-line", "line-opacity", on ? 0.22 : 0.85);
   map.setPaintProperty("traveled-line", "line-opacity", on ? 0.95 : 0);
@@ -3498,8 +3958,11 @@ const anim = {
   zoomDirty: false, // 縮尺の決め方が変わった。次のカメラ更新で取り直す
   leg: -1,          // 追尾中に見ている leg。変わったら縮尺を取り直す
   play: 0,          // 旅行の自動再生で、始めから何 ms 流したか
-  scene: -1,        // 旅行の再生で映している場面
-  holdUntil: 0,     // 場面が切り替わるまで再生を待つ時刻
+  camFrom: null,    // 旅行の再生のカメラに乗せ直すときの、始めの位置
+  camAt: 0,         // 乗せ直しを始めた時刻
+  camMs: 0,         // 乗せ直しに掛ける時間
+  camFree: false,   // 再生中に指で地図を動かしたので、カメラを人に任せている
+  camTrip: 0,       // 任せたときに流していた旅行
 };
 
 /* ============================================================
@@ -3681,8 +4144,6 @@ document.querySelectorAll(".presets button").forEach((btn) => {
 
 const tripsBtn = $("trips"), tripsNoteEl = $("trips-note");
 const tripsMsgEl = $("trips-msg"), tripsHomeBtn = $("trips-home");
-const TRIP_INTRO_MS = 1500; // 再生の前に、1 年ぶんの全体を見せておく時間
-let tripStartTimer = 0;
 let tripNote = null;        // ボタンの下に出している文の i18n キー
 let speedBeforeTrips = null;
 let homePins = [];
@@ -3709,6 +4170,10 @@ async function showTrips() {
   tripNote = null;
   if (!state.tripMode) {
     state.tripMode = true;
+    // 縮尺を変え続けるので、途中の読み込みを捨てさせない。画素の細かい画面では
+    // 描く量が何倍にもなるため、2 倍で抑える
+    map.cancelPendingTileRequestsWhileZooming = false;
+    if (window.devicePixelRatio > 2) map.setPixelRatio(2);
     speedBeforeTrips = speedEl.value;
     const auto = document.createElement("option");
     auto.value = "auto";
@@ -3723,17 +4188,21 @@ async function showTrips() {
   fromTimeEl.value = "00:00";
   toTimeEl.value = DAY_END_TIME;
   render();
-  fitTrips(600);
-  tripStartTimer = setTimeout(startAnimation, TRIP_INTRO_MS);
+  prefetchTiles(state.show);
+  // 最初の旅の少し手前から寄っていく。今の地図の位置から飛ぶと、始まりが慌ただしい
+  const { x, y, z } = state.show.keys[0];
+  map.jumpTo({ center: [lngOfX(x), latOfY(y)], zoom: Math.max(0, z - 1) });
+  startAnimation();
 }
 
 /** 期間を選び直したときなど、ふつうの表示へ戻る。描き直しは呼び出し側がする */
 function leaveTrips() {
   stopPickingHome();
-  clearTimeout(tripStartTimer);
   tripNote = null;
   if (state.tripMode) {
     state.tripMode = false;
+    map.cancelPendingTileRequestsWhileZooming = true;
+    if (window.devicePixelRatio > 2) map.setPixelRatio(undefined);
     const auto = speedEl.querySelector('option[value="auto"]');
     const picked = speedEl.value;
     if (auto) auto.remove();
@@ -3773,8 +4242,8 @@ function updateTripCaption() {
   if (el.hidden) return;
   let text;
   if (state.pickingHome) text = t("trips.pickHome");
-  else if (anim.index > 0 && anim.t < anim.t1) {
-    const n = state.view[state.spanOf[headIndex()]].trip;
+  else if (state.show && anim.play > 0 && anim.play < state.show.moveEnd) {
+    const n = currentTrip();
     text = `${n + 1}/${state.trips.list.length}  ${tripDates(state.trips.list[n])}`;
   } else text = tripsTitle(state.trips.list.length);
   if (el.textContent !== text) el.textContent = text;
@@ -3783,7 +4252,6 @@ function updateTripCaption() {
 /* 自宅を直す。今どこを自宅と見ているかを地図に出し、次のタップをその場所とする。 */
 
 function startPickingHome() {
-  clearTimeout(tripStartTimer);
   pauseAnimation();
   state.pickingHome = true;
   document.body.classList.add("picking-home");
@@ -3811,7 +4279,7 @@ tripsHomeBtn.addEventListener("click", () => {
   if (!state.pickingHome) { startPickingHome(); return; }
   stopPickingHome();
   if (tripNote === "trips.noHome") tripNote = null;
-  if (state.trips) { anim.scene = -1; fitTrips(700); }
+  if (state.show) showAllTrips(700);
   updateTripUI();
 });
 
@@ -3821,8 +4289,17 @@ map.on("click", (e) => {
   showTrips();
 });
 
+// 再生中に地図へ触れたら、カメラを人に渡す。動かさずに離しただけなら続ける
+for (const ev of ["mousedown", "touchstart", "wheel"]) {
+  map.on(ev, () => { if (state.show && anim.playing) anim.camFree = true; });
+}
+for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) {
+  map.on(ev, (e) => { if (e.originalEvent && state.show && anim.playing) anim.camFree = true; });
+}
+map.on("click", () => { if (state.show && anim.playing && anim.camFree) blendCamera(); });
+map.on("resize", () => { if (state.show) { planKeys(state.show); planMoves(state.show); } });
+
 tripCaptionEl.addEventListener("click", () => {
-  clearTimeout(tripStartTimer);
   anim.playing ? pauseAnimation() : startAnimation();
 });
 
@@ -3880,7 +4357,7 @@ function render() {
   setPlaybackView(false);
 
   const bounds = boundsOf(view, state.gaps);
-  if (bounds) map.fitBounds(bounds, { padding: 60, duration: 600, maxZoom: 15 });
+  if (bounds && !state.trips) map.fitBounds(bounds, { padding: 60, duration: 600, maxZoom: 15 });
 
   // 統計 (距離は間引く前の selected から求める)
   if (state.trips) selected = selected.filter((t) => !t.dot); // 線を繋ぐための点は数えない
@@ -3919,6 +4396,7 @@ function render() {
 
   prepareAnimation(view);
   state.show = state.trips ? buildTripShow(view) : null;
+  if (state.show) { setPlaybackView(false); showAllTrips(600); }
   updateTripUI();
 }
 
@@ -4079,7 +4557,7 @@ function traveledGeoJSON(t) {
     if (coords.length < 2) return;
     features.push({
       type: "Feature",
-      properties: { category: state.spanCategory[s], trip: state.view[s].trip ?? 0 },
+      properties: { category: state.spanCategory[s] },
       geometry: { type: "LineString", coordinates: iterations ? chaikin(coords, iterations) : coords },
     });
   });
@@ -4415,6 +4893,7 @@ function updateTraveled(force) {
 
 function draw(force) {
   const now = performance.now();
+  if (state.show) { drawClock(now, force); return; } // 線と現在地は tripTrail が描く
   // The accumulated route can contain tens of thousands of points. Rebuilding
   // and transferring it is deliberately slower than the lightweight moving head.
   const trailInterval = state.flat.length > 20000 ? 100 : 33;
@@ -4430,6 +4909,11 @@ function draw(force) {
     map.getSource("head").setData(headGeoJSON(anim.t));
   }
 
+  drawClock(now, force);
+}
+
+/** 時計とシークバー */
+function drawClock(now, force) {
   // Text and range painting do not need to run at animation-frame frequency.
   if (!force && now - anim.lastUiDraw < 100) return;
   anim.lastUiDraw = now;
@@ -4507,19 +4991,22 @@ function skipIdle() {
 
 function frame(now) {
   if (!anim.playing) return;
-  const dt = Math.min(now - anim.lastFrame, 100); // タブ復帰時に飛びすぎないよう上限
+  const before = anim.lastFrame;
+  const dt = Math.min(now - before, 100); // タブ復帰時に飛びすぎないよう上限
   anim.lastFrame = now;
+
+  if (state.show) {
+    const done = advanceShow(Math.min(now - before, SHOW_MAX_DT), now);
+    updateCamera();
+    draw(done);
+    if (done) { pauseAnimation(); setPlaybackView(false); } else anim.raf = requestAnimationFrame(frame);
+    return;
+  }
 
   // 縮尺が動いている間は時間を止める。そうしないと、移動手段が変わって
   // 縮尺が追いついた頃にはその区間の移動が終わっている。縮尺を固定して
   // いるときは、そもそも勝手には動かないので待たない。
-  if (now < anim.holdUntil) {
-    // 旅行の場面を切り替えている間は、地図が動き終わるまで待つ
-  } else if (tripAuto()) {
-    anim.play += dt;
-    if (anim.play < state.show.total) anim.t = timeAtPlay(anim.play);
-    else anim.t = anim.t1;
-  } else if (!(holdEl.checked && zoomAutoEl.checked && anim.zoomAt)) {
+  if (!(holdEl.checked && zoomAutoEl.checked && anim.zoomAt)) {
     anim.t += dt * (Number(speedEl.value) || 3600);
     if (skipEl.checked) skipIdle();
   }
@@ -4529,7 +5016,6 @@ function frame(now) {
     advanceTo(state.flat.length - 1);
     draw(true);
     pauseAnimation();
-    if (state.show) endTripShow();
     return;
   }
 
@@ -4537,7 +5023,6 @@ function frame(now) {
   // カメラは毎フレーム動かす。draw() は重いので間引いているが、
   // こちらを間引くと追尾がカクつく。
   updateCamera();
-  updateScene();
   draw(false);
   anim.raf = requestAnimationFrame(frame);
 }
@@ -4585,7 +5070,12 @@ document.addEventListener("visibilitychange", () => {
 
 function startAnimation() {
   if (state.flat.length < 2) return;
-  if (anim.t >= anim.t1) { anim.t = anim.t0; anim.play = 0; resetTraveled(); }
+  if (state.show ? anim.play >= state.show.total : anim.t >= anim.t1) {
+    anim.t = anim.t0;
+    anim.play = 0;
+    resetTraveled();
+  }
+  if (state.show) blendCamera();
   anim.playing = true;
   keepScreenAwake(true);
   setPlayIcon(true);
@@ -4594,7 +5084,6 @@ function startAnimation() {
   // 現在地が画面外へ飛び出してしまうため。
   anim.zoom = map.getZoom();
   updateCamera(true);
-  anim.scene = -1; // 止めている間に地図を動かしていても、今の場面から映し直す
   anim.lastFrame = performance.now();
   anim.raf = requestAnimationFrame(frame);
 }
@@ -4617,11 +5106,8 @@ function pauseAnimation() {
 /** 期間変更・ファイル再読込時に再生状態を完全に初期化する */
 function stopAnimation() {
   pauseAnimation();
-  clearTimeout(tripStartTimer);
   anim.t = anim.t0;
   anim.play = 0;
-  anim.scene = -1;
-  anim.holdUntil = 0;
   resetTraveled();
   seekEl.value = 0;
   paintSeek();
@@ -4640,17 +5126,26 @@ playBtn.addEventListener("click", () => {
 seekEl.addEventListener("input", () => {
   paintSeek();
   if (state.flat.length < 2) return;
-  clearTimeout(tripStartTimer);
   if (tripAuto()) {
     anim.play = (Number(seekEl.value) / 1000) * state.show.total;
-    anim.t = timeAtPlay(anim.play);
+    anim.t = anim.play >= state.show.moveEnd ? anim.t1 : timeAtPlay(anim.play);
   } else {
     anim.t = anim.t0 + (Number(seekEl.value) / 1000) * (anim.t1 - anim.t0);
+  }
+  if (state.show) {
+    if (!tripAuto()) anim.play = playAtTime(anim.t);
+    anim.index = indexAt(anim.t) + 1;
+    anim.camFrom = null;
+    anim.camFree = false;
+    updateShowCamera(performance.now());
+    updateCamera();
+    map.triggerRepaint();
+    draw(true);
+    return;
   }
   advanceTo(indexAt(anim.t));
   if (!anim.playing) setPlaybackView(true);
   updateCamera();
-  updateScene();
   draw(true);
 });
 
@@ -4803,7 +5298,7 @@ for (const el of [zoomAutoEl, zoomFixedEl, scaleEl]) {
 // 再生倍率を変えると見かけの速度が桁で変わる。徐々に追従させると、
 // その間に現在地が画面外へ出るので即座に合わせる。
 speedEl.addEventListener("change", () => {
-  if (tripAuto()) anim.play = playAtTime(anim.t);
+  if (tripAuto() && anim.play < state.show.moveEnd) anim.play = playAtTime(anim.t);
   updateCamera(true);
 });
 
