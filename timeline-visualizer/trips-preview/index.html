@@ -344,10 +344,12 @@
     border: 5px solid transparent; border-left: 8px solid currentColor;
   }
   #trips:hover { opacity: .85; }
+  #hide-hint { margin: 2px 0 0; }
   #note.error { color: var(--danger); }
   #note { font-size: 11px; color: var(--ink-2); line-height: 1.6; margin: 4px 0 0; }
   .only { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 14px; margin-top: 6px; }
   .only .check { padding: 7px 0; }
+  .only .check:first-child { flex: 1 0 100%; }
   .only button {
     padding: 0; border: 0; border-bottom: 1px solid var(--line-2);
     font: inherit; font-size: 11px; background: none; color: var(--ink-2); cursor: pointer;
@@ -816,8 +818,10 @@
       </div>
       <div class="only">
         <label class="check"><input type="checkbox" id="only-trips" /><span data-i18n="trips.only">日常の移動を除く</span></label>
+        <label class="check"><input type="checkbox" id="hide-home" checked /><span data-i18n="hide.label">自宅の周辺を隠す</span></label>
         <button id="fix-home" type="button" hidden></button>
       </div>
+      <p id="hide-hint" class="hint" hidden></p>
       <p id="note" role="status" hidden></p>
     </section>
 
@@ -1128,6 +1132,9 @@ const I18N = {
     "demo.note": "デモを表示しています。旅も数字も架空のもので、実在の人の記録ではありません。",
     "demo.own": "自分のファイルを選ぶ",
     "demo.stats": "架空のデモデータ",
+    "hide.label": "自宅の周辺を隠す",
+    "hide.hint": "自宅を含む半径約5kmの円の中は、線を出しません。保存する画像や動画も同じです。円の中心が自宅とは限りません。",
+    "hide.none": "自宅が分からないので、まだ何も隠していません。下線のボタンから場所を選ぶと隠せます。",
     "map.night": "暗い地図",
     "video.save": "動画を保存",
     "video.titleYear": "2026年旅の振り返り",
@@ -1315,6 +1322,9 @@ const I18N = {
     "demo.note": "This is a demo. The trips and numbers are made up and do not come from a real person.",
     "demo.own": "Choose your own file",
     "demo.stats": "Made-up demo data",
+    "hide.label": "Hide the area around home",
+    "hide.hint": "No lines are drawn inside a circle, about 5 km in radius, that contains your home. The same goes for saved images and videos. Your home is not necessarily at its centre.",
+    "hide.none": "We couldn't tell where your home is, so nothing is hidden yet. Use the underlined button to pick it.",
     "map.night": "Dark map",
     "video.save": "Save video",
     "video.titleYear": "2026 Travel Recap",
@@ -1504,6 +1514,9 @@ const I18N = {
     "demo.note": "데모를 표시하고 있습니다. 여행과 숫자는 모두 가상이며, 실제 인물의 기록이 아닙니다.",
     "demo.own": "내 파일 선택",
     "demo.stats": "가상의 데모 데이터",
+    "hide.label": "집 주변 숨기기",
+    "hide.hint": "집이 포함된 반경 약 5km의 원 안에는 선을 표시하지 않습니다. 저장하는 이미지와 동영상도 마찬가지입니다. 원의 중심이 꼭 집인 것은 아닙니다.",
+    "hide.none": "집을 알 수 없어 아직 아무것도 숨기지 않았습니다. 밑줄이 있는 버튼으로 위치를 고르면 숨길 수 있습니다.",
     "map.night": "어두운 지도",
     "video.save": "동영상 저장",
     "video.titleYear": "2026년 여행 돌아보기",
@@ -1692,6 +1705,9 @@ const I18N = {
     "demo.note": "正在显示演示内容。旅行和数字都是虚构的，不是真实人物的记录。",
     "demo.own": "选择自己的文件",
     "demo.stats": "虚构的演示数据",
+    "hide.label": "隐藏住处周边",
+    "hide.hint": "在包含住处、半径约 5 公里的圆内不显示路线，保存的图片和视频也一样。圆心不一定是住处。",
+    "hide.none": "无法判断住处位置，因此尚未隐藏任何内容。点击带下划线的按钮选择位置后即可隐藏。",
     "map.night": "深色地图",
     "video.save": "保存视频",
     "video.titleYear": "2026年旅行回顾",
@@ -1878,6 +1894,9 @@ const I18N = {
     "demo.note": "正在顯示示範內容。旅行和數字都是虛構的，不是真實人物的記錄。",
     "demo.own": "選擇自己的檔案",
     "demo.stats": "虛構的示範資料",
+    "hide.label": "隱藏住處周邊",
+    "hide.hint": "在包含住處、半徑約 5 公里的圓內不顯示路線，儲存的圖片和影片也一樣。圓心不一定是住處。",
+    "hide.none": "無法判斷住處位置，因此尚未隱藏任何內容。點按有底線的按鈕選擇位置後即可隱藏。",
     "map.night": "深色地圖",
     "video.save": "儲存影片",
     "video.titleYear": "2026年旅行回顧",
@@ -2696,7 +2715,8 @@ function unwrapLngs(points) {
 function straightPoints(from, to, start, end) {
   const coords = greatCircle(from, to, centralAngle(from, to));
   const last = coords.length - 1;
-  return coords.map(([lng, lat], i) => ({ lat, lng, t: start + (end - start) * (i / last) }));
+  // mid は、両端から計算で補っただけの点。自宅を隠すときに引き直せるよう、印を付けておく
+  return coords.map(([lng, lat], i) => ({ lat, lng, t: start + (end - start) * (i / last), mid: i > 0 && i < last }));
 }
 
 /** 度単位の二乗距離。間引き判定にしか使わないので厳密でなくてよい */
@@ -2914,6 +2934,9 @@ function setLook(night) {
   mapReady.then(() => {
     paintMap(document.documentElement.dataset.map === "night");
     trail.dye();
+    map.updateImage("home", homeIcon());
+    map.setPaintProperty("home-area", "fill-color", cssVar("ink-3"));
+    map.setPaintProperty("home-area", "fill-opacity", 0.28);
     map.triggerRepaint();
   });
 }
@@ -2945,7 +2968,15 @@ const mapReady = new Promise((resolve) => {
       layout: { "line-cap": "round", "line-join": "round" },
       paint: { "line-color": "#000", "line-width": 12, "line-opacity": 0 },
     });
+    map.addSource("homes", { type: "geojson", data: EMPTY });
+    map.addLayer({ id: "home-area", type: "fill", source: "homes", filter: ["==", ["geometry-type"], "Polygon"] });
     map.addLayer(trail);
+    map.addImage("home", homeIcon(), { pixelRatio: 2 });
+    map.addLayer({
+      id: "home-icon", type: "symbol", source: "homes", filter: ["==", ["geometry-type"], "Point"],
+      layout: { "icon-image": "home", "icon-allow-overlap": true, "icon-ignore-placement": true,
+        "icon-size": ["interpolate", ["linear"], ["zoom"], 3, 0.68, 8, 1] },
+    });
 
     resolve();
   });
@@ -3076,7 +3107,7 @@ function tripAnchors() {
   const all = [];
   state.tracks.forEach((track, src) => {
     const points = despikeEl.checked && !track.straight ? despike(track.points).points : track.points;
-    for (const p of points) all.push({ t: p.t, lat: p.lat, lng: wrap180(p.lng), src });
+    for (const p of points) all.push({ t: p.t, lat: p.lat, lng: wrap180(p.lng), src, mid: p.mid });
   });
   for (const v of state.visits) {
     if (v.start === null || !(v.end >= v.start)) continue;
@@ -3477,7 +3508,7 @@ function buildTripTracks(a, nodes, trip, legBase) {
 
   const pointAt = (n, leaving) => n.stay
     ? { lat: n.lat, lng: n.lng, t: leaving ? n.t1 : n.t0 }
-    : { lat: a[n.i].lat, lng: a[n.i].lng, t: a[n.i].t };
+    : { lat: a[n.i].lat, lng: a[n.i].lng, t: a[n.i].t, mid: a[n.i].mid };
 
   let p = pointAt(nodes[0], true);
   for (let k = 1; k < nodes.length; k++) {
@@ -3584,6 +3615,114 @@ function buildTripGaps(view) {
   });
 }
 
+/* ============================================================
+ * 自宅の周辺を隠す
+ *
+ * 人に見せる画像や動画から自宅の場所が分からないように、自宅を含む円の中を描かない。
+ * 上から塗るのではなく、描く前の点を置き換える。
+ *
+ *   - 円の中心は自宅ではなく、自宅がある 5km 四方の升目の真ん中に置く。いつ作っても
+ *     同じ所になるので、何枚見比べても、分かるのはどの升目かということまで。乱数や
+ *     計算でずらす方法は、平均を取ったり計算を逆にたどったりすると自宅に行き着く
+ *   - 円は升目がすっぽり入る大きさにする。自宅が升目の隅にあっても、縁まで 1.5km 以上ある
+ *   - 円の中の点は、すべて中心へ移してから線を引く。円の縁で切るだけだと、外に残った
+ *     直線を延ばした先に自宅があるため。長い空路の弧や、カメラの動きも、移した後の点で決まる
+ *
+ * 距離や時間の統計は、置き換える前の点で数える。
+ * ============================================================ */
+
+const HIDE_CELL = 5000;   // 升目の 1 辺 (m)
+const HIDE_RADIUS = 5200; // 円の半径 (m)
+
+/** 自宅の一覧を、隠す円の一覧に直す。引っ越しをしていれば、前の家も隠す */
+function hiddenZones(homes) {
+  const zones = new Map(), step = HIDE_CELL / 111320;
+  for (const home of homes) {
+    const lat = (Math.floor(home.lat / step) + 0.5) * step;
+    const wide = step / Math.cos((lat * Math.PI) / 180);
+    const lng = (Math.floor(home.lng / wide) + 0.5) * wide;
+    const r = HIDE_RADIUS / (2 * Math.PI * EARTH_R * Math.cos((lat * Math.PI) / 180)); // メルカトルの座標での半径
+    zones.set(lat + "," + lng, { lat, lng, x: mercX(lng), y: mercY(lat), r });
+  }
+  return [...zones.values()];
+}
+
+const zoneOf = (p) => state.zones.find((z) => Math.abs(z.lat - p.lat) < 0.06 && haversine(z, p) < HIDE_RADIUS);
+/** メルカトルの座標で見て、隠す円の中か。何周目の世界でもよい */
+const inZone = (x, y) => state.zones.some((z) => Math.hypot(x - z.x - Math.round(x - z.x), y - z.y) < z.r);
+
+/** 円の中の点を中心へ移す。外の点はそのまま返す */
+function hidePoint(p) {
+  const zone = zoneOf(p);
+  return zone ? { ...p, lat: zone.lat, lng: p.lng + wrap180(zone.lng - p.lng), zone } : p;
+}
+
+function hideTrack(track) {
+  if (!track.points.some(zoneOf)) return track;
+  const points = track.points.map(hidePoint), last = points.length - 1;
+  // 両端から補っただけの点は、移した端から引き直す
+  for (let i = 0, j; i < last; i = j) {
+    for (j = i + 1; j < last && points[j].mid; j++);
+    const a = points[i], b = points[j];
+    if (j === i + 1 || !(a.zone || b.zone)) continue;
+    const angle = centralAngle(a, b);
+    for (let k = i + 1; k < j; k++) {
+      const [lng, lat] = gcPoint(a, b, angle, b.t > a.t ? (points[k].t - a.t) / (b.t - a.t) : (k - i) / (j - i));
+      points[k] = { lat, lng, t: points[k].t, mid: true };
+    }
+  }
+  return { ...track, points };
+}
+
+function hideGap(gap) {
+  if (!gap) return gap;
+  const from = hidePoint(gap.from), to = hidePoint(gap.to);
+  if (!from.zone && !to.zone) return gap;
+  return { ...gap, from, to, coords: greatCircle(from, to, centralAngle(from, to)) };
+}
+
+/** 線分 a-b のうち、隠す円の外にある部分を [始まり, 終わり] (0〜1) の一覧で返す */
+function outsideZones(a, b) {
+  let keep = [[0, 1]];
+  for (const z of state.zones) {
+    const cx = z.x + Math.round(a.x - z.x), dx = b.x - a.x, dy = b.y - a.y, fx = a.x - cx, fy = a.y - z.y;
+    const A = dx * dx + dy * dy, B = fx * dx + fy * dy, C = fx * fx + fy * fy - z.r * z.r;
+    if (!A) { if (C < 0) return []; continue; }
+    const D = B * B - A * C;
+    if (D <= 0) continue;
+    const k0 = (-B - Math.sqrt(D)) / A, k1 = (-B + Math.sqrt(D)) / A;
+    keep = keep.flatMap(([s, e]) => [[s, Math.min(e, k0)], [Math.max(s, k1), e]]).filter(([s, e]) => e > s);
+  }
+  return keep;
+}
+
+/** 隠した範囲を示す円と、家の印 */
+function drawZones() {
+  const circle = (z) => Array.from({ length: 73 }, (_, i) => [
+    lngOfX(z.x + z.r * Math.cos((i * Math.PI) / 36)), latOfY(z.y + z.r * Math.sin((i * Math.PI) / 36))]);
+  map.getSource("homes").setData({ type: "FeatureCollection", features: state.zones.flatMap((z) => [
+    { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [circle(z)] } },
+    { type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [z.lng, z.lat] } },
+  ]) });
+}
+
+/** 家の印。地図の画に描き込むので、保存する画像や動画にも入る */
+function homeIcon() {
+  const size = 64, c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d");
+  g.beginPath();
+  g.arc(32, 32, 29, 0, Math.PI * 2);
+  g.fillStyle = cssVar("ink");
+  g.fill();
+  g.lineWidth = 4;
+  g.strokeStyle = cssVar("field");
+  g.stroke();
+  g.fillStyle = cssVar("field");
+  g.fill(new Path2D("M32 16 15.5 30.5h4.7V46h8.6V36h6.4v10h8.6V30.5h4.7z"));
+  return g.getImageData(0, 0, size, size);
+}
+
 function tracksToGeoJSON(tracks, iterations) {
   return {
     type: "FeatureCollection",
@@ -3609,12 +3748,23 @@ function tracksToGeoJSON(tracks, iterations) {
  * 素直に囲むと、東経と西経の間、つまりユーラシアを横切る矩形になってしまい、
  * 地図が地球の裏側を向く。
  */
-function boundsOf(tracks, gaps) {
-  const points = [];
+/** 経路と空白の収まる範囲。隠した点には円の全体を入れる。bare なら点だけで測る */
+function boundsOf(tracks, gaps, bare) {
+  const points = [], zones = new Set();
+  const add = (p) => {
+    points.push([p.lng, p.lat]);
+    if (!p.zone || bare || zones.has(p.zone)) return;
+    zones.add(p.zone);
+    const { x, y, r } = p.zone, dx = r * 360, lng = p.lng;
+    points.push([lng - dx, latOfY(y + r)], [lng + dx, latOfY(y - r)]);
+  };
   for (let i = 0; i < tracks.length; i++) {
     const gap = gaps && gaps[i];
-    if (gap) for (const c of gap.coords) points.push(c);
-    for (const p of tracks[i].points) points.push([p.lng, p.lat]);
+    if (gap) {
+      for (const c of gap.coords) points.push(c);
+      for (const p of [gap.from, gap.to]) if (p.zone) add({ ...p, lng: gap.coords[p === gap.from ? 0 : gap.coords.length - 1][0] });
+    }
+    for (const p of tracks[i].points) add(p);
   }
   if (!points.length) return null;
 
@@ -3644,6 +3794,7 @@ const state = {
   view: [],        // 絞り込み + 間引き済み
   meters: [],      // 経路番号ごとの道のり (m)
   gaps: [],        // 経路番号ごとの、直前の経路との空白をつなぐ大圏航路
+  zones: [],       // 自宅の周辺として隠している円 (hiddenZones)
   segments: [],    // 読み込んだ元データ。書き出しのために保持する
   visits: [],      // 滞在。自宅の判定と、旅行の抽出に使う
   moves: [],       // activity の始点・終点。旅行の抽出に使う
@@ -3698,7 +3849,7 @@ const anim = {
 
 const $ = (id) => document.getElementById(id);
 const drop = $("drop"), fileInput = $("file"), statusEl = $("status");
-const heroBtn = $("hero");
+const heroBtn = $("hero"), hideEl = $("hide-home"), hideHintEl = $("hide-hint");
 const fromEl = $("from"), toEl = $("to");
 const fromTimeEl = $("from-time"), toTimeEl = $("to-time");
 fillTimeOptions(fromTimeEl);
@@ -3832,6 +3983,7 @@ function adopt(parsed, demo) {
   state.manualHomes = [];
   analysis = null;
   onlyEl.checked = false;
+  hideEl.checked = true; // 見せたくない人が気づかずに見せてしまわないよう、いつも隠した状態から始める
   stopPickingHome();
   state.unknownTypes = parsed.unknownTypes;
   state.edits = new Set();
@@ -4069,6 +4221,7 @@ for (const btn of document.querySelectorAll("[data-pick]")) {
 }
 
 onlyEl.addEventListener("change", () => replay(state.pick));
+hideEl.addEventListener("change", render);
 
 // 日付と時刻を直接選んだときは、続けて直すことが多いので、再生までは進めない
 for (const el of [fromEl, toEl, fromTimeEl, toTimeEl]) {
@@ -4106,7 +4259,9 @@ function updateUI() {
     : state.noteKey ? t(state.noteKey, state.noteParams) : "";
   noteEl.classList.toggle("error", /\.(failed|unsupported|inApp)$/.test(state.noteKey || ""));
   noteEl.hidden = !noteEl.textContent;
-  fixHomeBtn.hidden = !onlyEl.checked;
+  fixHomeBtn.hidden = !onlyEl.checked && !hideEl.checked;
+  hideHintEl.hidden = !hideEl.checked || !state.summary;
+  hideHintEl.textContent = t(state.zones.length ? "hide.hint" : "hide.none");
   fixHomeBtn.textContent = t(state.pickingHome ? "common.cancel" : "trips.fixHome");
   updateCaption();
 }
@@ -4259,13 +4414,19 @@ function render() {
   }
   state.removed = removed;
 
-  const { tracks: view, total, thinned, original } = thin(selected);
+  const { tracks: whole, total, thinned, original } = thin(selected);
+  // 描くものはすべて、自宅の周辺を隠した後の経路から作る。統計だけは元の経路で数える
+  state.zones = hideEl.checked ? hiddenZones(analyzeTrips().homes) : [];
+  const view = state.zones.length ? whole.map(hideTrack) : whole;
   state.view = view;
+  drawZones();
   state.smooth = smoothIterations(total);
   map.getSource("routes").setData(tracksToGeoJSON(view, state.smooth));
 
   state.gaps = !connectEl.checked ? new Array(view.length).fill(null)
-    : state.trips ? buildTripGaps(view) : buildGaps(view);
+    : state.trips ? buildTripGaps(whole) : buildGaps(whole);
+  for (const gap of state.gaps) if (gap) gap.meters = gap.angle * EARTH_R;
+  if (state.zones.length) state.gaps = state.gaps.map(hideGap);
 
   // 統計 (距離は間引く前の selected から求める)
   state.meters = selected.map((t) => { // 経路ごとの道のり。並びは view と同じ
@@ -4286,9 +4447,8 @@ function render() {
   let bridged = 0;
   for (const gap of state.gaps) {
     if (!gap) continue;
-    const d = gap.angle * EARTH_R;
-    byCategory[gap.category] += d;
-    bridged += d;
+    byCategory[gap.category] += gap.meters;
+    bridged += gap.meters;
   }
   distance += bridged;
   if (state.trips) selected = selected.filter((t) => !t.dot); // 線を繋ぐための点は数えない
@@ -4468,18 +4628,18 @@ function splitScenes(view) {
         units.push({ part: id, leg: track.leg, air, parts: [{ kind, s }], dist });
       }
     };
-    if (state.gaps[s]) add("gap", state.gaps[s].angle * EARTH_R);
+    if (state.gaps[s]) add("gap", state.gaps[s].meters);
     let d = 0;
     for (let i = 1; i < track.points.length; i++) d += haversine(track.points[i - 1], track.points[i]);
     add("track", d);
   });
 
-  const partsBounds = (parts) => boundsOf(
+  const partsBounds = (parts, bare) => boundsOf(
     parts.map((p) => (p.kind === "gap" ? { points: [] } : view[p.s])),
-    parts.map((p) => (p.kind === "gap" ? state.gaps[p.s] : null))
+    parts.map((p) => (p.kind === "gap" ? state.gaps[p.s] : null)), bare
   );
   const extentOf = (parts) => {
-    const b = partsBounds(parts);
+    const b = partsBounds(parts, true);
     return b ? haversine({ lat: b.getSouth(), lng: b.getWest() }, { lat: b.getNorth(), lng: b.getEast() }) : 0;
   };
   const join = (list) => list.reduce((out, sc) => {
@@ -4496,7 +4656,7 @@ function splitScenes(view) {
     if (!sc.long && hasLong.has(sc.part) && extentOf(sc.parts) < SHOW_LOCAL_M) sc.long = true;
   }
   scenes = join(scenes);
-  for (const sc of scenes) sc.bounds = partsBounds(sc.parts);
+  for (const sc of scenes) { sc.bounds = partsBounds(sc.parts); sc.extent = extentOf(sc.parts); }
   return scenes.filter((sc) => sc.bounds);
 }
 
@@ -4638,8 +4798,6 @@ function measureFresh(scenes, view) {
     for (const [cx, cy] of mine) {
       for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) seen.add((cx + dx) * 1e6 + cy + dy);
     }
-    const b = sc.bounds;
-    sc.extent = haversine({ lat: b.getSouth(), lng: b.getWest() }, { lat: b.getNorth(), lng: b.getEast() });
   }
 }
 
@@ -4686,7 +4844,9 @@ function allotTime(show) {
 
   // 1 日か 2 日だけなら、1 場面をもう少し長く映す
   const most = !state.trips && n <= 2 ? 24000 / (n + 0.5) : style.maxScene;
-  const clamp = (ms, i) => Math.max(style.minScene, show.need[i], Math.min(most, ms));
+  // 隠した円の中だけで動いた日は、見せるものが無いので短く済ませる
+  const clamp = (ms, i) => Math.max(style.minScene, show.need[i],
+    Math.min(state.zones.length && scenes[i].extent < 1 ? style.minScene : most, ms));
   const sum = (k) => scenes.reduce((ms, sc, i) => ms + (sc.flash ? 0 : clamp(weight[i] * k, i)), 0);
   let lo = 0, hi = 1e6; // 上限と下限で切っても合計が budget になる倍率を探す
   for (let i = 0; i < 60; i++) {
@@ -4997,7 +5157,12 @@ const trail = {
           if (drawn.has(key)) { a = b; continue; }
           drawn.add(key);
         }
-        out.push(a.x - x0, a.y - y0, b.x - x0, b.y - y0, a.t, b.t, along, len, kind, gap ? 1 : 0);
+        const put = (from, to) => {
+          const at = (k) => [a.x - x0 + (b.x - a.x) * k, a.y - y0 + (b.y - a.y) * k];
+          const when = (k) => a.t + (b.t - a.t) * k;
+          out.push(...at(from), ...at(to), when(from), when(to), along + len * from, len * (to - from), kind, gap ? 1 : 0);
+        };
+        if (!state.zones.length) put(0, 1); else for (const [from, to] of outsideZones(a, b)) put(from, to);
         along += len;
         a = b;
       }
@@ -5226,8 +5391,8 @@ const trail = {
     }
     this.strokes(gl, f, view, ratio, 0);
 
-    if (anim.play > 0 && anim.play < show.total) {
-      const head = showHead(anim.play);
+    const head = anim.play > 0 && anim.play < show.total ? showHead(anim.play) : null;
+    if (head && !inZone(head.x, head.y)) { // 隠した円の中では、現在地も出さない
       gl.useProgram(this.dot);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.corners);
       const at = this.attr(gl, this.dot, "a_corner", 2, 0, 0, 0);
@@ -5250,19 +5415,47 @@ const trail = {
  * 同じ数字になる。
  */
 
-/** 再生を始めて ms 後までに、線が何 m 進んだかを返す関数を作る */
+/**
+ * 再生を始めて ms 後までに、線が何 m 進んだかを返す関数を作る。
+ *
+ * 自宅の周辺を隠しているときは、円の中で何 m 動いたかが 1 回ごとに読み取れると、
+ * 円の縁から自宅までの道のりが分かってしまう。円の外は見えている線の長さだけを数え、
+ * 残りは全部の回を合わせてから、円の中を通る線に均して割り振る。
+ */
 function buildMeter(show) {
+  const parts = [];
+  let pool = 0, room = 0;
+  for (const sc of show.scenes) for (const part of sc.parts) {
+    const v = sc.verts, steps = [];
+    const real = part.kind === "gap" ? state.gaps[part.s].meters : state.meters[part.s];
+    let open = 0, hidden = 0, inside = 0;
+    for (let i = part.first + 1; i <= part.last; i++) {
+      const a = v[i - 1], b = v[i]; // 地図の上の長さを、緯度で実際の長さに直す
+      const m = Math.hypot(b.x - a.x, b.y - a.y) * 2 * Math.PI * EARTH_R * Math.cos((latOfY(b.y) * Math.PI) / 180);
+      const shut = state.zones.length > 0 && inZone((a.x + b.x) / 2, (a.y + b.y) / 2);
+      steps.push({ m, shut });
+      if (shut) { hidden += m; inside++; } else open += m;
+    }
+    const p = { v, part, steps, hidden, inside, scale: open ? real / open : 0, weight: 0 };
+    if (inside) { // 円の外で数えるのは、多くても見えている長さまで
+      p.scale = Math.min(1, p.scale);
+      p.weight = hidden + 200;
+      pool += real - open * p.scale;
+      room += p.weight;
+    }
+    parts.push(p);
+  }
   const times = [], meters = [];
   let sum = 0;
-  for (const sc of show.scenes) for (const part of sc.parts) {
-    const v = sc.verts, along = [0];
-    for (let i = part.first + 1; i <= part.last; i++) { // 地図の上の長さを、緯度で実際の長さの比に直す
-      const wide = Math.cos((latOfY(v[i].y) * Math.PI) / 180);
-      along.push(along[along.length - 1] + Math.hypot(v[i].x - v[i - 1].x, v[i].y - v[i - 1].y) * wide);
-    }
-    const whole = along[along.length - 1], length = part.kind === "gap" ? state.gaps[part.s].angle * EARTH_R : state.meters[part.s];
-    along.forEach((d, i) => { times.push(v[part.first + i].t); meters.push(sum + (whole ? (length * d) / whole : 0)); });
-    sum += length;
+  for (const { v, part, steps, hidden, inside, scale, weight } of parts) {
+    const share = inside ? (pool * weight) / room : 0;
+    times.push(v[part.first].t);
+    meters.push(sum);
+    steps.forEach(({ m, shut }, i) => {
+      sum += !shut ? m * scale : share * (hidden ? m / hidden : 1 / inside);
+      times.push(v[part.first + 1 + i].t);
+      meters.push(sum);
+    });
   }
   return (ms) => {
     if (ms >= show.moveEnd) return state.summary.distance; // 統計の数字とぴったり同じにする
