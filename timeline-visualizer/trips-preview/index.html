@@ -3089,6 +3089,7 @@ const FLIGHT_HOP_M = 800000;       // 途中の点が 1 つも無いままこれ
 const TRIP_CITY_R = 10000;         // 旅行先で、この範囲の動きは 1 つの街にまとめる
 const TRIP_CITY_MS = HOUR;         // これより短い立ち寄りは街とせず、道中として描く
 const TRIP_MOVE_NIGHTS = 30;       // 別の場所でこれ以上続けて夜を過ごしたら引っ越し
+const TRIP_BASE_NIGHTS = 3;        // 自宅の近くでこれ以上夜を過ごした所は、第二の家とみなす
 const TRIP_LOST_MS = 14 * 24 * HOUR;   // 記録がこれ以上途切れたら、別の外出として扱う
 
 const DAY_MS = 24 * HOUR;
@@ -3156,7 +3157,7 @@ function tripDwells(a, from, to) {
 }
 
 /**
- * 自宅を時期ごとに返す: [{ from, lat, lng }]
+ * 自宅を時期ごとに返す: homes = [{ from, lat, lng }]。夜ごとの居場所 nights も添える。
  *
  * 夜ごとに居場所を 1 つ決め、「自宅で過ごさなかった夜の数」と「引っ越しの回数
  * × TRIP_MOVE_NIGHTS」の合計が最も小さくなる並びを選ぶ。長めの旅行は自宅を
@@ -3171,7 +3172,7 @@ function findHomes(dwells) {
       const ms = Math.min(e, n * DAY_MS + NIGHT_MS) - Math.max(s, n * DAY_MS);
       if (ms < 2 * HOUR) continue;
       const best = nights.get(n);
-      if (!best || ms > best.ms) nights.set(n, { ms, lat: d.lat, lng: d.lng, at: d.start + n * DAY_MS - s });
+      if (!best || ms > best.ms) nights.set(n, { ms, lat: d.lat, lng: d.lng, at: d.start + n * DAY_MS - s, dwell: d });
     }
   }
   const list = [...nights.keys()].sort((x, y) => x - y).map((n) => nights.get(n));
@@ -3188,7 +3189,8 @@ function findHomes(dwells) {
   const cand = places.slice(0, 12);
 
   if (!cand.length) { // 夜の記録がまるで無ければ、Google が付けた印に頼る
-    return state.manualHomes.length ? [{ from: -Infinity, ...state.manualHomes[0] }] : labeled.length ? [{ from: -Infinity, lat: labeled[0].lat, lng: labeled[0].lng }] : [];
+    const home = state.manualHomes[0] || labeled[0];
+    return { homes: home ? [{ from: -Infinity, lat: home.lat, lng: home.lng }] : [], nights: [] };
   }
   for (const p of cand) p.labeled = labeled.some((v) => haversine(v, p) < 1000);
 
@@ -3219,7 +3221,43 @@ function findHomes(dwells) {
     c = prev;
   }
   for (const pick of state.manualHomes) replaceHome(homes, pick, dwells);
-  return homes;
+  return { homes, nights: list };
+}
+
+/**
+ * 自宅の近くで何度も夜を過ごした所 (実家や、行き来している別の家) に居る間の点に、
+ * 印を付けて返す。そこへ泊まるのは旅行ではないので、出発と帰りは自宅と同じに扱う。
+ * そうしないと、そこから行った旅行が、滞在の全部を巻き込んだ長い旅行になってしまう。
+ *
+ * 印を付けるのは夜を過ごした滞在だけ。旅の途中で近くを通っても、そこで切れない。
+ */
+function markBases(a, homes, nights) {
+  const mark = new Uint8Array(a.length);
+  for (const { place, at, dwell } of nights) {
+    if (place.n >= TRIP_BASE_NIGHTS && haversine(place, homeAt(homes, at)) < TRIP_NIGHT_M) mark.fill(1, dwell.i, dwell.j + 1);
+  }
+  return mark;
+}
+
+/**
+ * 地図に家の印を出して隠す場所を 1 つ選ぶ。見ている期間に、夜をいちばん多く過ごした家に
+ * する。短い期間では旅先や実家に居続けただけのことがあるので、少なくとも 60 日ぶんで
+ * 比べる。長い期間では、昔の家ではなく今の家を選ぶよう、終わりの 1 年だけで比べる。
+ * 地図で直していれば、その場所にする。
+ */
+function mainHome(from, until) {
+  if (state.manualHomes.length) return state.manualHomes[state.manualHomes.length - 1];
+  const { homes, nights } = analyzeTrips();
+  if (!homes.length) return null;
+  const current = homeAt(homes, until), count = new Map();
+  const since = until - Math.max(60 * DAY_MS, Math.min(TRIP_ROUTINE_MS, until - from));
+  for (const { at, place } of nights) {
+    if (at < since || at >= until) continue;
+    if (haversine(place, homeAt(homes, at)) < TRIP_NIGHT_M) count.set(place, (count.get(place) || 0) + 1);
+  }
+  let best = current;
+  for (const [place, n] of count) if (n > (count.get(best) || 0)) best = place;
+  return best;
 }
 
 /**
@@ -3255,7 +3293,7 @@ function homeOf(homes, p) {
 }
 
 /** 自宅を出てから戻るまで、に区切る。from / to は点の番号で、両端は自宅の点 */
-function splitOutings(a, homes) {
+function splitOutings(a, homes, bases) {
   const out = [];
   const push = (from, to, home, back) => {
     // 記録が長く途切れ、しかも別の場所で再開していれば、そこで分ける
@@ -3270,7 +3308,7 @@ function splitOutings(a, homes) {
   };
   let last = -1, lastHome = null;
   for (let i = 0; i < a.length; i++) {
-    const h = homeOf(homes, a[i]);
+    const h = homeOf(homes, a[i]) || (bases[i] ? homeAt(homes, a[i].t) : null);
     if (!h) continue;
     if (i > last + 1) push(Math.max(0, last), i, lastHome, h);
     last = i;
@@ -3357,7 +3395,7 @@ function measureOuting(o, a, dwells, homes) {
   // 1 点だけ飛んだ誤差を旅行にしないよう、遠い点が 2 つ以上あることを求める
   o.away = beyondDay >= 2 || (o.nights > 0 && beyondNight >= 2);
   // 引っ越しの当日。出た家と着いた家が違い、途中で泊まっていない
-  if (o.home && o.back && haversine(o.home, o.back) > TRIP_HOME_R && !o.nights) o.away = false;
+  if (o.home && o.back && haversine(o.home, o.back) >= TRIP_NIGHT_M && !o.nights) o.away = false;
 }
 
 /**
@@ -3553,10 +3591,10 @@ function analyzeTrips() {
   if (analysis && analysis.despiked === despikeEl.checked) return analysis;
   const a = tripAnchors();
   const dwells = tripDwells(a, 0, a.length - 1);
-  const homes = findHomes(dwells);
+  const { homes, nights } = findHomes(dwells);
   const trips = [];
   if (homes.length) {
-    const outings = splitOutings(a, homes);
+    const outings = splitOutings(a, homes, markBases(a, homes, nights));
     for (const o of outings) measureOuting(o, a, dwells, homes);
     for (const o of outings) {
       if (!o.away || isRoutine(o, outings, a)) continue;
@@ -3566,7 +3604,7 @@ function analyzeTrips() {
       trips.push({ pts, home: !!o.home, back: !!o.back });
     }
   }
-  return analysis = { despiked: despikeEl.checked, homes, trips };
+  return analysis = { despiked: despikeEl.checked, homes, nights, trips };
 }
 
 /**
@@ -3634,22 +3672,22 @@ function buildTripGaps(view) {
 const HIDE_CELL = 5000;   // 升目の 1 辺 (m)
 const HIDE_RADIUS = 5200; // 円の半径 (m)
 
-/** 自宅の一覧を、隠す円の一覧に直す。引っ越しをしていれば、前の家も隠す */
-function hiddenZones(homes) {
-  const zones = new Map(), step = HIDE_CELL / 111320;
-  for (const home of homes) {
-    const lat = (Math.floor(home.lat / step) + 0.5) * step;
-    const wide = step / Math.cos((lat * Math.PI) / 180);
-    const lng = (Math.floor(home.lng / wide) + 0.5) * wide;
-    const r = HIDE_RADIUS / (2 * Math.PI * EARTH_R * Math.cos((lat * Math.PI) / 180)); // メルカトルの座標での半径
-    zones.set(lat + "," + lng, { lat, lng, x: mercX(lng), y: mercY(lat), r });
-  }
-  return [...zones.values()];
+/** 自宅を隠す円 */
+function hiddenZone(home) {
+  const step = HIDE_CELL / 111320;
+  const lat = (Math.floor(home.lat / step) + 0.5) * step;
+  const wide = step / Math.cos((lat * Math.PI) / 180);
+  const lng = (Math.floor(home.lng / wide) + 0.5) * wide;
+  const r = HIDE_RADIUS / (2 * Math.PI * EARTH_R * Math.cos((lat * Math.PI) / 180)); // メルカトルの座標での半径
+  return { lat, lng, x: mercX(lng), y: mercY(lat), r };
 }
 
-const zoneOf = (p) => state.zones.find((z) => Math.abs(z.lat - p.lat) < 0.06 && haversine(z, p) < HIDE_RADIUS);
+const zoneOf = (p) => (state.zone && Math.abs(state.zone.lat - p.lat) < 0.06 && haversine(state.zone, p) < HIDE_RADIUS ? state.zone : null);
 /** メルカトルの座標で見て、隠す円の中か。何周目の世界でもよい */
-const inZone = (x, y) => state.zones.some((z) => Math.hypot(x - z.x - Math.round(x - z.x), y - z.y) < z.r);
+const inZone = (x, y) => {
+  const z = state.zone;
+  return !!z && Math.hypot(x - z.x - Math.round(x - z.x), y - z.y) < z.r;
+};
 
 /** 円の中の点を中心へ移す。外の点はそのまま返す */
 function hidePoint(p) {
@@ -3682,28 +3720,26 @@ function hideGap(gap) {
 }
 
 /** 線分 a-b のうち、隠す円の外にある部分を [始まり, 終わり] (0〜1) の一覧で返す */
-function outsideZones(a, b) {
-  let keep = [[0, 1]];
-  for (const z of state.zones) {
-    const cx = z.x + Math.round(a.x - z.x), dx = b.x - a.x, dy = b.y - a.y, fx = a.x - cx, fy = a.y - z.y;
-    const A = dx * dx + dy * dy, B = fx * dx + fy * dy, C = fx * fx + fy * fy - z.r * z.r;
-    if (!A) { if (C < 0) return []; continue; }
-    const D = B * B - A * C;
-    if (D <= 0) continue;
-    const k0 = (-B - Math.sqrt(D)) / A, k1 = (-B + Math.sqrt(D)) / A;
-    keep = keep.flatMap(([s, e]) => [[s, Math.min(e, k0)], [Math.max(s, k1), e]]).filter(([s, e]) => e > s);
-  }
-  return keep;
+function outsideZone(a, b) {
+  const z = state.zone, dx = b.x - a.x, dy = b.y - a.y;
+  const fx = a.x - z.x - Math.round(a.x - z.x), fy = a.y - z.y;
+  const A = dx * dx + dy * dy, B = fx * dx + fy * dy, C = fx * fx + fy * fy - z.r * z.r;
+  const D = B * B - A * C;
+  if (!A || D <= 0) return C < 0 ? [] : [[0, 1]];
+  const k0 = (-B - Math.sqrt(D)) / A, k1 = (-B + Math.sqrt(D)) / A;
+  return [[0, Math.min(1, k0)], [Math.max(0, k1), 1]].filter(([from, to]) => to > from);
 }
 
 /** 隠した範囲を示す円と、家の印 */
-function drawZones() {
-  const circle = (z) => Array.from({ length: 73 }, (_, i) => [
-    lngOfX(z.x + z.r * Math.cos((i * Math.PI) / 36)), latOfY(z.y + z.r * Math.sin((i * Math.PI) / 36))]);
-  map.getSource("homes").setData({ type: "FeatureCollection", features: state.zones.flatMap((z) => [
-    { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [circle(z)] } },
-    { type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [z.lng, z.lat] } },
-  ]) });
+function drawZone() {
+  const z = state.zone, features = [];
+  if (z) {
+    const circle = Array.from({ length: 73 }, (_, i) => [
+      lngOfX(z.x + z.r * Math.cos((i * Math.PI) / 36)), latOfY(z.y + z.r * Math.sin((i * Math.PI) / 36))]);
+    features.push({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [circle] } },
+      { type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [z.lng, z.lat] } });
+  }
+  map.getSource("homes").setData({ type: "FeatureCollection", features });
 }
 
 /** 家の印。地図の画に描き込むので、保存する画像や動画にも入る */
@@ -3794,7 +3830,7 @@ const state = {
   view: [],        // 絞り込み + 間引き済み
   meters: [],      // 経路番号ごとの道のり (m)
   gaps: [],        // 経路番号ごとの、直前の経路との空白をつなぐ大圏航路
-  zones: [],       // 自宅の周辺として隠している円 (hiddenZones)
+  zone: null,      // 自宅の周辺として隠している円 (hiddenZone)
   segments: [],    // 読み込んだ元データ。書き出しのために保持する
   visits: [],      // 滞在。自宅の判定と、旅行の抽出に使う
   moves: [],       // activity の始点・終点。旅行の抽出に使う
@@ -4261,7 +4297,7 @@ function updateUI() {
   noteEl.hidden = !noteEl.textContent;
   fixHomeBtn.hidden = !onlyEl.checked && !hideEl.checked;
   hideHintEl.hidden = !hideEl.checked || !state.summary;
-  hideHintEl.textContent = t(state.zones.length ? "hide.hint" : "hide.none");
+  hideHintEl.textContent = t(state.zone ? "hide.hint" : "hide.none");
   fixHomeBtn.textContent = t(state.pickingHome ? "common.cancel" : "trips.fixHome");
   updateCaption();
 }
@@ -4323,27 +4359,26 @@ function updateMeter() {
 
 /* 自宅を直す。今どこを自宅と見ているかを地図に出し、次のタップをその場所とする。 */
 
-let homePins = [];
+let homePin = null;
 
 function startPickingHome() {
   pauseAnimation();
   stopPickingHome();
   state.pickingHome = true;
   document.body.classList.add("picking-home");
-  const { homes } = analyzeTrips();
-  homePins = homes.map((h) => {
+  const home = state.summary && mainHome(state.summary.fromMs, state.summary.toMs);
+  if (home) {
     const el = document.createElement("div");
     el.className = "home-pin";
-    return new maplibregl.Marker({ element: el }).setLngLat([h.lng, h.lat]).addTo(map);
-  });
-  const last = homes[homes.length - 1];
-  if (last) map.easeTo({ center: [last.lng, last.lat], zoom: 11, duration: 700 });
+    homePin = new maplibregl.Marker({ element: el }).setLngLat([home.lng, home.lat]).addTo(map);
+    map.easeTo({ center: [home.lng, home.lat], zoom: 11, duration: 700 });
+  }
   updateUI();
 }
 
 function stopPickingHome() {
-  for (const pin of homePins) pin.remove();
-  homePins = [];
+  homePin?.remove();
+  homePin = null;
   state.pickingHome = false;
   document.body.classList.remove("picking-home");
 }
@@ -4416,17 +4451,18 @@ function render() {
 
   const { tracks: whole, total, thinned, original } = thin(selected);
   // 描くものはすべて、自宅の周辺を隠した後の経路から作る。統計だけは元の経路で数える
-  state.zones = hideEl.checked ? hiddenZones(analyzeTrips().homes) : [];
-  const view = state.zones.length ? whole.map(hideTrack) : whole;
+  const home = hideEl.checked ? mainHome(fromMs, toMs) : null;
+  state.zone = home ? hiddenZone(home) : null;
+  const view = state.zone ? whole.map(hideTrack) : whole;
   state.view = view;
-  drawZones();
+  drawZone();
   state.smooth = smoothIterations(total);
   map.getSource("routes").setData(tracksToGeoJSON(view, state.smooth));
 
   state.gaps = !connectEl.checked ? new Array(view.length).fill(null)
     : state.trips ? buildTripGaps(whole) : buildGaps(whole);
   for (const gap of state.gaps) if (gap) gap.meters = gap.angle * EARTH_R;
-  if (state.zones.length) state.gaps = state.gaps.map(hideGap);
+  if (state.zone) state.gaps = state.gaps.map(hideGap);
 
   // 統計 (距離は間引く前の selected から求める)
   state.meters = selected.map((t) => { // 経路ごとの道のり。並びは view と同じ
@@ -4846,7 +4882,7 @@ function allotTime(show) {
   const most = !state.trips && n <= 2 ? 24000 / (n + 0.5) : style.maxScene;
   // 隠した円の中だけで動いた日は、見せるものが無いので短く済ませる
   const clamp = (ms, i) => Math.max(style.minScene, show.need[i],
-    Math.min(state.zones.length && scenes[i].extent < 1 ? style.minScene : most, ms));
+    Math.min(state.zone && scenes[i].extent < 1 ? style.minScene : most, ms));
   const sum = (k) => scenes.reduce((ms, sc, i) => ms + (sc.flash ? 0 : clamp(weight[i] * k, i)), 0);
   let lo = 0, hi = 1e6; // 上限と下限で切っても合計が budget になる倍率を探す
   for (let i = 0; i < 60; i++) {
@@ -5162,7 +5198,7 @@ const trail = {
           const when = (k) => a.t + (b.t - a.t) * k;
           out.push(...at(from), ...at(to), when(from), when(to), along + len * from, len * (to - from), kind, gap ? 1 : 0);
         };
-        if (!state.zones.length) put(0, 1); else for (const [from, to] of outsideZones(a, b)) put(from, to);
+        if (!state.zone) put(0, 1); else for (const [from, to] of outsideZone(a, b)) put(from, to);
         along += len;
         a = b;
       }
@@ -5432,7 +5468,7 @@ function buildMeter(show) {
     for (let i = part.first + 1; i <= part.last; i++) {
       const a = v[i - 1], b = v[i]; // 地図の上の長さを、緯度で実際の長さに直す
       const m = Math.hypot(b.x - a.x, b.y - a.y) * 2 * Math.PI * EARTH_R * Math.cos((latOfY(b.y) * Math.PI) / 180);
-      const shut = state.zones.length > 0 && inZone((a.x + b.x) / 2, (a.y + b.y) / 2);
+      const shut = inZone((a.x + b.x) / 2, (a.y + b.y) / 2);
       steps.push({ m, shut });
       if (shut) { hidden += m; inside++; } else open += m;
     }
