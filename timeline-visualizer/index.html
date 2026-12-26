@@ -54,13 +54,15 @@
     --ink-2:   #5f6570;
     --ink-3:   #9a9fa8;
 
-    /* 移動手段の色。UI 側は無彩色に徹し、色はデータだけに使う。 */
-    --walk:    #2f7d54;
-    --bike:    #c07a1e;
-    --car:     #2f6bb0;
-    --transit: #7a4bb8;
-    --air:     #bd3f79;
-    --other:   #8b9099;
+    /* 移動手段の色。UI 側は無彩色に徹し、色はデータだけに使う。
+       色の見え方が違う人にも見分けられるよう、明るさも手段ごとに変えてある。 */
+    --walk:    #0b7f64;
+    --bike:    #e58a00;
+    --car:     #2b84ea;
+    --transit: #5b34b5;
+    --air:     #ea2f62;
+    --other:   #98a0aa;
+    --glow:    .42; /* 線の縁に付ける淡い光の強さ */
     --played:  #d94141;
     --danger:  #b4232b;
 
@@ -71,6 +73,27 @@
     --font: -apple-system, BlinkMacSystemFont, "Helvetica Neue",
             "Hiragino Sans", "Noto Sans JP", "Yu Gothic",
             "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", Arial, sans-serif;
+  }
+  /* 暗い地図。凡例や保存する画像の色も地図の線と揃うように、画面ごと切り替える */
+  :root[data-map="night"] {
+    color-scheme: dark;
+    --bg:      #141925;
+    --field:   #1c2333;
+    --sunken:  #10141e;
+    --line:    #2a3347;
+    --line-2:  #3c4761;
+    --ink:     #eef1f6;
+    --ink-2:   #aab4c5;
+    --ink-3:   #76829a;
+    --walk:    #4be3c1;
+    --bike:    #f7c24c;
+    --car:     #62bdf5;
+    --transit: #a861f2;
+    --air:     #fb5573;
+    --other:   #7f8aa0;
+    --glow:    .5;
+    --played:  #fb5573;
+    --danger:  #ff8d8d;
   }
 
   /* 漢字は日本語と中国語で字形が違う ((骨)(直)(steps) など)。日本語向けの書体が
@@ -140,7 +163,7 @@
   #promo:hover img { opacity: .82; }
   #promo:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 
-  ::selection { background: #17191d; color: #fff; }
+  ::selection { background: var(--ink); color: var(--field); }
   :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
   #sidebar::-webkit-scrollbar { width: 10px; }
@@ -225,13 +248,13 @@
   #drop {
     display: block; width: 100%;
     border: 1px dashed transparent; border-radius: 8px;
-    background: var(--ink); color: #fff;
+    background: var(--ink); color: var(--field);
     padding: 16px 14px; text-align: center;
     font: inherit; font-size: 11px; cursor: pointer;
     transition: opacity .15s;
   }
   #drop:hover { opacity: .85; }
-  #drop.over { border-color: #fff; opacity: .85; }
+  #drop.over { border-color: var(--field); opacity: .85; }
   #drop strong { display: block; font-size: 15px; font-weight: 600; margin-bottom: 2px; }
   #drop span { opacity: .75; }
   #file { display: none; }
@@ -326,7 +349,7 @@
     width: 100%; padding: 12px;
     font: inherit; font-size: 14px; font-weight: 550;
     border: 1px solid var(--ink); border-radius: 6px;
-    background: var(--ink); color: #fff; cursor: pointer;
+    background: var(--ink); color: var(--field); cursor: pointer;
     transition: opacity .12s;
   }
   #trips::before {
@@ -334,10 +357,12 @@
     border: 5px solid transparent; border-left: 8px solid currentColor;
   }
   #trips:hover { opacity: .85; }
+  #hide-hint { margin: 2px 0 0; }
   #note.error { color: var(--danger); }
   #note { font-size: 11px; color: var(--ink-2); line-height: 1.6; margin: 4px 0 0; }
   .only { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 14px; margin-top: 6px; }
   .only .check { padding: 7px 0; }
+  .only .check:first-child { flex: 1 0 100%; }
   .only button {
     padding: 0; border: 0; border-bottom: 1px solid var(--line-2);
     font: inherit; font-size: 11px; background: none; color: var(--ink-2); cursor: pointer;
@@ -363,6 +388,7 @@
     background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3l2.3 2.3 4.5-5' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat;
     border-color: var(--ink);
   }
+  :root[data-map="night"] .check input:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3l2.3 2.3 4.5-5' fill='none' stroke='%231c2333' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   /* ラジオは丸。中の点は背景で描くので、チェックの画像を上書きする */
   .check input[type=radio] { border-radius: 50%; }
   .check input[type=radio]:checked {
@@ -371,12 +397,12 @@
   }
 
   /* 上のチェック・ラジオにぶら下がる選択。左の線でどこまでが従属かを示す */
-  .sub {
+  .checks .sub {
     display: grid; gap: 9px;
     margin-left: 7px; padding-left: 16px;
     border-left: 1px solid var(--line-2);
   }
-  .sub[hidden] { display: none; }
+  .checks .sub[hidden] { display: none; }
   /* 選ばれていない側は、消さずに薄くして触れなくする。出し入れすると
      ラジオを行き来するたびに下の行が跳ねて、どこを触っているか見失う。 */
   .sub.off { opacity: .35; }
@@ -391,7 +417,7 @@
     background: var(--field); color: var(--ink); cursor: pointer;
     transition: border-color .12s, background .12s, color .12s;
   }
-  button.wide:hover:not(:disabled) { border-color: var(--ink); background: var(--ink); color: #fff; }
+  button.wide:hover:not(:disabled) { border-color: var(--ink); background: var(--ink); color: var(--field); }
   button.wide:disabled { color: var(--ink-3); background: transparent; cursor: default; }
 
   /* ---- 統計 ---- */
@@ -443,13 +469,13 @@
     border: 6px solid transparent; border-left: 10px solid var(--ink);
     transform: translateX(2px);
   }
-  #play:hover:not(:disabled)::before { border-left-color: #fff; }
+  #play:hover:not(:disabled)::before { border-left-color: var(--field); }
   /* 再生中は一時停止の 2 本線に切り替える */
   #play.playing::before {
     width: 4px; height: 12px; border: none; transform: translateX(-3.5px);
     background: var(--ink); box-shadow: 7px 0 0 var(--ink);
   }
-  #play.playing:hover::before { background: #fff; box-shadow: 7px 0 0 #fff; }
+  #play.playing:hover::before { background: var(--field); box-shadow: 7px 0 0 var(--field); }
   #play:disabled { cursor: default; border-color: var(--line); }
   #play:disabled::before { border-left-color: var(--ink-3); }
 
@@ -507,6 +533,26 @@
     color: var(--ink);
   }
   .maplibregl-ctrl-group { border-radius: 6px !important; box-shadow: 0 1px 4px rgba(23,25,29,.16) !important; }
+  #look { display: grid; place-items: center; color: #333; }
+  #look .sun, [data-map="night"] #look .moon { display: none; }
+  [data-map="night"] #look .sun { display: block; }
+  [data-map="night"] .maplibregl-ctrl-group { background: var(--field); }
+  [data-map="night"] .maplibregl-ctrl-group button + button { border-top-color: var(--line-2); }
+  [data-map="night"] .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(1) brightness(1.4); }
+  [data-map="night"] #look { color: var(--ink); }
+  [data-map="night"] .maplibregl-ctrl-scale { background: rgba(28, 35, 51, .7); border-color: var(--ink-2); color: var(--ink); }
+  [data-map="night"] .maplibregl-ctrl-attrib { background: rgba(28, 35, 51, .7); color: var(--ink-2); }
+  [data-map="night"] .maplibregl-ctrl-attrib a { color: var(--ink-2); }
+  [data-map="night"] .maplibregl-popup-content { background: var(--field); }
+  [data-map="night"] .maplibregl-popup-close-button { color: var(--ink-2); }
+  [data-map="night"] .maplibregl-popup-anchor-top .maplibregl-popup-tip,
+  [data-map="night"] .maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+  [data-map="night"] .maplibregl-popup-anchor-top-right .maplibregl-popup-tip { border-bottom-color: var(--field); }
+  [data-map="night"] .maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+  [data-map="night"] .maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+  [data-map="night"] .maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip { border-top-color: var(--field); }
+  [data-map="night"] .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--field); }
+  [data-map="night"] .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--field); }
 
   /* 拡大縮小 (右上) と同じ高さと影で、出典表示の上に置く。
      アイコンだけでは何が起きるか読めないので、文字を添える。 */
@@ -583,9 +629,55 @@
     background: var(--ink); box-shadow: 5px 0 0 var(--ink);
   }
   #caption:disabled::before { display: none; }
+  #caption i {
+    display: none; margin-right: 6px; padding: 1px 6px; border-radius: 4px;
+    background: var(--ink); color: var(--field); font-style: normal; font-size: 11px;
+  }
+  body.demo #caption i { display: inline-block; }
+
+  #hero {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    max-width: calc(100% - 112px); padding: 12px 20px;
+    border: 0; border-radius: 10px;
+    background: var(--field); color: var(--ink);
+    font: 12px/1.4 var(--font); text-align: center;
+    box-shadow: 0 4px 18px rgba(23, 25, 29, .2);
+    cursor: pointer; transition: background .12s;
+  }
+  #hero[hidden] { display: none; }
+  #hero:hover { background: var(--sunken); }
+  #hero strong { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 600; }
+  #hero strong::before {
+    content: ""; width: 0; height: 0; margin-right: -4px;
+    border: 5px solid transparent; border-left: 8px solid currentColor;
+  }
+  #hero span { color: var(--ink-2); }
+  /* 見本が終わったら、地図の下の方で自分のファイルへ誘う */
+  body.demo #hero { top: auto; bottom: 34px; transform: translateX(-50%); background: var(--ink); color: var(--field); }
+  body.demo #hero strong::before, body.demo #hero span { display: none; }
+  body.demo #hero:hover { opacity: .88; }
+
+  #demo-section { display: none; }
+  body.demo #demo-section { display: block; }
+  #demo-section p { margin: 0 0 12px; font-size: 12px; line-height: 1.7; }
+  #demo-own {
+    width: 100%; padding: 12px; border: 0; border-radius: 6px;
+    background: var(--ink); color: var(--field);
+    font: 550 14px/1.5 var(--font); cursor: pointer; transition: opacity .12s;
+  }
+  #demo-own:hover { opacity: .85; }
+  #demo-howto {
+    margin-top: 10px; padding: 0; border: 0; border-bottom: 1px solid var(--line-2);
+    background: none; color: var(--ink-2); font: 11px/1.5 var(--font); cursor: pointer;
+  }
+  #demo-howto:hover { color: var(--ink); }
+  /* 見本では、保存と、記録を直す操作は使わない */
+  body.demo #saves, body.demo #edit-fold, body.demo #fix-home, body.demo #start h2, body.demo #drop { display: none; }
+  body.demo #trips { background: var(--field); color: var(--ink); border-color: var(--line-2); }
+
   .home-pin {
     width: 18px; height: 18px; border-radius: 50%;
-    background: var(--ink); border: 4px solid #fff;
+    background: var(--ink); border: 4px solid var(--field);
     box-shadow: 0 1px 5px rgba(23, 25, 29, .4);
   }
   body.picking-home .maplibregl-canvas { cursor: crosshair !important; }
@@ -600,7 +692,7 @@
     /* --split は境界のドラッグで書き換わる。未設定なら、読む前は使い方を広く、
        読んだ後は地図を広く取る。 */
     body {
-      --map: 26vh;
+      --map: 30vh;
       grid-template-columns: 1fr;
       grid-template-rows: auto var(--split, var(--map)) auto 1fr;
     }
@@ -735,9 +827,9 @@
   <header class="masthead">
     <!-- 三つ折りの地図。小さく置いても地図とわかる形を優先した。 -->
     <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="7" fill="#17191d" />
-      <path d="M4 10.5 12 7.5 20 10.5 28 7.5v14L20 24.5 12 21.5 4 24.5z" fill="#fff" />
-      <path d="M12 7.5v14M20 10.5v14" stroke="#17191d" stroke-width="1.4" />
+      <rect width="32" height="32" rx="7" fill="var(--ink)" />
+      <path d="M4 10.5 12 7.5 20 10.5 28 7.5v14L20 24.5 12 21.5 4 24.5z" fill="var(--field)" />
+      <path d="M12 7.5v14M20 10.5v14" stroke="var(--ink)" stroke-width="1.4" />
     </svg>
     <div class="title">
       <h1>Timeline Visualizer</h1>
@@ -805,6 +897,13 @@
       <div id="clock"></div>
     </section>
 
+    <!-- 見本を流している間だけ出す -->
+    <section id="demo-section">
+      <p data-i18n="demo.note">デモを表示しています。旅も数字も架空のもので、実在の人の記録ではありません。</p>
+      <button id="demo-own" type="button" data-i18n="demo.own">自分のファイルを選ぶ</button>
+      <button id="demo-howto" type="button" data-i18n="howto.summary">タイムラインの書き出し方</button>
+    </section>
+
     <section id="pick-section">
       <h2 data-i18n="pick.h">振り返る</h2>
       <button id="trips" type="button" data-pick="trips" data-i18n="trips.button">2026年の旅</button>
@@ -816,8 +915,10 @@
       </div>
       <div class="only">
         <label class="check"><input type="checkbox" id="only-trips" /><span data-i18n="trips.only">日常の移動を除く</span></label>
+        <label class="check"><input type="checkbox" id="hide-home" checked /><span data-i18n="hide.label">自宅の周辺を隠す</span></label>
         <button id="fix-home" type="button" hidden></button>
       </div>
+      <p id="hide-hint" class="hint" hidden></p>
       <p id="note" role="status" hidden></p>
     </section>
 
@@ -940,7 +1041,9 @@
 
 <div id="map-wrap">
   <div id="map"></div>
-  <button id="caption" type="button" hidden><span><span id="caption-text"></span><b id="caption-meter"></b></span></button>
+  <button id="caption" type="button" hidden><span><i id="caption-demo" data-i18n="demo.tag">デモ</i><span id="caption-text"></span><b id="caption-meter"></b></span></button>
+  <!-- 読む前は見本の再生を、見本が終わったら自分のファイルを選ぶことを勧める -->
+  <button id="hero" type="button"><strong></strong><span data-i18n="demo.sub">架空の旅を約30秒で再生</span></button>
   <div id="saves">
   <button id="video" type="button" disabled>
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -1120,6 +1223,16 @@ const I18N = {
     "share.periodLabel": "期間",
     "share.distLabel": "移動距離",
     "share.timeLabel": "移動時間",
+    "demo.play": "デモを見る",
+    "demo.sub": "架空の旅を約30秒で再生",
+    "demo.tag": "デモ",
+    "demo.note": "デモを表示しています。旅も数字も架空のもので、実在の人の記録ではありません。",
+    "demo.own": "自分のファイルを選ぶ",
+    "demo.stats": "架空のデモデータ",
+    "hide.label": "自宅の周辺を隠す",
+    "hide.hint": "今の自宅を含む半径約5kmの円の中は、線を出しません。保存する画像や動画も同じです。円の中心が自宅とは限りません。前に住んでいた家は隠しません。",
+    "hide.none": "自宅が分からないので、まだ何も隠していません。下線のボタンから場所を選ぶと隠せます。",
+    "map.night": "暗い地図",
     "video.save": "動画を保存",
     "video.titleYear": "2026年旅の振り返り",
     "video.titleTrips": "旅の振り返り",
@@ -1300,6 +1413,16 @@ const I18N = {
     "share.periodLabel": "Period",
     "share.distLabel": "Distance",
     "share.timeLabel": "Duration",
+    "demo.play": "Watch a demo",
+    "demo.sub": "Made-up trips in about 30 seconds",
+    "demo.tag": "Demo",
+    "demo.note": "This is a demo. The trips and numbers are made up and do not come from a real person.",
+    "demo.own": "Choose your own file",
+    "demo.stats": "Made-up demo data",
+    "hide.label": "Hide the area around home",
+    "hide.hint": "No lines are drawn inside a circle, about 5 km in radius, that contains your current home. The same goes for saved images and videos. Your home is not necessarily at its centre. Former homes are not hidden.",
+    "hide.none": "We couldn't tell where your home is, so nothing is hidden yet. Use the underlined button to pick it.",
+    "map.night": "Dark map",
     "video.save": "Save video",
     "video.titleYear": "2026 Travel Recap",
     "video.titleTrips": "Travel Recap",
@@ -1482,6 +1605,16 @@ const I18N = {
     "share.periodLabel": "기간",
     "share.distLabel": "이동 거리",
     "share.timeLabel": "이동 시간",
+    "demo.play": "데모 보기",
+    "demo.sub": "가상의 여행을 약 30초로 재생",
+    "demo.tag": "데모",
+    "demo.note": "데모를 표시하고 있습니다. 여행과 숫자는 모두 가상이며, 실제 인물의 기록이 아닙니다.",
+    "demo.own": "내 파일 선택",
+    "demo.stats": "가상의 데모 데이터",
+    "hide.label": "집 주변 숨기기",
+    "hide.hint": "지금 사는 집이 포함된 반경 약 5km의 원 안에는 선을 표시하지 않습니다. 저장하는 이미지와 동영상도 마찬가지입니다. 원의 중심이 꼭 집인 것은 아닙니다. 예전에 살던 집은 숨기지 않습니다.",
+    "hide.none": "집을 알 수 없어 아직 아무것도 숨기지 않았습니다. 밑줄이 있는 버튼으로 위치를 고르면 숨길 수 있습니다.",
+    "map.night": "어두운 지도",
     "video.save": "동영상 저장",
     "video.titleYear": "2026년 여행 돌아보기",
     "video.titleTrips": "여행 돌아보기",
@@ -1663,6 +1796,16 @@ const I18N = {
     "share.periodLabel": "时间范围",
     "share.distLabel": "移动距离",
     "share.timeLabel": "移动时间",
+    "demo.play": "观看演示",
+    "demo.sub": "约 30 秒播放虚构的旅行",
+    "demo.tag": "演示",
+    "demo.note": "正在显示演示内容。旅行和数字都是虚构的，不是真实人物的记录。",
+    "demo.own": "选择自己的文件",
+    "demo.stats": "虚构的演示数据",
+    "hide.label": "隐藏住处周边",
+    "hide.hint": "在包含现在住处、半径约 5 公里的圆内不显示路线，保存的图片和视频也一样。圆心不一定是住处。以前的住处不会隐藏。",
+    "hide.none": "无法判断住处位置，因此尚未隐藏任何内容。点击带下划线的按钮选择位置后即可隐藏。",
+    "map.night": "深色地图",
     "video.save": "保存视频",
     "video.titleYear": "2026年旅行回顾",
     "video.titleTrips": "旅行回顾",
@@ -1842,6 +1985,16 @@ const I18N = {
     "share.periodLabel": "時間範圍",
     "share.distLabel": "移動距離",
     "share.timeLabel": "移動時間",
+    "demo.play": "觀看示範",
+    "demo.sub": "約 30 秒播放虛構的旅行",
+    "demo.tag": "示範",
+    "demo.note": "正在顯示示範內容。旅行和數字都是虛構的，不是真實人物的記錄。",
+    "demo.own": "選擇自己的檔案",
+    "demo.stats": "虛構的示範資料",
+    "hide.label": "隱藏住處周邊",
+    "hide.hint": "在包含現在住處、半徑約 5 公里的圓內不顯示路線，儲存的圖片和影片也一樣。圓心不一定是住處。以前的住處不會隱藏。",
+    "hide.none": "無法判斷住處位置，因此尚未隱藏任何內容。點按有底線的按鈕選擇位置後即可隱藏。",
+    "map.night": "深色地圖",
     "video.save": "儲存影片",
     "video.titleYear": "2026年旅行回顧",
     "video.titleTrips": "旅行回顧",
@@ -2068,14 +2221,9 @@ const MAX_POINTS = 50000;
 
 // 配色は CSS の :root だけが持つ。凡例(CSS)と地図(JS)で二重管理すると
 // 片方だけ直したときに食い違うため、ここで読み出して揃える。
-const CATEGORY_COLOR = (() => {
-  const css = getComputedStyle(document.documentElement);
-  const read = (name) => css.getPropertyValue("--" + name).trim();
-  return {
-    walk: read("walk"), bike: read("bike"), car: read("car"),
-    transit: read("transit"), air: read("air"), other: read("other"),
-  };
-})();
+const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue("--" + name).trim();
+/** "#rrggbb" の CSS 変数を、シェーダに渡す 0〜1 の 3 つの数にする */
+const cssRgb = (name) => [1, 3, 5].map((i) => parseInt(cssVar(name).slice(i, i + 2), 16) / 255);
 
 // Google の activity type → 凡例のカテゴリ
 const CATEGORY_OF_TYPE = {
@@ -2664,7 +2812,8 @@ function unwrapLngs(points) {
 function straightPoints(from, to, start, end) {
   const coords = greatCircle(from, to, centralAngle(from, to));
   const last = coords.length - 1;
-  return coords.map(([lng, lat], i) => ({ lat, lng, t: start + (end - start) * (i / last) }));
+  // mid は、両端から計算で補っただけの点。自宅を隠すときに引き直せるよう、印を付けておく
+  return coords.map(([lng, lat], i) => ({ lat, lng, t: start + (end - start) * (i / last), mid: i > 0 && i < last }));
 }
 
 /** 度単位の二乗距離。間引き判定にしか使わないので厳密でなくてよい */
@@ -2807,8 +2956,8 @@ try {
   map = new maplibregl.Map({
   container: "map",
   style: MAP_STYLE,
-  center: [139.7671, 35.6812],
-  zoom: 9,
+  center: [137.4, 36.6], // 日本の真ん中あたり。見本の旅もここから始まる
+  zoom: 4.2,
   attributionControl: { compact: false },
   // 共有画像で canvas を読み出すため。これが無いと描いた直後以外は
   // 中身が捨てられていて、真っ黒な画が取れる。
@@ -2827,6 +2976,73 @@ try {
   return;
 }
 map.addControl(new maplibregl.NavigationControl(), "top-right");
+
+/* ---- 明るい地図と暗い地図 ----
+ * 配信元の暗いスタイルは使わず、同じ地図の色だけを塗り替える。読み直しが要らず、
+ * 地名の言語や国境の扱いも、明るい地図とまったく同じになる。
+ */
+const LOOK_STORAGE_KEY = "timeline-visualizer-map"; // 覚えておくのは、この選択だけ
+const MAP_PAINT = ["background-color", "fill-color", "fill-outline-color", "line-color", "text-color", "text-halo-color"];
+const dayPaint = new Map(); // 層ごとの、元の色
+
+/** 暗い地図での、その層の色 */
+function nightColor({ id, type }, prop) {
+  if (prop === "text-halo-color") return "#141a27";
+  if (type === "symbol") return /water/.test(id) ? "#6582ad" : /highway|airport/.test(id) ? "#7d899e"
+    : /country|city/.test(id) ? "#c0c9d8" : "#98a4b8";
+  if (/^water/.test(id)) return "#10151f";
+  if (/boundary/.test(id)) return "#55637f";
+  if (type === "line") return /dashline|casing|pier/.test(id) ? "#222a3c" : /railway/.test(id) ? "#303a50"
+    : /motorway|major|runway/.test(id) ? "#364159" : "#29334a";
+  return /building/.test(id) ? "#252e42" : /wood|park/.test(id) ? "#1d2937" : /glacier|ice|aeroway/.test(id) ? "#2c374f" : "#222a3c";
+}
+
+function paintMap(night) {
+  for (const layer of map.getStyle().layers) {
+    if (layer.type !== "background" && layer.source !== "openmaptiles") continue;
+    if (!dayPaint.has(layer.id)) dayPaint.set(layer.id, MAP_PAINT.map((p) => [p, layer.paint?.[p]]).filter(([, v]) => v !== undefined));
+    for (const [prop, day] of dayPaint.get(layer.id)) map.setPaintProperty(layer.id, prop, night ? nightColor(layer, prop) : day);
+  }
+}
+
+const lookBtn = document.createElement("button");
+lookBtn.id = "look";
+lookBtn.type = "button";
+lookBtn.setAttribute("data-i18n-aria", "map.night");
+lookBtn.setAttribute("aria-label", t("map.night"));
+lookBtn.innerHTML = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path class="moon" d="M20 14.2A8.3 8.3 0 0 1 9.8 4a8.3 8.3 0 1 0 10.2 10.2z" fill="currentColor" />
+  <g class="sun"><circle cx="12" cy="12" r="4" fill="currentColor" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></g>
+</svg>`;
+map.addControl({
+  onAdd() {
+    this.box = document.createElement("div");
+    this.box.className = "maplibregl-ctrl maplibregl-ctrl-group";
+    this.box.append(lookBtn);
+    return this.box;
+  },
+  onRemove() { this.box.remove(); },
+}, "top-right");
+
+function setLook(night) {
+  document.documentElement.dataset.map = night ? "night" : "day";
+  document.querySelector('meta[name="theme-color"]').content = cssVar("bg");
+  lookBtn.setAttribute("aria-pressed", String(night));
+  mapReady.then(() => {
+    paintMap(document.documentElement.dataset.map === "night");
+    trail.dye();
+    map.updateImage("home", homeIcon());
+    map.setPaintProperty("home-area", "fill-color", cssVar("ink-3"));
+    map.setPaintProperty("home-area", "fill-opacity", 0.28);
+    map.triggerRepaint();
+  });
+}
+lookBtn.addEventListener("click", () => {
+  const night = document.documentElement.dataset.map !== "night";
+  setLook(night);
+  try { localStorage.setItem(LOOK_STORAGE_KEY, night ? "night" : "day"); } catch (e) { /* 保存できない環境もある */ }
+});
+
 map.addControl(new maplibregl.ScaleControl(), "bottom-left");
 
 const EMPTY = { type: "FeatureCollection", features: [] };
@@ -2849,11 +3065,20 @@ const mapReady = new Promise((resolve) => {
       layout: { "line-cap": "round", "line-join": "round" },
       paint: { "line-color": "#000", "line-width": 12, "line-opacity": 0 },
     });
+    map.addSource("homes", { type: "geojson", data: EMPTY });
+    map.addLayer({ id: "home-area", type: "fill", source: "homes", filter: ["==", ["geometry-type"], "Polygon"] });
     map.addLayer(trail);
+    map.addImage("home", homeIcon(), { pixelRatio: 2 });
+    map.addLayer({
+      id: "home-icon", type: "symbol", source: "homes", filter: ["==", ["geometry-type"], "Point"],
+      layout: { "icon-image": "home", "icon-allow-overlap": true, "icon-ignore-placement": true,
+        "icon-size": ["interpolate", ["linear"], ["zoom"], 3, 0.68, 8, 1] },
+    });
 
     resolve();
   });
 });
+try { setLook(localStorage.getItem(LOOK_STORAGE_KEY) === "night"); } catch (e) { setLook(false); }
 
 /* ------------------------------------------------------------
  * 途切れた区間の接続
@@ -2961,6 +3186,7 @@ const FLIGHT_HOP_M = 800000;       // 途中の点が 1 つも無いままこれ
 const TRIP_CITY_R = 10000;         // 旅行先で、この範囲の動きは 1 つの街にまとめる
 const TRIP_CITY_MS = HOUR;         // これより短い立ち寄りは街とせず、道中として描く
 const TRIP_MOVE_NIGHTS = 30;       // 別の場所でこれ以上続けて夜を過ごしたら引っ越し
+const TRIP_BASE_NIGHTS = 3;        // 自宅の近くでこれ以上夜を過ごした所は、第二の家とみなす
 const TRIP_LOST_MS = 14 * 24 * HOUR;   // 記録がこれ以上途切れたら、別の外出として扱う
 
 const DAY_MS = 24 * HOUR;
@@ -2979,7 +3205,7 @@ function tripAnchors() {
   const all = [];
   state.tracks.forEach((track, src) => {
     const points = despikeEl.checked && !track.straight ? despike(track.points).points : track.points;
-    for (const p of points) all.push({ t: p.t, lat: p.lat, lng: wrap180(p.lng), src });
+    for (const p of points) all.push({ t: p.t, lat: p.lat, lng: wrap180(p.lng), src, mid: p.mid });
   });
   for (const v of state.visits) {
     if (v.start === null || !(v.end >= v.start)) continue;
@@ -3028,7 +3254,7 @@ function tripDwells(a, from, to) {
 }
 
 /**
- * 自宅を時期ごとに返す: [{ from, lat, lng }]
+ * 自宅を時期ごとに返す: homes = [{ from, lat, lng }]。夜ごとの居場所 nights も添える。
  *
  * 夜ごとに居場所を 1 つ決め、「自宅で過ごさなかった夜の数」と「引っ越しの回数
  * × TRIP_MOVE_NIGHTS」の合計が最も小さくなる並びを選ぶ。長めの旅行は自宅を
@@ -3043,7 +3269,7 @@ function findHomes(dwells) {
       const ms = Math.min(e, n * DAY_MS + NIGHT_MS) - Math.max(s, n * DAY_MS);
       if (ms < 2 * HOUR) continue;
       const best = nights.get(n);
-      if (!best || ms > best.ms) nights.set(n, { ms, lat: d.lat, lng: d.lng, at: d.start + n * DAY_MS - s });
+      if (!best || ms > best.ms) nights.set(n, { ms, lat: d.lat, lng: d.lng, at: d.start + n * DAY_MS - s, dwell: d });
     }
   }
   const list = [...nights.keys()].sort((x, y) => x - y).map((n) => nights.get(n));
@@ -3060,7 +3286,8 @@ function findHomes(dwells) {
   const cand = places.slice(0, 12);
 
   if (!cand.length) { // 夜の記録がまるで無ければ、Google が付けた印に頼る
-    return state.manualHomes.length ? [{ from: -Infinity, ...state.manualHomes[0] }] : labeled.length ? [{ from: -Infinity, lat: labeled[0].lat, lng: labeled[0].lng }] : [];
+    const home = state.manualHomes[0] || labeled[0];
+    return { homes: home ? [{ from: -Infinity, lat: home.lat, lng: home.lng }] : [], nights: [] };
   }
   for (const p of cand) p.labeled = labeled.some((v) => haversine(v, p) < 1000);
 
@@ -3091,7 +3318,43 @@ function findHomes(dwells) {
     c = prev;
   }
   for (const pick of state.manualHomes) replaceHome(homes, pick, dwells);
-  return homes;
+  return { homes, nights: list };
+}
+
+/**
+ * 自宅の近くで何度も夜を過ごした所 (実家や、行き来している別の家) に居る間の点に、
+ * 印を付けて返す。そこへ泊まるのは旅行ではないので、出発と帰りは自宅と同じに扱う。
+ * そうしないと、そこから行った旅行が、滞在の全部を巻き込んだ長い旅行になってしまう。
+ *
+ * 印を付けるのは夜を過ごした滞在だけ。旅の途中で近くを通っても、そこで切れない。
+ */
+function markBases(a, homes, nights) {
+  const mark = new Uint8Array(a.length);
+  for (const { place, at, dwell } of nights) {
+    if (place.n >= TRIP_BASE_NIGHTS && haversine(place, homeAt(homes, at)) < TRIP_NIGHT_M) mark.fill(1, dwell.i, dwell.j + 1);
+  }
+  return mark;
+}
+
+/**
+ * 地図に家の印を出して隠す場所を 1 つ選ぶ。記録の終わりの方で、いちばん多く泊まって
+ * いる家にする。どの期間を見ていても同じ所を隠す。地図で直していれば、その場所にする。
+ *
+ * 日数ではなく記録のある夜で数えるので、終わりの方の記録がまばらでも決まる。遠くの
+ * 旅先に泊まった夜は数えない。何週間か実家に居ただけでは動かず、引っ越しは 1 か月
+ * ほどで追いつく。
+ */
+function mainHome() {
+  if (state.manualHomes.length) return state.manualHomes[state.manualHomes.length - 1];
+  const { homes, nights } = analyzeTrips();
+  if (!homes.length) return null;
+  const current = homes[homes.length - 1], count = new Map();
+  for (const { place } of nights.filter((n) => haversine(n.place, homeAt(homes, n.at)) < TRIP_NIGHT_M).slice(-HIDE_NIGHTS)) {
+    count.set(place, (count.get(place) || 0) + 1);
+  }
+  let best = null;
+  for (const [place, n] of count) if (!best || n > count.get(best) || (n === count.get(best) && haversine(place, current) < TRIP_HOME_R)) best = place;
+  return best || current;
 }
 
 /**
@@ -3127,7 +3390,7 @@ function homeOf(homes, p) {
 }
 
 /** 自宅を出てから戻るまで、に区切る。from / to は点の番号で、両端は自宅の点 */
-function splitOutings(a, homes) {
+function splitOutings(a, homes, bases) {
   const out = [];
   const push = (from, to, home, back) => {
     // 記録が長く途切れ、しかも別の場所で再開していれば、そこで分ける
@@ -3142,7 +3405,7 @@ function splitOutings(a, homes) {
   };
   let last = -1, lastHome = null;
   for (let i = 0; i < a.length; i++) {
-    const h = homeOf(homes, a[i]);
+    const h = homeOf(homes, a[i]) || (bases[i] ? homeAt(homes, a[i].t) : null);
     if (!h) continue;
     if (i > last + 1) push(Math.max(0, last), i, lastHome, h);
     last = i;
@@ -3229,7 +3492,7 @@ function measureOuting(o, a, dwells, homes) {
   // 1 点だけ飛んだ誤差を旅行にしないよう、遠い点が 2 つ以上あることを求める
   o.away = beyondDay >= 2 || (o.nights > 0 && beyondNight >= 2);
   // 引っ越しの当日。出た家と着いた家が違い、途中で泊まっていない
-  if (o.home && o.back && haversine(o.home, o.back) > TRIP_HOME_R && !o.nights) o.away = false;
+  if (o.home && o.back && haversine(o.home, o.back) >= TRIP_NIGHT_M && !o.nights) o.away = false;
 }
 
 /**
@@ -3380,7 +3643,7 @@ function buildTripTracks(a, nodes, trip, legBase) {
 
   const pointAt = (n, leaving) => n.stay
     ? { lat: n.lat, lng: n.lng, t: leaving ? n.t1 : n.t0 }
-    : { lat: a[n.i].lat, lng: a[n.i].lng, t: a[n.i].t };
+    : { lat: a[n.i].lat, lng: a[n.i].lng, t: a[n.i].t, mid: a[n.i].mid };
 
   let p = pointAt(nodes[0], true);
   for (let k = 1; k < nodes.length; k++) {
@@ -3425,10 +3688,10 @@ function analyzeTrips() {
   if (analysis && analysis.despiked === despikeEl.checked) return analysis;
   const a = tripAnchors();
   const dwells = tripDwells(a, 0, a.length - 1);
-  const homes = findHomes(dwells);
+  const { homes, nights } = findHomes(dwells);
   const trips = [];
   if (homes.length) {
-    const outings = splitOutings(a, homes);
+    const outings = splitOutings(a, homes, markBases(a, homes, nights));
     for (const o of outings) measureOuting(o, a, dwells, homes);
     for (const o of outings) {
       if (!o.away || isRoutine(o, outings, a)) continue;
@@ -3438,7 +3701,7 @@ function analyzeTrips() {
       trips.push({ pts, home: !!o.home, back: !!o.back });
     }
   }
-  return analysis = { despiked: despikeEl.checked, homes, trips };
+  return analysis = { despiked: despikeEl.checked, homes, nights, trips };
 }
 
 /**
@@ -3487,6 +3750,113 @@ function buildTripGaps(view) {
   });
 }
 
+/* ============================================================
+ * 自宅の周辺を隠す
+ *
+ * 人に見せる画像や動画から自宅の場所が分からないように、自宅を含む円の中を描かない。
+ * 上から塗るのではなく、描く前の点を置き換える。
+ *
+ *   - 円の中心は自宅ではなく、自宅がある 5km 四方の升目の真ん中に置く。いつ作っても
+ *     同じ所になるので、何枚見比べても、分かるのはどの升目かということまで。乱数や
+ *     計算でずらす方法は、平均を取ったり計算を逆にたどったりすると自宅に行き着く
+ *   - 円は升目がすっぽり入る大きさにする。自宅が升目の隅にあっても、縁まで 1.5km 以上ある
+ *   - 円の中の点は、すべて中心へ移してから線を引く。円の縁で切るだけだと、外に残った
+ *     直線を延ばした先に自宅があるため。長い空路の弧や、カメラの動きも、移した後の点で決まる
+ *
+ * 距離や時間の統計は、置き換える前の点で数える。
+ * ============================================================ */
+
+const HIDE_CELL = 5000;   // 升目の 1 辺 (m)
+const HIDE_RADIUS = 5200; // 円の半径 (m)
+const HIDE_NIGHTS = 60;   // どの家を隠すかを、最後の何晩ぶんで決めるか
+
+/** 自宅を隠す円 */
+function hiddenZone(home) {
+  const step = HIDE_CELL / 111320;
+  const lat = (Math.floor(home.lat / step) + 0.5) * step;
+  const wide = step / Math.cos((lat * Math.PI) / 180);
+  const lng = (Math.floor(home.lng / wide) + 0.5) * wide;
+  const r = HIDE_RADIUS / (2 * Math.PI * EARTH_R * Math.cos((lat * Math.PI) / 180)); // メルカトルの座標での半径
+  return { lat, lng, x: mercX(lng), y: mercY(lat), r };
+}
+
+const zoneOf = (p) => (state.zone && Math.abs(state.zone.lat - p.lat) < 0.06 && haversine(state.zone, p) < HIDE_RADIUS ? state.zone : null);
+/** メルカトルの座標で見て、隠す円の中か。何周目の世界でもよい */
+const inZone = (x, y) => {
+  const z = state.zone;
+  return !!z && Math.hypot(x - z.x - Math.round(x - z.x), y - z.y) < z.r;
+};
+
+/** 円の中の点を中心へ移す。外の点はそのまま返す */
+function hidePoint(p) {
+  const zone = zoneOf(p);
+  return zone ? { ...p, lat: zone.lat, lng: p.lng + wrap180(zone.lng - p.lng), zone } : p;
+}
+
+function hideTrack(track) {
+  if (!track.points.some(zoneOf)) return track;
+  const points = track.points.map(hidePoint), last = points.length - 1;
+  // 両端から補っただけの点は、移した端から引き直す
+  for (let i = 0, j; i < last; i = j) {
+    for (j = i + 1; j < last && points[j].mid; j++);
+    const a = points[i], b = points[j];
+    if (j === i + 1 || !(a.zone || b.zone)) continue;
+    const angle = centralAngle(a, b);
+    for (let k = i + 1; k < j; k++) {
+      const [lng, lat] = gcPoint(a, b, angle, b.t > a.t ? (points[k].t - a.t) / (b.t - a.t) : (k - i) / (j - i));
+      points[k] = { lat, lng, t: points[k].t, mid: true };
+    }
+  }
+  return { ...track, points };
+}
+
+function hideGap(gap) {
+  if (!gap) return gap;
+  const from = hidePoint(gap.from), to = hidePoint(gap.to);
+  if (!from.zone && !to.zone) return gap;
+  return { ...gap, from, to, coords: greatCircle(from, to, centralAngle(from, to)) };
+}
+
+/** 線分 a-b のうち、隠す円の外にある部分を [始まり, 終わり] (0〜1) の一覧で返す */
+function outsideZone(a, b) {
+  const z = state.zone, dx = b.x - a.x, dy = b.y - a.y;
+  const fx = a.x - z.x - Math.round(a.x - z.x), fy = a.y - z.y;
+  const A = dx * dx + dy * dy, B = fx * dx + fy * dy, C = fx * fx + fy * fy - z.r * z.r;
+  const D = B * B - A * C;
+  if (!A || D <= 0) return C < 0 ? [] : [[0, 1]];
+  const k0 = (-B - Math.sqrt(D)) / A, k1 = (-B + Math.sqrt(D)) / A;
+  return [[0, Math.min(1, k0)], [Math.max(0, k1), 1]].filter(([from, to]) => to > from);
+}
+
+/** 隠した範囲を示す円と、家の印 */
+function drawZone() {
+  const z = state.zone, features = [];
+  if (z) {
+    const circle = Array.from({ length: 73 }, (_, i) => [
+      lngOfX(z.x + z.r * Math.cos((i * Math.PI) / 36)), latOfY(z.y + z.r * Math.sin((i * Math.PI) / 36))]);
+    features.push({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [circle] } },
+      { type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [z.lng, z.lat] } });
+  }
+  map.getSource("homes").setData({ type: "FeatureCollection", features });
+}
+
+/** 家の印。地図の画に描き込むので、保存する画像や動画にも入る */
+function homeIcon() {
+  const size = 64, c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d");
+  g.beginPath();
+  g.arc(32, 32, 29, 0, Math.PI * 2);
+  g.fillStyle = cssVar("ink");
+  g.fill();
+  g.lineWidth = 4;
+  g.strokeStyle = cssVar("field");
+  g.stroke();
+  g.fillStyle = cssVar("field");
+  g.fill(new Path2D("M32 16 15.5 30.5h4.7V46h8.6V36h6.4v10h8.6V30.5h4.7z"));
+  return g.getImageData(0, 0, size, size);
+}
+
 function tracksToGeoJSON(tracks, iterations) {
   return {
     type: "FeatureCollection",
@@ -3512,12 +3882,23 @@ function tracksToGeoJSON(tracks, iterations) {
  * 素直に囲むと、東経と西経の間、つまりユーラシアを横切る矩形になってしまい、
  * 地図が地球の裏側を向く。
  */
-function boundsOf(tracks, gaps) {
-  const points = [];
+/** 経路と空白の収まる範囲。隠した点には円の全体を入れる。bare なら点だけで測る */
+function boundsOf(tracks, gaps, bare) {
+  const points = [], zones = new Set();
+  const add = (p) => {
+    points.push([p.lng, p.lat]);
+    if (!p.zone || bare || zones.has(p.zone)) return;
+    zones.add(p.zone);
+    const { x, y, r } = p.zone, dx = r * 360, lng = p.lng;
+    points.push([lng - dx, latOfY(y + r)], [lng + dx, latOfY(y - r)]);
+  };
   for (let i = 0; i < tracks.length; i++) {
     const gap = gaps && gaps[i];
-    if (gap) for (const c of gap.coords) points.push(c);
-    for (const p of tracks[i].points) points.push([p.lng, p.lat]);
+    if (gap) {
+      for (const c of gap.coords) points.push(c);
+      for (const p of [gap.from, gap.to]) if (p.zone) add({ ...p, lng: gap.coords[p === gap.from ? 0 : gap.coords.length - 1][0] });
+    }
+    for (const p of tracks[i].points) add(p);
   }
   if (!points.length) return null;
 
@@ -3547,9 +3928,11 @@ const state = {
   view: [],        // 絞り込み + 間引き済み
   meters: [],      // 経路番号ごとの道のり (m)
   gaps: [],        // 経路番号ごとの、直前の経路との空白をつなぐ大圏航路
+  zone: null,      // 自宅の周辺として隠している円 (hiddenZone)
   segments: [],    // 読み込んだ元データ。書き出しのために保持する
   visits: [],      // 滞在。自宅の判定と、旅行の抽出に使う
   moves: [],       // activity の始点・終点。旅行の抽出に使う
+  demo: false,     // 見本 (架空の記録) を見せている
   pick: null,      // 今の期間を選んだボタン ("trips" (= 2026年) / "7" / … / "all")。直接選んだら "custom"
   noteKey: null,   // チェックボックスの下に出している文の i18n キーと、差し込む値
   noteParams: null,
@@ -3600,6 +3983,7 @@ const anim = {
 
 const $ = (id) => document.getElementById(id);
 const drop = $("drop"), fileInput = $("file"), statusEl = $("status");
+const heroBtn = $("hero"), hideEl = $("hide-home"), hideHintEl = $("hide-hint");
 const fromEl = $("from"), toEl = $("to");
 const fromTimeEl = $("from-time"), toTimeEl = $("to-time");
 fillTimeOptions(fromTimeEl);
@@ -3676,10 +4060,13 @@ function tick(message) {
   return new Promise((r) => setTimeout(r, 16));
 }
 
+let loadCount = 0; // 見本の用意の途中でファイルが選ばれたら、見本の方をやめるために数える
+
 /** ファイルを読む。読んでいる間に期間のボタンを押されると前の記録と混ざるので、操作は止めておく */
 async function loadFile(file) {
   mainEl.inert = true;
   let loaded = false;
+  loadCount++;
   try { loaded = await readTimeline(file); } finally { mainEl.inert = false; }
   if (loaded) playBtn.focus({ preventScroll: true });
 }
@@ -3707,6 +4094,22 @@ async function readTimeline(file) {
     return false;
   }
 
+  adopt(parsed, false);
+  setRange("30"); // 初期表示は直近 30 日。全期間だと初回描画が重くなりがちなため
+
+  await tick(t("status.loaded", {
+    n: parsed.tracks.length.toLocaleString(LOCALE), from: state.minDay, to: state.maxDay,
+  }));
+  await mapReady;
+  showMain();
+  render();
+  return true;
+}
+
+/** 読んだ記録に入れ替える。前の記録 (見本も) から残るものが無いよう、すべてここで置き換える */
+function adopt(parsed, demo) {
+  state.demo = demo;
+  document.body.classList.toggle("demo", demo);
   state.tracks = parsed.tracks;
   state.segments = parsed.segments;
   state.visits = parsed.visits;
@@ -3714,6 +4117,7 @@ async function readTimeline(file) {
   state.manualHomes = [];
   analysis = null;
   onlyEl.checked = false;
+  hideEl.checked = true; // 見せたくない人が気づかずに見せてしまわないよう、いつも隠した状態から始める
   stopPickingHome();
   state.unknownTypes = parsed.unknownTypes;
   state.edits = new Set();
@@ -3725,16 +4129,152 @@ async function readTimeline(file) {
 
   fromEl.min = toEl.min = state.minDay;
   fromEl.max = toEl.max = state.maxDay;
-  setRange("30"); // 初期表示は直近 30 日。全期間だと初回描画が重くなりがちなため
-
-  await tick(t("status.loaded", {
-    n: parsed.tracks.length.toLocaleString(LOCALE), from: state.minDay, to: state.maxDay,
-  }));
-  await mapReady;
-  showMain();
-  render();
-  return true;
 }
+
+/* ---- 見本 (デモ) ----
+ * ファイルを用意する前に、何ができるかを見てもらうための架空の 1 年。押されてから
+ * この場で作るので、押さない人には何も読ませない。本物のファイルと同じ形にして同じ
+ * 道筋で読むので、旅行の見分け方も再生も本物と変わらない。
+ *
+ * 場所はどれも駅・空港・観光地で、自宅は東京駅ということにしてある。
+ */
+const DEMO_PLACES = {
+  tokyo: [35.6812, 139.7671], shinjuku: [35.6896, 139.7006], ueno: [35.7148, 139.7745], haneda: [35.5494, 139.7798],
+  yokohama: [35.5075, 139.6176], odawara: [35.2562, 139.1554], hakone: [35.2329, 139.1069], motohakone: [35.2005, 139.0333],
+  gotemba: [35.3006, 138.9347], ebina: [35.4527, 139.3907], shizuoka: [34.9717, 138.3890], hamamatsu: [34.7038, 137.7349],
+  nagoya: [35.1709, 136.8815], kyoto: [34.9858, 135.7588], arashiyama: [35.0094, 135.6668], kinkakuji: [35.0394, 135.7292],
+  osaka: [34.7025, 135.4959], himeji: [34.8271, 134.6905], okayama: [34.6664, 133.9176], fukuyama: [34.4891, 133.3623],
+  onomichi: [34.4048, 133.1932], innoshima: [34.3310, 133.1790], setoda: [34.3050, 133.0890], omishima: [34.2480, 133.0060],
+  hakatajima: [34.2010, 133.1000], oshima: [34.1270, 133.0650], imabari: [34.0640, 132.9930], sakaide: [34.3130, 133.8560],
+  chitose: [42.7752, 141.6923], sapporo: [43.0687, 141.3508], otaru: [43.1977, 140.9937], yubari: [42.9900, 142.1200],
+  furano: [43.3421, 142.3832], biei: [43.5903, 142.4640], asahikawa: [43.7629, 142.3582],
+  naha: [26.2064, 127.6465], onna: [26.5050, 127.8540], nago: [26.5915, 127.9774], churaumi: [26.6943, 127.8781],
+  tomari: [26.2260, 127.6830], zamami: [26.2250, 127.3030],
+  cdg: [49.0097, 2.5479], paris: [48.8443, 2.3744], louvre: [48.8606, 2.3376], eiffel: [48.8584, 2.2945], lyon: [45.7605, 4.8597],
+  avignon: [43.9217, 4.7862], montpellier: [43.6045, 3.8807], perpignan: [42.6959, 2.8794], girona: [41.9794, 2.8170],
+  barcelona: [41.3792, 2.1400], sagrada: [41.4036, 2.1744], bcn: [41.2974, 2.0833], frankfurt: [50.0379, 8.5622],
+};
+/** 旅の動き。出発の時刻、掛かる時間、手段、通る場所。海外の時刻には時差を添える */
+const DEMO_MOVES = [
+  ["01-17 08:00", 2.2, "IN_PASSENGER_VEHICLE", "tokyo yokohama odawara hakone motohakone"],
+  ["01-18 10:00", 1.5, "WALKING", "motohakone hakone"],
+  ["01-18 14:00", 2.8, "IN_PASSENGER_VEHICLE", "hakone gotemba ebina tokyo"],
+
+  ["03-20 08:00", 2.3, "IN_TRAIN", "tokyo yokohama shizuoka hamamatsu nagoya kyoto"],
+  ["03-21 09:00", 1.6, "CYCLING", "kyoto arashiyama kinkakuji kyoto"],
+  ["03-21 16:00", 0.6, "IN_TRAIN", "kyoto osaka"],
+  ["03-22 16:00", 2.6, "IN_TRAIN", "osaka kyoto nagoya hamamatsu shizuoka yokohama tokyo"],
+
+  ["05-02 07:00", 0.6, "IN_TRAIN", "tokyo haneda"],
+  ["05-02 09:00", 1.6, "FLYING", "haneda chitose"],
+  ["05-02 11:30", 1.1, "IN_PASSENGER_VEHICLE", "chitose sapporo"],
+  ["05-03 09:00", 0.9, "IN_PASSENGER_VEHICLE", "sapporo otaru"],
+  ["05-03 17:00", 0.9, "IN_PASSENGER_VEHICLE", "otaru sapporo"],
+  ["05-04 09:00", 3.6, "IN_PASSENGER_VEHICLE", "sapporo yubari furano biei"],
+  ["05-05 10:00", 3.8, "IN_PASSENGER_VEHICLE", "biei asahikawa sapporo chitose"],
+  ["05-05 16:00", 1.6, "FLYING", "chitose haneda"],
+  ["05-05 18:10", 0.6, "IN_TRAIN", "haneda tokyo"],
+
+  ["07-18 07:30", 4.4, "IN_TRAIN", "tokyo yokohama shizuoka nagoya kyoto osaka himeji okayama fukuyama onomichi"],
+  ["07-19 08:00", 7, "CYCLING", "onomichi innoshima setoda omishima hakatajima oshima imabari"],
+  ["07-20 12:00", 5.6, "IN_TRAIN", "imabari sakaide okayama himeji osaka kyoto nagoya shizuoka yokohama tokyo"],
+
+  ["09-12 08:00", 0.6, "IN_TRAIN", "tokyo haneda"],
+  ["09-12 11:00", 14.4, "FLYING", "haneda cdg"],
+  ["09-12 19:30", 0.8, "IN_TRAIN", "cdg paris", 2],
+  ["09-13 10:00", 2.5, "WALKING", "paris louvre eiffel", 2],
+  ["09-13 18:00", 1.5, "WALKING", "eiffel paris", 2],
+  ["09-15 09:40", 6.8, "IN_TRAIN", "paris lyon avignon montpellier perpignan girona barcelona", 2],
+  ["09-16 10:00", 1.1, "WALKING", "barcelona sagrada", 2],
+  ["09-16 17:00", 1.1, "WALKING", "sagrada barcelona", 2],
+  ["09-18 08:00", 0.5, "IN_TRAIN", "barcelona bcn", 2],
+  ["09-18 10:30", 2.2, "FLYING", "bcn frankfurt", 2],
+  ["09-18 14:30", 12.8, "FLYING", "frankfurt haneda", 2],
+  ["09-19 11:40", 0.6, "IN_TRAIN", "haneda tokyo"],
+
+  ["11-20 08:00", 0.6, "IN_TRAIN", "tokyo haneda"],
+  ["11-20 10:00", 2.8, "FLYING", "haneda naha"],
+  ["11-20 14:00", 2.2, "IN_PASSENGER_VEHICLE", "naha onna nago churaumi"],
+  ["11-21 09:00", 2.3, "IN_PASSENGER_VEHICLE", "churaumi nago onna tomari"],
+  ["11-22 09:00", 1.2, "IN_FERRY", "tomari zamami"],
+  ["11-22 16:00", 1.2, "IN_FERRY", "zamami tomari"],
+  ["11-23 11:00", 0.5, "IN_PASSENGER_VEHICLE", "tomari naha"],
+  ["11-23 14:00", 2.4, "FLYING", "naha haneda"],
+  ["11-23 17:10", 0.6, "IN_TRAIN", "haneda tokyo"],
+];
+
+function demoTimeline() {
+  const HOUR = 3600000, year = TRIP_YEAR;
+  const at = (text, off = 9) => Date.parse(`${year}-${text.replace(" ", "T")}:00Z`) - off * HOUR;
+  const moves = DEMO_MOVES.map(([when, hours, type, stops, off]) =>
+    ({ start: at(when, off), end: at(when, off) + hours * HOUR, type, stops: stops.split(" "), off: off || 9 }));
+
+  // 旅に出ていない日の、ふつうの暮らし。平日は新宿へ通い、日曜は上野を散歩する
+  for (let day = Date.UTC(year, 0, 4); day < Date.UTC(year, 11, 20); day += 24 * HOUR) {
+    if (moves.some((m) => m.start < day + 15 * HOUR && m.end > day - 9 * HOUR - 20 * HOUR)) continue;
+    const week = new Date(day).getUTCDay();
+    if (week === 6) continue;
+    const [there, go, back, hours, type] = week ? ["shinjuku", 8.5, 18.5, 0.4, "IN_TRAIN"] : ["ueno", 10, 14, 0.9, "WALKING"];
+    for (const [h, stops] of [[go, ["tokyo", there]], [back, [there, "tokyo"]]]) {
+      const start = day + (h - 9) * HOUR;
+      moves.push({ start, end: start + hours * HOUR, type, stops, off: 9 });
+    }
+  }
+  moves.sort((a, b) => a.start - b.start);
+
+  const iso = (ms, off) => new Date(ms + off * HOUR).toISOString().replace("Z", `+0${off}:00`);
+  const point = ([lat, lng]) => `${lat.toFixed(5)}°, ${lng.toFixed(5)}°`;
+  const semanticSegments = [];
+  let here = DEMO_PLACES.tokyo, since = at("01-03 20:00"), zone = 9;
+  for (const { start, end, type, stops, off } of moves) {
+    const places = stops.map((name) => DEMO_PLACES[name]), span = { startTime: iso(start, off), endTime: iso(end, off) };
+    semanticSegments.push({ startTime: iso(since, zone), endTime: iso(start, off),
+      visit: { topCandidate: { semanticType: "UNKNOWN", placeLocation: { latLng: point(here) } } } });
+    semanticSegments.push({ ...span, activity: { start: { latLng: point(places[0]) },
+      end: { latLng: point(places[places.length - 1]) }, topCandidate: { type } } });
+    if (type !== "FLYING") semanticSegments.push({ ...span,
+      timelinePath: demoPath(places).map(([p, f]) => ({ point: point(p), time: iso(start + (end - start) * f, off) })) });
+    here = places[places.length - 1];
+    since = end;
+    zone = off;
+  }
+  return { semanticSegments };
+}
+
+/** 場所と場所の間を、道らしくゆるく曲げてつなぐ。返すのは [位置, 全体のどこか (0〜1)] */
+function demoPath(places) {
+  const out = [], steps = 9, legs = places.length - 1;
+  for (let i = 0; i < legs; i++) {
+    const [a, b, c, d] = [places[i - 1] || places[i], places[i], places[i + 1], places[i + 2] || places[i + 1]];
+    for (let k = i ? 1 : 0; k <= steps; k++) {
+      const f = k / steps, bend = Math.sin(f * Math.PI) * Math.sin(f * 11 + i * 2) * 0.035;
+      const p = [0, 1].map((n) => 0.5 * (2 * b[n] + (c[n] - a[n]) * f + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * f * f
+        + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * f * f * f));
+      out.push([[p[0] + (c[1] - b[1]) * bend, p[1] - (c[0] - b[0]) * bend], (i + f) / legs]);
+    }
+  }
+  return out;
+}
+
+async function playDemo() {
+  const id = ++loadCount;
+  pauseAnimation();
+  adopt(parseTimeline(demoTimeline()), true);
+  setStatus("");
+  await mapReady;
+  if (id !== loadCount) return; // その間にファイルが選ばれた
+  showMain();
+  await choose("trips");
+  playBtn.focus({ preventScroll: true });
+}
+
+heroBtn.addEventListener("click", () => (state.demo ? fileInput.click() : playDemo()));
+$("demo-own").addEventListener("click", () => fileInput.click());
+$("demo-howto").addEventListener("click", () => {
+  $("howto").open = true;
+  $("howto").scrollIntoView({ block: "start", behavior: "smooth" });
+  $("howto").querySelector("summary").focus({ preventScroll: true });
+});
 
 /**
  * ファイルを読んだら、読み込みの欄と再生の欄の順を入れ替える。読む前はファイルを
@@ -3790,7 +4330,7 @@ async function choose(pick) {
     if (!state.tracks.some((t) => t.end >= from && t.start < to)) { setNote("trips.noYear"); return; }
     onlyEl.checked = true;
   }
-  replay(pick);
+  await replay(pick);
 }
 
 async function replay(pick) {
@@ -3815,6 +4355,7 @@ for (const btn of document.querySelectorAll("[data-pick]")) {
 }
 
 onlyEl.addEventListener("change", () => replay(state.pick));
+hideEl.addEventListener("change", render);
 
 // 日付と時刻を直接選んだときは、続けて直すことが多いので、再生までは進めない
 for (const el of [fromEl, toEl, fromTimeEl, toTimeEl]) {
@@ -3852,7 +4393,9 @@ function updateUI() {
     : state.noteKey ? t(state.noteKey, state.noteParams) : "";
   noteEl.classList.toggle("error", /\.(failed|unsupported|inApp)$/.test(state.noteKey || ""));
   noteEl.hidden = !noteEl.textContent;
-  fixHomeBtn.hidden = !onlyEl.checked;
+  fixHomeBtn.hidden = !onlyEl.checked && !hideEl.checked;
+  hideHintEl.hidden = !hideEl.checked || !state.summary;
+  hideHintEl.textContent = t(state.zone ? "hide.hint" : "hide.none");
   fixHomeBtn.textContent = t(state.pickingHome ? "common.cancel" : "trips.fixHome");
   updateCaption();
 }
@@ -3890,6 +4433,9 @@ function movingLabel() {
 function updateCaption() {
   captionEl.hidden = !state.summary && !state.pickingHome;
   captionEl.disabled = state.pickingHome;
+  // 地図の真ん中のボタン。読む前と、見本を最後まで見終えたあとに出す
+  heroBtn.hidden = !(state.demo ? anim.resting && anim.finished : !state.tracks.length);
+  heroBtn.firstElementChild.textContent = t(state.demo ? "demo.own" : "demo.play");
   if (captionEl.hidden) return;
   const moving = !anim.resting && anim.play < state.show?.moveEnd;
   const text = state.pickingHome ? t("trips.pickHome") : moving ? movingLabel()
@@ -3911,27 +4457,26 @@ function updateMeter() {
 
 /* 自宅を直す。今どこを自宅と見ているかを地図に出し、次のタップをその場所とする。 */
 
-let homePins = [];
+let homePin = null;
 
 function startPickingHome() {
   pauseAnimation();
   stopPickingHome();
   state.pickingHome = true;
   document.body.classList.add("picking-home");
-  const { homes } = analyzeTrips();
-  homePins = homes.map((h) => {
+  const home = mainHome();
+  if (home) {
     const el = document.createElement("div");
     el.className = "home-pin";
-    return new maplibregl.Marker({ element: el }).setLngLat([h.lng, h.lat]).addTo(map);
-  });
-  const last = homes[homes.length - 1];
-  if (last) map.easeTo({ center: [last.lng, last.lat], zoom: 11, duration: 700 });
+    homePin = new maplibregl.Marker({ element: el }).setLngLat([home.lng, home.lat]).addTo(map);
+    map.easeTo({ center: [home.lng, home.lat], zoom: 11, duration: 700 });
+  }
   updateUI();
 }
 
 function stopPickingHome() {
-  for (const pin of homePins) pin.remove();
-  homePins = [];
+  homePin?.remove();
+  homePin = null;
   state.pickingHome = false;
   document.body.classList.remove("picking-home");
 }
@@ -4002,13 +4547,20 @@ function render() {
   }
   state.removed = removed;
 
-  const { tracks: view, total, thinned, original } = thin(selected);
+  const { tracks: whole, total, thinned, original } = thin(selected);
+  // 描くものはすべて、自宅の周辺を隠した後の経路から作る。統計だけは元の経路で数える
+  const home = hideEl.checked ? mainHome() : null;
+  state.zone = home ? hiddenZone(home) : null;
+  const view = state.zone ? whole.map(hideTrack) : whole;
   state.view = view;
+  drawZone();
   state.smooth = smoothIterations(total);
   map.getSource("routes").setData(tracksToGeoJSON(view, state.smooth));
 
   state.gaps = !connectEl.checked ? new Array(view.length).fill(null)
-    : state.trips ? buildTripGaps(view) : buildGaps(view);
+    : state.trips ? buildTripGaps(whole) : buildGaps(whole);
+  for (const gap of state.gaps) if (gap) gap.meters = gap.angle * EARTH_R;
+  if (state.zone) state.gaps = state.gaps.map(hideGap);
 
   // 統計 (距離は間引く前の selected から求める)
   state.meters = selected.map((t) => { // 経路ごとの道のり。並びは view と同じ
@@ -4029,9 +4581,8 @@ function render() {
   let bridged = 0;
   for (const gap of state.gaps) {
     if (!gap) continue;
-    const d = gap.angle * EARTH_R;
-    byCategory[gap.category] += d;
-    bridged += d;
+    byCategory[gap.category] += gap.meters;
+    bridged += gap.meters;
   }
   distance += bridged;
   if (state.trips) selected = selected.filter((t) => !t.dot); // 線を繋ぐための点は数えない
@@ -4108,6 +4659,7 @@ function renderStatus() {
     tracks: info.tracksCount.toLocaleString(LOCALE), points: info.pointsCount.toLocaleString(LOCALE),
   })];
   if (state.trips) notes.unshift(tripsTitle(state.trips.list.length));
+  if (state.demo) notes.unshift(t("demo.stats"));
   if (info.gapsCount) notes.push(t("status.gapsConnected", {
     n: info.gapsCount.toLocaleString(LOCALE),
     style: t(gapStyleEl.value === "solid" ? "options.gapSolid" : "options.gapDotted"),
@@ -4210,18 +4762,18 @@ function splitScenes(view) {
         units.push({ part: id, leg: track.leg, air, parts: [{ kind, s }], dist });
       }
     };
-    if (state.gaps[s]) add("gap", state.gaps[s].angle * EARTH_R);
+    if (state.gaps[s]) add("gap", state.gaps[s].meters);
     let d = 0;
     for (let i = 1; i < track.points.length; i++) d += haversine(track.points[i - 1], track.points[i]);
     add("track", d);
   });
 
-  const partsBounds = (parts) => boundsOf(
+  const partsBounds = (parts, bare) => boundsOf(
     parts.map((p) => (p.kind === "gap" ? { points: [] } : view[p.s])),
-    parts.map((p) => (p.kind === "gap" ? state.gaps[p.s] : null))
+    parts.map((p) => (p.kind === "gap" ? state.gaps[p.s] : null)), bare
   );
   const extentOf = (parts) => {
-    const b = partsBounds(parts);
+    const b = partsBounds(parts, true);
     return b ? haversine({ lat: b.getSouth(), lng: b.getWest() }, { lat: b.getNorth(), lng: b.getEast() }) : 0;
   };
   const join = (list) => list.reduce((out, sc) => {
@@ -4238,7 +4790,7 @@ function splitScenes(view) {
     if (!sc.long && hasLong.has(sc.part) && extentOf(sc.parts) < SHOW_LOCAL_M) sc.long = true;
   }
   scenes = join(scenes);
-  for (const sc of scenes) sc.bounds = partsBounds(sc.parts);
+  for (const sc of scenes) { sc.bounds = partsBounds(sc.parts); sc.extent = extentOf(sc.parts); }
   return scenes.filter((sc) => sc.bounds);
 }
 
@@ -4380,8 +4932,6 @@ function measureFresh(scenes, view) {
     for (const [cx, cy] of mine) {
       for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) seen.add((cx + dx) * 1e6 + cy + dy);
     }
-    const b = sc.bounds;
-    sc.extent = haversine({ lat: b.getSouth(), lng: b.getWest() }, { lat: b.getNorth(), lng: b.getEast() });
   }
 }
 
@@ -4428,7 +4978,9 @@ function allotTime(show) {
 
   // 1 日か 2 日だけなら、1 場面をもう少し長く映す
   const most = !state.trips && n <= 2 ? 24000 / (n + 0.5) : style.maxScene;
-  const clamp = (ms, i) => Math.max(style.minScene, show.need[i], Math.min(most, ms));
+  // 隠した円の中だけで動いた日は、見せるものが無いので短く済ませる
+  const clamp = (ms, i) => Math.max(style.minScene, show.need[i],
+    Math.min(state.zone && scenes[i].extent < 1 ? style.minScene : most, ms));
   const sum = (k) => scenes.reduce((ms, sc, i) => ms + (sc.flash ? 0 : clamp(weight[i] * k, i)), 0);
   let lo = 0, hi = 1e6; // 上限と下限で切っても合計が budget になる倍率を探す
   for (let i = 0; i < 60; i++) {
@@ -4677,7 +5229,9 @@ function updateCamera(now) {
  * シェーダが「今」より先の線分を捨て、途中の線分は現在地で切る。地図と同じ
  * フレームで描かれるので、線も現在地も遅れない。
  */
-const TRAIL_FLOATS = 12;
+const TRAIL_FLOATS = 10;
+const GLOW_PX = 6;      // 線の縁から、光が消えるまでの幅
+const GLOW_SCALE = 0.5; // 光を描く画の細かさ (1px あたりの画素)。ぼけた光なので粗くてよい
 
 /*
  * 引いた視野ほど粗い線を使う: [このズーム未満で, まとめる幅 (m)]。
@@ -4703,23 +5257,26 @@ const trail = {
       this.west = Math.min(this.west, v.x);
       this.east = Math.max(this.east, v.x);
     }
-    const rgb = {};
-    for (const c of CATEGORIES) {
-      const hex = CATEGORY_COLOR[c].replace("#", "");
-      rgb[c] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-    }
     this.levels = TRAIL_LEVELS.map(([zoom, meters]) => ({
-      zoom, data: this.simplify(show, view, meters, rgb), dirty: true,
+      zoom, data: this.simplify(show, view, meters), dirty: true,
     }));
   },
 
+  /** 色を CSS から読み直す。色は番号で持たせてあるので、線は作り直さない */
+  dye() {
+    this.colors = new Float32Array(CATEGORIES.flatMap(cssRgb));
+    this.ink = cssRgb("ink");
+    this.ring = cssRgb("field");
+    this.glow = Number(cssVar("glow"));
+  },
+
   /** 線分を GPU に渡す形に並べる。通る時刻の順 */
-  simplify(show, view, meters, rgb) {
+  simplify(show, view, meters) {
     const out = [], drawn = new Set(), [x0, y0] = this.origin;
     for (const sc of show.scenes) for (const part of sc.parts) {
       const gap = part.kind === "gap";
       const name = gap ? state.gaps[part.s].category : view[part.s].category;
-      const color = rgb[name] || rgb.other, kind = CATEGORIES.indexOf(name) + 1;
+      const kind = Math.max(0, CATEGORIES.indexOf(name in CATEGORY_SPEED ? name : "other"));
       const cell = meters / (40075017 * Math.cos((latOfY(sc.verts[part.first].y) * Math.PI) / 180));
       let along = 0, a = sc.verts[part.first];
       for (let i = part.first + 1; i <= part.last; i++) {
@@ -4734,7 +5291,12 @@ const trail = {
           if (drawn.has(key)) { a = b; continue; }
           drawn.add(key);
         }
-        out.push(a.x - x0, a.y - y0, b.x - x0, b.y - y0, a.t, b.t, along, len, ...color, gap ? 1 : 0);
+        const put = (from, to) => {
+          const at = (k) => [a.x - x0 + (b.x - a.x) * k, a.y - y0 + (b.y - a.y) * k];
+          const when = (k) => a.t + (b.t - a.t) * k;
+          out.push(...at(from), ...at(to), when(from), when(to), along + len * from, len * (to - from), kind, gap ? 1 : 0);
+        };
+        if (!state.zone) put(0, 1); else for (const [from, to] of outsideZone(a, b)) put(from, to);
         along += len;
         a = b;
       }
@@ -4765,11 +5327,13 @@ const trail = {
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || "shader");
       return p;
     };
+    // 線と、その縁の光。違いは縁から外の色の付け方だけなので、同じ形を使う
     this.line = program(`
       precision highp float;
       attribute vec2 a_corner; // x: 0 = 始点側 / 1 = 終点側、y: -1 / 1 = 線の両脇
-      attribute vec4 a_ab; attribute vec4 a_when; attribute vec4 a_color;
-      uniform mat4 u_matrix; uniform vec2 u_view; uniform float u_now; uniform float u_half;
+      attribute vec4 a_ab; attribute vec4 a_when; attribute vec2 a_kind; // 移動手段の番号、補完した区間か
+      uniform mat4 u_matrix; uniform vec2 u_view; uniform float u_now; uniform float u_half; uniform float u_glow;
+      uniform vec3 u_colors[${CATEGORIES.length}];
       varying vec2 v_pos; varying float v_len; varying vec4 v_color; varying float v_along; varying float v_scale;
       void main() {
         vec2 a = a_ab.xy, b = a_ab.zw;
@@ -4780,28 +5344,41 @@ const trail = {
         vec2 sa = ca.xy / ca.w * u_view, sb = cb.xy / cb.w * u_view;
         float len = length(sb - sa);
         vec2 dir = len > 0.0001 ? (sb - sa) / len : vec2(1.0, 0.0);
-        float r = u_half + 1.0;
+        float r = u_half + 1.0 + u_glow;
         float x = a_corner.x > 0.5 ? len + r : -r;
         float y = a_corner.y * r;
         vec2 p = sa + dir * x + vec2(-dir.y, dir.x) * y;
         gl_Position = vec4(p / u_view, 0.0, 1.0);
-        v_pos = vec2(x, y); v_len = len; v_color = a_color;
+        v_pos = vec2(x, y); v_len = len; v_color = vec4(u_colors[int(a_kind.x + 0.5)], a_kind.y);
         v_along = a_when.z; v_scale = len > 0.0001 ? a_when.w * k / len : 0.0;
       }`, `
       precision highp float;
-      uniform float u_half; uniform float u_dash; uniform float u_world;
+      uniform float u_half; uniform float u_dash; uniform float u_world; uniform float u_glow;
       varying vec2 v_pos; varying float v_len; varying vec4 v_color; varying float v_along; varying float v_scale;
       void main() {
         float d = length(vec2(v_pos.x - clamp(v_pos.x, 0.0, v_len), v_pos.y)); // 端を丸めた太線
         float gap = step(0.5, v_color.a);
-        float alpha = clamp((u_dash > 0.0 ? u_half : u_half * (1.0 - 0.2 * gap)) + 0.5 - d, 0.0, 1.0);
-        if (gap > 0.5 && u_dash > 0.0) { // 記録が途切れた区間は点線
-          float at = (v_along + clamp(v_pos.x, 0.0, v_len) * v_scale) * u_world;
-          if (mod(at, u_dash * 2.0) > u_dash) alpha = 0.0;
+        float alpha;
+        if (u_glow > 0.0) { // 縁から離れるほど薄い光。補完した区間は控えめに
+          float far = clamp((d - u_half) / u_glow, 0.0, 1.0);
+          alpha = (1.0 - far) * (1.0 - far) * (1.0 - 0.45 * gap);
+        } else {
+          alpha = clamp((u_dash > 0.0 ? u_half : u_half * (1.0 - 0.2 * gap)) + 0.5 - d, 0.0, 1.0);
+          if (gap > 0.5 && u_dash > 0.0) { // 記録が途切れた区間は点線
+            float at = (v_along + clamp(v_pos.x, 0.0, v_len) * v_scale) * u_world;
+            if (mod(at, u_dash * 2.0) > u_dash) alpha = 0.0;
+          }
         }
         if (alpha <= 0.0) discard;
         gl_FragColor = vec4(v_color.rgb * alpha, alpha);
       }`);
+    this.paste = program(`
+      precision highp float;
+      attribute vec2 a_corner; varying vec2 v_at;
+      void main() { v_at = vec2(a_corner.x, a_corner.y * 0.5 + 0.5); gl_Position = vec4(v_at * 2.0 - 1.0, 0.0, 1.0); }`, `
+      precision mediump float;
+      uniform sampler2D u_image; uniform float u_strength; varying vec2 v_at;
+      void main() { gl_FragColor = texture2D(u_image, v_at) * u_strength; }`);
     this.dot = program(`
       precision highp float;
       attribute vec2 a_corner; uniform mat4 u_matrix; uniform vec2 u_view; uniform float u_r;
@@ -4812,15 +5389,19 @@ const trail = {
         gl_Position = vec4(c.xy / c.w + v_p / u_view, 0.0, 1.0);
       }`, `
       precision highp float;
-      uniform float u_r; uniform float u_ring; uniform vec3 u_ink; varying vec2 v_p;
+      uniform float u_r; uniform float u_ring; uniform vec3 u_ink; uniform vec3 u_edge; varying vec2 v_p;
       void main() {
         float d = length(v_p);
         float alpha = clamp(u_r + 0.5 - d, 0.0, 1.0);
         if (alpha <= 0.0) discard;
-        vec3 c = mix(u_ink, vec3(1.0), clamp(d - (u_r - u_ring) + 0.5, 0.0, 1.0));
+        vec3 c = mix(u_ink, u_edge, clamp(d - (u_r - u_ring) + 0.5, 0.0, 1.0));
         gl_FragColor = vec4(c * alpha, alpha);
       }`);
     this.buffers = []; // 粗さごと。初めて使うときに作る
+    // 光は小さな画に描いてから重ねる。その画では、重なった所は濃い方だけを残す
+    // (MAX)。足し合わせないので、何百回通った道でも光の濃さは 1 本の線と同じになる
+    const max = gl.MAX || gl.getExtension("EXT_blend_minmax")?.MAX_EXT;
+    this.halo = max ? { max, buffer: gl.createFramebuffer(), image: gl.createTexture(), w: 0, h: 0 } : null;
     this.corners = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.corners);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, -1, 0, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
@@ -4831,81 +5412,134 @@ const trail = {
       : gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n));
   },
 
+  /** 頂点の値を結び付ける。step は 1 なら線分ごと、0 なら四角の角ごと */
+  attr(gl, p, name, size, stride, offset, step) {
+    const at = gl.getAttribLocation(p, name);
+    gl.enableVertexAttribArray(at);
+    this.divisor(at, step);
+    gl.vertexAttribPointer(at, size, gl.FLOAT, false, stride, offset);
+    return at;
+  },
+  release(gl, list) { for (const at of list) { this.divisor(at, 0); gl.disableVertexAttribArray(at); } },
+
+  /** 今の視野での太さと、どこに描くか */
+  frame(gl, args) {
+    if (gl.bindVertexArray) gl.bindVertexArray(null);
+    const zoom = map.getZoom(), [thin, mid, bold] = state.show.style.width;
+    const base = args.defaultProjectionData.mainMatrix;
+    // 世界は横に繰り返しているので、隣の世界が画面に掛かっていれば、そこにも描く
+    const seen = map.getBounds(), around = Math.round(mercX(map.getCenter().lng) - this.origin[0]);
+    return {
+      zoom, ratio: map.getPixelRatio(),
+      width: zoom < 4 ? thin : zoom < 10 ? thin + ((mid - thin) * (zoom - 4)) / 6
+        : mid + ((bold - mid) * (Math.min(zoom, 16) - 10)) / 6,
+      worlds: [around - 1, around, around + 1].filter((w) =>
+        this.east + w >= mercX(seen.getWest()) - 0.02 && this.west + w <= mercX(seen.getEast()) + 0.02),
+      /** 原点を (x, y) へずらした行列。ずらす計算は桁の多い側 (JS) で済ませる */
+      shifted(x, y) {
+        const m = Float32Array.from(base);
+        for (let i = 0; i < 4; i++) m[12 + i] = base[i] * x + base[4 + i] * y + base[12 + i];
+        return m;
+      },
+    };
+  },
+
+  /** 今までに通った線を描く。glow が 0 でなければ、縁の光だけを描く。ratio は 1px (CSS) の画素数 */
+  strokes(gl, { zoom, width, worlds, shifted }, view, ratio, glow) {
+    const p = this.line, u = (name) => gl.getUniformLocation(p, name);
+    // 光はぼけているので、線より少し粗いもので足りる
+    const slot = this.levels.findIndex((l) => zoom - (glow ? 1 : 0) < l.zoom), level = this.levels[slot];
+    const count = this.countAt(level, anim.play);
+    if (!count) return;
+    gl.useProgram(p);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.corners);
+    const used = [this.attr(gl, p, "a_corner", 2, 0, 0, 0)];
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers[slot] || (this.buffers[slot] = gl.createBuffer()));
+    if (level.dirty) { gl.bufferData(gl.ARRAY_BUFFER, level.data, gl.STATIC_DRAW); level.dirty = false; }
+    const stride = TRAIL_FLOATS * 4;
+    used.push(this.attr(gl, p, "a_ab", 4, stride, 0, 1), this.attr(gl, p, "a_when", 4, stride, 16, 1),
+      this.attr(gl, p, "a_kind", 2, stride, 32, 1));
+    gl.uniform2fv(u("u_view"), view);
+    gl.uniform3fv(u("u_colors"), this.colors);
+    gl.uniform1f(u("u_now"), anim.play);
+    gl.uniform1f(u("u_half"), (width * ratio) / 2);
+    gl.uniform1f(u("u_glow"), glow * ratio);
+    gl.uniform1f(u("u_dash"), gapStyleEl.value === "solid" ? 0 : 5 * ratio);
+    gl.uniform1f(u("u_world"), 512 * 2 ** zoom * ratio);
+    for (const w of worlds) {
+      gl.uniformMatrix4fv(u("u_matrix"), false, shifted(this.origin[0] + w, this.origin[1]));
+      this.instanced(count);
+    }
+    this.release(gl, used);
+  },
+
+  /** 地図より先に、縁の光を別の画に描いておく */
+  prerender(gl, args) {
+    const { halo } = this;
+    if (!halo || !this.glow || !state.show || !this.levels.length) return;
+    const f = this.frame(gl, args);
+    const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight].map((v) => Math.ceil((v * GLOW_SCALE) / f.ratio));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, halo.buffer);
+    if (w !== halo.w || h !== halo.h) {
+      Object.assign(halo, { w, h });
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, halo.image);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+        [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, halo.image, 0);
+    }
+    gl.viewport(0, 0, w, h);
+    for (const x of [gl.DEPTH_TEST, gl.STENCIL_TEST, gl.CULL_FACE, gl.SCISSOR_TEST]) gl.disable(x);
+    gl.colorMask(true, true, true, true);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND);
+    gl.blendEquation(halo.max);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    this.strokes(gl, f, [w / 2, h / 2], GLOW_SCALE, GLOW_PX);
+    gl.blendEquation(gl.FUNC_ADD);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  },
+
   render(gl, args) {
     const show = state.show;
     if (!show || !this.levels.length) return;
-    if (gl.bindVertexArray) gl.bindVertexArray(null);
-    const ratio = map.getPixelRatio();
+    const f = this.frame(gl, args), { ratio, worlds, shifted } = f;
     const view = [gl.drawingBufferWidth / 2, gl.drawingBufferHeight / 2];
-    const zoom = map.getZoom();
-    const dotted = gapStyleEl.value !== "solid";
-    const [thin, mid, bold] = show.style.width;
-    const width = zoom < 4 ? thin : zoom < 10 ? thin + ((mid - thin) * (zoom - 4)) / 6
-      : mid + ((bold - mid) * (Math.min(zoom, 16) - 10)) / 6;
-    const base = args.defaultProjectionData.mainMatrix;
-
-    gl.disable(gl.DEPTH_TEST);
-    gl.disable(gl.STENCIL_TEST);
-    gl.disable(gl.CULL_FACE);
+    const u = (p, name) => gl.getUniformLocation(p, name);
+    for (const x of [gl.DEPTH_TEST, gl.STENCIL_TEST, gl.CULL_FACE]) gl.disable(x);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
-    const u = (p, name) => gl.getUniformLocation(p, name);
-    const attr = (p, name, size, stride, offset, step) => {
-      const at = gl.getAttribLocation(p, name);
-      gl.enableVertexAttribArray(at);
-      this.divisor(at, step);
-      gl.vertexAttribPointer(at, size, gl.FLOAT, false, stride, offset);
-      return at;
-    };
-    const release = (list) => { for (const at of list) { this.divisor(at, 0); gl.disableVertexAttribArray(at); } };
-    /** 原点を (x, y) へずらした行列。ずらす計算は桁の多い側 (JS) で済ませる */
-    const shifted = (x, y) => {
-      const m = Float32Array.from(base);
-      for (let i = 0; i < 4; i++) m[12 + i] = base[i] * x + base[4 + i] * y + base[12 + i];
-      return m;
-    };
-    // 世界は横に繰り返しているので、隣の世界が画面に掛かっていれば、そこにも描く
-    const seen = map.getBounds(), around = Math.round(mercX(map.getCenter().lng) - this.origin[0]);
-    const worlds = [around - 1, around, around + 1].filter((w) =>
-      this.east + w >= mercX(seen.getWest()) - 0.02 && this.west + w <= mercX(seen.getEast()) + 0.02);
-
-    gl.useProgram(this.line);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.corners);
-    const used = [attr(this.line, "a_corner", 2, 0, 0, 0)];
-    const level = this.levels.find((l) => zoom < l.zoom), slot = this.levels.indexOf(level);
-    const buffer = this.buffers[slot] || (this.buffers[slot] = gl.createBuffer());
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    if (level.dirty) { gl.bufferData(gl.ARRAY_BUFFER, level.data, gl.STATIC_DRAW); level.dirty = false; }
-    const count = this.countAt(level, anim.play);
-    const stride = TRAIL_FLOATS * 4;
-    used.push(attr(this.line, "a_ab", 4, stride, 0, 1), attr(this.line, "a_when", 4, stride, 16, 1),
-      attr(this.line, "a_color", 4, stride, 32, 1));
-    gl.uniform2fv(u(this.line, "u_view"), view);
-    gl.uniform1f(u(this.line, "u_now"), anim.play);
-    gl.uniform1f(u(this.line, "u_half"), (width * ratio) / 2);
-    gl.uniform1f(u(this.line, "u_dash"), dotted ? 5 * ratio : 0);
-    gl.uniform1f(u(this.line, "u_world"), 512 * 2 ** zoom * ratio);
-    for (const w of worlds) {
-      gl.uniformMatrix4fv(u(this.line, "u_matrix"), false, shifted(this.origin[0] + w, this.origin[1]));
-      if (count) this.instanced(count);
+    if (this.halo?.w && this.glow) {
+      gl.useProgram(this.paste);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.corners);
+      const at = this.attr(gl, this.paste, "a_corner", 2, 0, 0, 0);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.halo.image);
+      gl.uniform1i(u(this.paste, "u_image"), 0);
+      gl.uniform1f(u(this.paste, "u_strength"), this.glow);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      this.release(gl, [at]);
     }
-    release(used);
+    this.strokes(gl, f, view, ratio, 0);
 
-    if (anim.play > 0 && anim.play < show.total) {
-      const head = showHead(anim.play);
+    const head = anim.play > 0 && anim.play < show.total ? showHead(anim.play) : null;
+    if (head && !inZone(head.x, head.y)) { // 隠した円の中では、現在地も出さない
       gl.useProgram(this.dot);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.corners);
-      const at = attr(this.dot, "a_corner", 2, 0, 0, 0);
+      const at = this.attr(gl, this.dot, "a_corner", 2, 0, 0, 0);
       gl.uniform2fv(u(this.dot, "u_view"), view);
       gl.uniform1f(u(this.dot, "u_r"), 9 * ratio);
       gl.uniform1f(u(this.dot, "u_ring"), 2.5 * ratio);
-      gl.uniform3f(u(this.dot, "u_ink"), 0x17 / 255, 0x19 / 255, 0x1d / 255);
+      gl.uniform3fv(u(this.dot, "u_ink"), this.ink);
+      gl.uniform3fv(u(this.dot, "u_edge"), this.ring);
       for (const w of worlds) {
         gl.uniformMatrix4fv(u(this.dot, "u_matrix"), false, shifted(head.x + w, head.y));
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
-      release([at]);
+      this.release(gl, [at]);
     }
   },
 };
@@ -4915,19 +5549,47 @@ const trail = {
  * 同じ数字になる。
  */
 
-/** 再生を始めて ms 後までに、線が何 m 進んだかを返す関数を作る */
+/**
+ * 再生を始めて ms 後までに、線が何 m 進んだかを返す関数を作る。
+ *
+ * 自宅の周辺を隠しているときは、円の中で何 m 動いたかが 1 回ごとに読み取れると、
+ * 円の縁から自宅までの道のりが分かってしまう。円の外は見えている線の長さだけを数え、
+ * 残りは全部の回を合わせてから、円の中を通る線に均して割り振る。
+ */
 function buildMeter(show) {
+  const parts = [];
+  let pool = 0, room = 0;
+  for (const sc of show.scenes) for (const part of sc.parts) {
+    const v = sc.verts, steps = [];
+    const real = part.kind === "gap" ? state.gaps[part.s].meters : state.meters[part.s];
+    let open = 0, hidden = 0, inside = 0;
+    for (let i = part.first + 1; i <= part.last; i++) {
+      const a = v[i - 1], b = v[i]; // 地図の上の長さを、緯度で実際の長さに直す
+      const m = Math.hypot(b.x - a.x, b.y - a.y) * 2 * Math.PI * EARTH_R * Math.cos((latOfY(b.y) * Math.PI) / 180);
+      const shut = inZone((a.x + b.x) / 2, (a.y + b.y) / 2);
+      steps.push({ m, shut });
+      if (shut) { hidden += m; inside++; } else open += m;
+    }
+    const p = { v, part, steps, hidden, inside, scale: open ? real / open : 0, weight: 0 };
+    if (inside) { // 円の外で数えるのは、多くても見えている長さまで
+      p.scale = Math.min(1, p.scale);
+      p.weight = hidden + 200;
+      pool += real - open * p.scale;
+      room += p.weight;
+    }
+    parts.push(p);
+  }
   const times = [], meters = [];
   let sum = 0;
-  for (const sc of show.scenes) for (const part of sc.parts) {
-    const v = sc.verts, along = [0];
-    for (let i = part.first + 1; i <= part.last; i++) { // 地図の上の長さを、緯度で実際の長さの比に直す
-      const wide = Math.cos((latOfY(v[i].y) * Math.PI) / 180);
-      along.push(along[along.length - 1] + Math.hypot(v[i].x - v[i - 1].x, v[i].y - v[i - 1].y) * wide);
-    }
-    const whole = along[along.length - 1], length = part.kind === "gap" ? state.gaps[part.s].angle * EARTH_R : state.meters[part.s];
-    along.forEach((d, i) => { times.push(v[part.first + i].t); meters.push(sum + (whole ? (length * d) / whole : 0)); });
-    sum += length;
+  for (const { v, part, steps, hidden, inside, scale, weight } of parts) {
+    const share = inside ? (pool * weight) / room : 0;
+    times.push(v[part.first].t);
+    meters.push(sum);
+    steps.forEach(({ m, shut }, i) => {
+      sum += !shut ? m * scale : share * (hidden ? m / hidden : 1 / inside);
+      times.push(v[part.first + 1 + i].t);
+      meters.push(sum);
+    });
   }
   return (ms) => {
     if (ms >= show.moveEnd) return state.summary.distance; // 統計の数字とぴったり同じにする
@@ -5687,7 +6349,7 @@ function openEditor(track, lngLat) {
 }
 
 map.on("click", "routes-hit", (e) => {
-  if (state.pickingHome) return; // 自宅を指しているので、経路の編集は開かない
+  if (state.pickingHome || state.demo) return; // 自宅を指しているときと見本では、経路の編集は開かない
   // 途中で止めているときは、まだ描いていない経路を拾わない
   const f = e.features.find(({ properties: { id } }) => {
     const s = state.view.findIndex((v) => v.id === id);
@@ -5903,8 +6565,7 @@ function composeShareImage(shot) {
     .getPropertyValue("--font").replace(/\s+/g, " ").trim() || "sans-serif";
   const font = (size, weight) => `${weight || 400} ${u(size)}px ${face}`;
 
-  const css = getComputedStyle(document.documentElement);
-  const c = (name) => css.getPropertyValue("--" + name).trim();
+  const c = cssVar;
   const hair = Math.max(1, Math.round(u(1)));
 
   const PAD = u(20);
@@ -5999,7 +6660,7 @@ function composeShareImage(shot) {
     const y = top + yChips + i * CHIP_LINE;
     let x = PAD;
     for (const chip of row) {
-      g.fillStyle = CATEGORY_COLOR[chip.m];
+      g.fillStyle = c(chip.m);
       g.beginPath();
       g.arc(x + DOT / 2, y + u(8), DOT / 2, 0, Math.PI * 2);
       g.fill();
@@ -6284,16 +6945,20 @@ function planFilmHead(g) {
 /** 地図の画に、題名の帯と出典を重ねて 1 コマにする */
 function composeFilmFrame(g, W, H, head) {
   const u = W / FILM_VIEW[0], left = FILM_PAD * u, right = W - left;
-  const css = getComputedStyle(document.documentElement);
-  const ink = css.getPropertyValue("--ink").trim(), soft = css.getPropertyValue("--ink-2").trim();
+  const ink = cssVar("ink"), soft = cssVar("ink-2");
+  const band = (y, h) => { // 地図をわずかに透かした帯
+    g.globalAlpha = 0.94;
+    g.fillStyle = cssVar("field");
+    g.fillRect(0, y, W, h);
+    g.globalAlpha = 1;
+  };
   const font = (weight, px) => { g.font = `${weight} ${px * u}px ${head.face}`; };
   const end = (text, y) => g.fillText(text, right - g.measureText(text).width, y);
   g.drawImage(map.getCanvas(), 0, 0, W, H);
   g.textBaseline = "alphabetic";
 
-  g.fillStyle = "rgba(255, 255, 255, .95)";
-  g.fillRect(0, 0, W, head.height * u);
-  g.fillStyle = "rgba(23, 25, 29, .1)";
+  band(0, head.height * u);
+  g.fillStyle = cssVar("line");
   g.fillRect(0, head.height * u, W, u);
   g.fillStyle = ink;
   font(650, head.titlePx);
@@ -6320,8 +6985,7 @@ function composeFilmFrame(g, W, H, head) {
   g.textBaseline = "middle";
   const wrap = g.measureText(credit).width + g.measureText(brand).width > right - left - 12 * u;
   const h = (wrap ? 32 : 19) * u;
-  g.fillStyle = "rgba(255, 255, 255, .86)";
-  g.fillRect(0, H - h, W, h);
+  band(H - h, h);
   g.fillStyle = soft;
   g.fillText(brand, left, H - h + 10 * u);
   if (wrap) g.fillText(credit, left, H - 9.5 * u); else end(credit, H - 9 * u);
