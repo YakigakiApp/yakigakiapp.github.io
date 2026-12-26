@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/path/flight-transition.css" />
 <script src="/path/flight-transition.js"></script>
 <title>Timeline Visualizer｜Google マップのタイムライン・移動履歴を地図で可視化</title>
-<meta name="description" content="Google マップからエクスポートしたタイムライン JSON を、移動手段ごとに色分けした地図と再生アニメーションで振り返るツール。選んだファイルの中身は端末の中だけで処理され、外部に送信されません。" />
+<meta name="description" content="Google マップから書き出したタイムライン JSON を、移動手段ごとに色分けした地図の再生アニメーションで振り返るツール。旅行だけを抜き出して見たり、画像や動画で保存したりできます。選んだファイルの中身は端末の中だけで処理され、外部に送信されません。" />
 <meta name="theme-color" content="#fbfaf8" />
 <meta property="og:url" content="https://path-biz.com/timeline-visualizer/" />
 <meta property="og:type" content="website" />
@@ -17,7 +17,7 @@
 <meta property="og:locale" content="ja_JP" />
 <meta name="twitter:card" content="summary" />
 <meta name="twitter:title" content="Timeline Visualizer｜Google マップの移動履歴を地図で可視化" />
-<meta name="twitter:description" content="Google マップのタイムラインを色分けした地図と再生アニメーションで振り返る、端末内処理のWebツール。" />
+<meta name="twitter:description" content="Google マップのタイムラインを色分けした地図の再生で振り返り、画像や動画で保存できる、端末内処理のWebツール。" />
 <!-- 上の title / description / og:* は JS 未実行時の初期表示 (ja)。
      applyLang() が起動時に、選ばれた言語のものへ書き換える。 -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317191d'/%3E%3Cpath d='M4 10.5 12 7.5 20 10.5 28 7.5v14L20 24.5 12 21.5 4 24.5z' fill='%23fff'/%3E%3Cpath d='M12 7.5v14M20 10.5v14' stroke='%2317191d' stroke-width='1.4'/%3E%3C/svg%3E" />
@@ -337,6 +337,7 @@
   .check {
     display: flex; align-items: flex-start; gap: 9px;
     font-size: 12px; color: var(--ink); cursor: pointer;
+    text-transform: none; letter-spacing: normal; margin: 0;
   }
   .check input {
     appearance: none; margin: 1px 0 0; flex: none;
@@ -496,8 +497,8 @@
 
   /* 拡大縮小 (右上) と同じ高さと影で、出典表示の上に置く。
      アイコンだけでは何が起きるか読めないので、文字を添える。 */
-  #share {
-    position: absolute; right: 10px; bottom: 34px;
+  #saves { position: absolute; right: 10px; bottom: 34px; display: flex; gap: 6px; }
+  #saves button {
     height: 32px; padding: 0 11px;
     display: flex; align-items: center; gap: 6px;
     border: 0; border-radius: 6px;
@@ -509,13 +510,42 @@
     cursor: pointer;
     transition: background .12s, opacity .15s;
   }
-  #share svg { flex: none; display: block; }
-  #share:hover { background: var(--sunken); }
-  #share:active { background: var(--line); }
-  #share:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  #saves svg { flex: none; display: block; }
+  #saves button:hover { background: var(--sunken); }
+  #saves button:active { background: var(--line); }
+  #saves button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   /* 経路が無いうちは押しても何も作れない */
-  #share:disabled { opacity: 0; pointer-events: none; }
+  #saves button:disabled { opacity: 0; pointer-events: none; }
   #share.busy { color: var(--ink-3); cursor: default; }
+
+  #film {
+    width: min(360px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 14px;
+    border: 0; border-radius: 12px; background: var(--bg); color: var(--ink);
+    box-shadow: 0 12px 40px rgba(23, 25, 29, .3);
+  }
+  #film::backdrop { background: rgba(23, 25, 29, .55); }
+  #film canvas, #film video {
+    display: block; margin: 0 auto; max-width: 100%; max-height: calc(100dvh - 190px);
+    aspect-ratio: 4 / 5; border-radius: 8px; background: var(--sunken);
+  }
+  #film [hidden] { display: none; }
+  #film progress {
+    appearance: none; display: block; width: 100%; height: 4px; margin: 12px 0 0;
+    border: 0; border-radius: 2px; overflow: hidden; background: var(--line);
+  }
+  #film progress::-webkit-progress-bar { background: var(--line); }
+  #film progress::-webkit-progress-value { background: var(--ink); }
+  #film progress::-moz-progress-bar { background: var(--ink); }
+  #film p { margin: 10px 0 0; font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+  #film p.hint { margin-top: 2px; font-size: 11px; }
+  .film-buttons { display: flex; gap: 8px; margin-top: 12px; }
+  .film-buttons button {
+    flex: 1; height: 42px; border: 1px solid var(--line-2); border-radius: 8px;
+    background: var(--field); color: var(--ink); font: 600 13px/1 var(--font); cursor: pointer;
+  }
+  .film-buttons #film-save { flex: 2; border-color: var(--ink); background: var(--ink); color: var(--field); }
+  /* 作っている間の地図は、動画の形にして画面の外で描く */
+  body.filming #map { position: fixed; left: -2000px; top: 0; width: 400px; height: 500px; }
   /* 今流している日付 (旅行なら何回目か)。押すと一時停止・再開もできる。 */
   #caption {
     position: absolute; left: 10px; top: 10px;
@@ -636,7 +666,7 @@
 
   <section id="start">
     <h2 data-i18n="file.h">別のファイルを開く</h2>
-    <p class="lead" data-i18n="start.lead">Google マップのタイムラインを選ぶだけ。移動の記録が、地図の上を 30 秒ほどで流れます。</p>
+    <p class="lead" data-i18n="start.lead">Google マップのタイムラインを選ぶだけ。移動の記録が、地図の上を 30 秒から 1 分ほどで流れます。</p>
     <button id="drop" type="button">
       <strong data-i18n="drop.title">ファイルを選ぶ</strong>
       <span data-i18n="drop.sub">location-history.json（ドロップもできます）</span>
@@ -653,14 +683,14 @@
         <h3>Android</h3>
         <p data-i18n-html="howto.android.html">マップアプリではなく<b>端末の設定</b>から。設定 →&nbsp;位置情報 →&nbsp;位置情報サービス →&nbsp;タイムライン →&nbsp;<b>タイムライン データをエクスポート</b> →&nbsp;続行 →&nbsp;保存先を選ぶ</p>
       </div>
-      <p class="note" data-i18n="howto.note">保存されるのは location-history.json です。項目名は端末や時期によって多少異なる場合があります。</p>
+      <p class="note" data-i18n="howto.note">保存されるのは location-history.json です。メニューの名前は、端末や時期によって少し違うことがあります。</p>
     </details>
     <div class="privacy">
-      <p data-i18n-html="privacy.html">選択したファイルの中身は、読込みから地図上への描画まで、<b>すべてお使いの端末の中だけ</b>で処理されます。外部に送信されることも、保存されることもありません。</p>
+      <p data-i18n-html="privacy.html">選んだファイルの中身は、読み込みから地図への描画、画像や動画の作成まで、<b>すべてお使いの端末の中だけ</b>で処理されます。外部に送信されることも、保存されることもありません。</p>
     </div>
     <details class="howto">
       <summary data-i18n="about.title">Timeline Visualizerでできること</summary>
-      <p data-i18n="about.description">Google マップから書き出したタイムラインのJSONを読み込み、移動履歴を地図で可視化するWebツールです。期間を選んで、徒歩・電車・車・飛行機などの経路を色分けして再生できます。移動距離や移動時間を振り返り、地図を画像で保存できます。新しい位置情報の記録は行いません。</p>
+      <p data-i18n="about.description">Google マップから書き出したタイムラインのJSONを読み込み、移動履歴を地図で可視化するWebツールです。期間を選ぶと、徒歩・電車・車・飛行機などの経路が色分けされて流れます。日常の移動を除いて、旅行だけを振り返ることもできます。移動距離や移動時間を確かめ、画像や動画で保存できます。新しい位置情報の記録は行いません。</p>
     </details>
   </section>
 
@@ -740,7 +770,7 @@
       <div class="field">
         <label for="speed" data-i18n="player.speed">速度</label>
         <select id="speed">
-          <option value="auto" selected data-i18n="player.speed.auto">おまかせ（30秒〜1分）</option>
+          <option value="auto" selected data-i18n="player.speed.auto">おまかせ</option>
           <option value="60" data-i18n="player.speed.60">1分 / 秒</option>
           <option value="600" data-i18n="player.speed.600">10分 / 秒</option>
           <option value="1800" data-i18n="player.speed.1800">30分 / 秒</option>
@@ -776,7 +806,7 @@
               <option value="5000000" data-i18n="player.scale.5000000">5,000,000分の1</option>
             </select>
           </div>
-          <p class="hint" data-i18n="player.hint">自動変更では、同じ移動手段が続く区間の実際の速さと広がり、そして再生倍率で縮尺が決まります。固定では、地図の縮尺は再生の間ずっと変わりません。どちらも地図を操作すると追尾は解除されます。</p>
+          <p class="hint" data-i18n="player.hint">速度がおまかせのときは、少し寄って現在地を真ん中に映します。速度を選ぶと、移動の速さと広がりに合わせて縮尺が変わります。縮尺を固定すると、再生の間ずっと変わりません。どれも、再生中に地図を動かすと追うのをやめます。</p>
         </div>
       </div>
       <div class="checks">
@@ -797,7 +827,7 @@
 
     <details class="fold" id="edit-fold">
       <summary data-i18n="edit.h">移動手段の修正</summary>
-      <p class="hint" data-i18n="edit.hint">地図上の経路をクリックすると移動手段を変更できます。</p>
+      <p class="hint" data-i18n="edit.hint">地図上の経路を押すと、移動手段を変更できます。</p>
       <button id="export" type="button" class="wide" disabled data-i18n="edit.exportNone">修正はまだありません</button>
     </details>
   </main>
@@ -813,6 +843,15 @@
 <div id="map-wrap">
   <div id="map"></div>
   <button id="caption" type="button" hidden></button>
+  <div id="saves">
+  <button id="video" type="button" disabled>
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+      <path d="M10.3 9.3v5.4l4.6-2.7z" fill="currentColor" />
+    </svg>
+    <span data-i18n="video.save">動画を保存</span>
+  </button>
   <button id="share" type="button" disabled>
     <!-- 矢印を線で囲わず、受け皿へ下ろす形にする。小さくしても線が交差しない。 -->
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -823,7 +862,21 @@
     </svg>
     <span id="share-text" data-i18n="share.save">画像を保存</span>
   </button>
+  </div>
 </div>
+
+<!-- 動画を作っている間と、出来上がったとき。作っている間は、描いているコマをそのまま見せる -->
+<dialog id="film" aria-labelledby="film-msg">
+  <canvas id="film-canvas"></canvas>
+  <video id="film-video" controls playsinline muted loop hidden></video>
+  <progress id="film-bar" max="100" value="0" aria-labelledby="film-msg"></progress>
+  <p id="film-msg" role="status"></p>
+  <p id="film-hint" class="hint"></p>
+  <div class="film-buttons">
+    <button id="film-stop" type="button"></button>
+    <button id="film-save" type="button" data-i18n="video.download" hidden>ダウンロード</button>
+  </div>
+</dialog>
 
 <!-- 狭い画面でだけ現れる、地図と操作パネルの境界。上下にドラッグして比率を変える。 -->
 <div id="split" role="separator" aria-orientation="horizontal" tabindex="0"
@@ -846,9 +899,9 @@
 const I18N = {
   ja: {
     "about.title": "Timeline Visualizerでできること",
-    "about.description": "Google マップから書き出したタイムラインのJSONを読み込み、移動履歴を地図で可視化するWebツールです。期間を選んで、徒歩・電車・車・飛行機などの経路を色分けして再生できます。移動距離や移動時間を振り返り、地図を画像で保存できます。新しい位置情報の記録は行いません。",
+    "about.description": "Google マップから書き出したタイムラインのJSONを読み込み、移動履歴を地図で可視化するWebツールです。期間を選ぶと、徒歩・電車・車・飛行機などの経路が色分けされて流れます。日常の移動を除いて、旅行だけを振り返ることもできます。移動距離や移動時間を確かめ、画像や動画で保存できます。新しい位置情報の記録は行いません。",
     "meta.title": "Timeline Visualizer｜Google マップのタイムライン・移動履歴を地図で可視化",
-    "meta.description": "Google マップからエクスポートしたタイムライン JSON を、移動手段ごとに色分けした地図と再生アニメーションで振り返るツール。選んだファイルの中身は端末の中だけで処理され、外部に送信されません。",
+    "meta.description": "Google マップから書き出したタイムライン JSON を、移動手段ごとに色分けした地図の再生アニメーションで振り返るツール。旅行だけを抜き出して見たり、画像や動画で保存したりできます。選んだファイルの中身は端末の中だけで処理され、外部に送信されません。",
     "meta.ogTitle": "Timeline Visualizer",
     "meta.ogDescription": "Google マップのタイムラインを、移動手段ごとに色分けした地図で振り返る。選んだファイルの中身は端末の外に出ません。",
     "map.unsupported": "このブラウザでは地図の表示に必要なWebGLを利用できません。説明と書き出し手順は引き続きご覧いただけます。",
@@ -859,17 +912,17 @@ const I18N = {
     "masthead.sub": "Google マップのタイムラインを地図で描く",
     "lang.toggleAria": "表示言語",
 
-    "start.lead": "Google マップのタイムラインを選ぶだけ。移動の記録が、地図の上を 30 秒ほどで流れます。",
+    "start.lead": "Google マップのタイムラインを選ぶだけ。移動の記録が、地図の上を 30 秒から 1 分ほどで流れます。",
     "file.h": "別のファイルを開く",
     "drop.title": "ファイルを選ぶ",
     "drop.sub": "location-history.json（ドロップもできます）",
 
-    "privacy.html": "選択したファイルの中身は、読込みから地図上への描画まで、<b>すべてお使いの端末の中だけ</b>で処理されます。外部に送信されることも、保存されることもありません。",
+    "privacy.html": "選んだファイルの中身は、読み込みから地図への描画、画像や動画の作成まで、<b>すべてお使いの端末の中だけ</b>で処理されます。外部に送信されることも、保存されることもありません。",
 
     "howto.summary": "タイムラインの書き出し方",
     "howto.iphone.html": "Google マップアプリ →&nbsp;プロフィール写真 →&nbsp;設定 →&nbsp;位置情報とプライバシー →&nbsp;<b>タイムライン データをエクスポート</b> →&nbsp;ファイルに保存",
     "howto.android.html": "マップアプリではなく<b>端末の設定</b>から。設定 →&nbsp;位置情報 →&nbsp;位置情報サービス →&nbsp;タイムライン →&nbsp;<b>タイムライン データをエクスポート</b> →&nbsp;続行 →&nbsp;保存先を選ぶ",
-    "howto.note": "保存されるのは location-history.json です。項目名は端末や時期によって多少異なる場合があります。",
+    "howto.note": "保存されるのは location-history.json です。メニューの名前は、端末や時期によって少し違うことがあります。",
 
     "pick.h": "振り返る",
     "pick.custom": "期間を細かく選ぶ",
@@ -893,7 +946,7 @@ const I18N = {
     "trips.noHome": "自宅の場所を判定できませんでした。地図で自宅をタップしてください。",
     "trips.fixHome": "自宅の判定を直す",
     "trips.pickHome": "地図で自宅をタップしてください",
-    "trips.cancel": "やめる",
+    "common.cancel": "やめる",
 
     "stats.h": "統計",
     "stats.dist": "移動距離",
@@ -915,7 +968,7 @@ const I18N = {
     "player.pauseAria": "一時停止",
     "player.seekAria": "再生位置",
     "player.speed": "速度",
-    "player.speed.auto": "おまかせ（30秒〜1分）",
+    "player.speed.auto": "おまかせ",
     "player.speed.60": "1分 / 秒",
     "player.speed.600": "10分 / 秒",
     "player.speed.1800": "30分 / 秒",
@@ -942,7 +995,7 @@ const I18N = {
     "player.scale.500000": "500,000分の1",
     "player.scale.1000000": "1,000,000分の1",
     "player.scale.5000000": "5,000,000分の1",
-    "player.hint": "自動変更では、同じ移動手段が続く区間の実際の速さと広がり、そして再生倍率で縮尺が決まります。固定では、地図の縮尺は再生の間ずっと変わりません。どちらも地図を操作すると追尾は解除されます。",
+    "player.hint": "速度がおまかせのときは、少し寄って現在地を真ん中に映します。速度を選ぶと、移動の速さと広がりに合わせて縮尺が変わります。縮尺を固定すると、再生の間ずっと変わりません。どれも、再生中に地図を動かすと追うのをやめます。",
 
     "settings.h": "再生と表示の設定",
     "options.smooth": "ポイント間をなめらかにする",
@@ -953,7 +1006,7 @@ const I18N = {
     "options.gapSolid": "細い実線",
 
     "edit.h": "移動手段の修正",
-    "edit.hint": "地図上の経路をクリックすると移動手段を変更できます。",
+    "edit.hint": "地図上の経路を押すと、移動手段を変更できます。",
     "edit.exportNone": "修正はまだありません",
     "edit.exportCount": "{n} 件の修正を含めて書き出す",
     "edit.exportCountOne": "{n} 件の修正を含めて書き出す",
@@ -968,6 +1021,14 @@ const I18N = {
     "share.periodLabel": "期間",
     "share.distLabel": "移動距離",
     "share.timeLabel": "移動時間",
+    "video.save": "動画を保存",
+    "video.making": "動画を作っています… {pct}%",
+    "video.keepOpen": "終わるまで、この画面を開いたままにしてください。",
+    "video.done": "できました（{sec}秒・{mb} MB）",
+    "video.download": "ダウンロード",
+    "video.close": "閉じる",
+    "video.unsupported": "このブラウザでは動画を作れません。新しい Chrome か Safari で開いてください。",
+    "video.failed": "動画を保存できませんでした: {msg}",
 
     "split.aria": "地図と操作パネルの高さの比率",
     "footer.privacy": "プライバシーポリシー",
@@ -982,8 +1043,8 @@ const I18N = {
     "status.despiked": "飛び値 {n} 点を除去 ({pct}%)",
     "status.unknownTypes": "判別できない移動手段 {n} 種 ({sample})",
 
-    "err.badJson": "JSON として読めませんでした。",
-    "err.noSegments": "semanticSegments が見つかりません。スマホの Google マップアプリから書き出した location-history.json を選んでください。",
+    "err.badJson": "このファイルは読めませんでした。書き出した location-history.json を選んでください。",
+    "err.noSegments": "タイムラインの記録が見つかりません。スマホから書き出した location-history.json を選んでください。",
     "err.noTracks": "移動経路が 1 件も見つかりませんでした。",
     "err.noTracksInRange": "この期間には移動経路がありません。",
 
@@ -1012,9 +1073,9 @@ const I18N = {
 
   en: {
     "about.title": "What Timeline Visualizer does",
-    "about.description": "Load a Timeline JSON file exported from Google Maps to visualize your location history on a map. Select a date range and replay routes by walking, train, car, plane, and other transport modes. Review travel distance and time, and save the map as an image. This tool does not record new locations.",
+    "about.description": "Load a Timeline JSON file exported from Google Maps to visualize your location history on a map. Pick a period and your routes play back, colour-coded by walking, train, car, plane and other transport modes. You can hide everyday travel and look back on your trips alone. Review travel distance and time, and save the result as an image or a video. This tool does not record new locations.",
     "meta.title": "Timeline Visualizer — Draw your Google Maps Timeline on a map",
-    "meta.description": "A tool for reliving the Timeline JSON exported from Google Maps as a map colour-coded by transport mode, with a playback animation. The file you select is processed entirely on your device and never sent anywhere.",
+    "meta.description": "Relive the Timeline JSON exported from Google Maps as an animated map colour-coded by transport mode. Look back on just your trips, and save an image or a video. The file you select is processed entirely on your device and never sent anywhere.",
     "meta.ogTitle": "Timeline Visualizer",
     "meta.ogDescription": "Relive your Google Maps Timeline as a map colour-coded by transport mode. The file you select never leaves your device.",
     "map.unsupported": "This browser cannot use the WebGL required to display the map. You can still read the instructions and export steps.",
@@ -1025,19 +1086,19 @@ const I18N = {
     "masthead.sub": "Draw your Google Maps Timeline on a map",
     "lang.toggleAria": "Display language",
 
-    "start.lead": "Just choose your Google Maps Timeline file. Your journeys play across the map in about 30 seconds.",
+    "start.lead": "Just choose your Google Maps Timeline file. Your journeys play across the map in about 30 seconds to a minute.",
     "file.h": "Open another file",
     "drop.title": "Choose a file",
     "drop.sub": "location-history.json (you can also drop it here)",
 
-    "privacy.html": "From loading to drawing on the map, the contents of the file you select are processed <b>entirely on your own device</b>. Nothing is ever sent out or stored elsewhere.",
+    "privacy.html": "Loading the file, drawing the map, making images and videos: the contents of your file are processed <b>entirely on your own device</b>. They are never sent out or stored elsewhere.",
 
     "howto.summary": "How to export your Timeline",
     // iPhone の項目名は実機で確認済み (Location & Privacy。以前は Personal content と
     // 書いていたが、そういう項目は無かった)。Android の方は未確認のまま。
     "howto.iphone.html": "Google Maps app →&nbsp;your profile picture →&nbsp;Settings →&nbsp;Location &amp; Privacy →&nbsp;<b>Export Timeline data</b> →&nbsp;Save to Files",
     "howto.android.html": "From the <b>device Settings</b>, not the Maps app. Settings →&nbsp;Location →&nbsp;Location services →&nbsp;Timeline →&nbsp;<b>Export Timeline data</b> →&nbsp;Continue →&nbsp;choose where to save",
-    "howto.note": "The saved file is named location-history.json. Field names may vary slightly by device and version.",
+    "howto.note": "The saved file is named location-history.json. Menu names may vary slightly by device and version.",
 
     "pick.h": "Look back",
     "pick.custom": "Choose exact dates",
@@ -1050,18 +1111,18 @@ const I18N = {
     "range.preset365": "1 year",
     "range.presetAll": "All time",
 
-    "trips.button": "Trips of 2026",
+    "trips.button": "2026 trips",
     "trips.title": "{n} trips in 2026",
     "trips.titleOne": "{n} trip in 2026",
-    "trips.only": "Hide everyday movement",
+    "trips.only": "Hide everyday travel",
     "trips.count": "{n} trips",
     "trips.countOne": "{n} trip",
-    "trips.none": "No trips found in this period. Uncheck the box to see all movement.",
+    "trips.none": "No trips found in this period. Uncheck the box to see everything.",
     "trips.noYear": "This file has no records from 2026.",
     "trips.noHome": "Couldn't work out where home is. Tap your home on the map.",
-    "trips.fixHome": "Correct home location",
+    "trips.fixHome": "Fix home location",
     "trips.pickHome": "Tap your home on the map",
-    "trips.cancel": "Cancel",
+    "common.cancel": "Cancel",
 
     "stats.h": "Stats",
     "stats.dist": "Distance",
@@ -1083,7 +1144,7 @@ const I18N = {
     "player.pauseAria": "Pause",
     "player.seekAria": "Playback position",
     "player.speed": "Speed",
-    "player.speed.auto": "Auto (30 sec to 1 min)",
+    "player.speed.auto": "Auto",
     "player.speed.60": "1 min / sec",
     "player.speed.600": "10 min / sec",
     "player.speed.1800": "30 min / sec",
@@ -1110,7 +1171,7 @@ const I18N = {
     "player.scale.500000": "1:500,000",
     "player.scale.1000000": "1:1,000,000",
     "player.scale.5000000": "1:5,000,000",
-    "player.hint": "In auto mode, the scale is set by the actual speed and extent of each stretch that shares a transport mode, together with the playback speed. In fixed mode, the map scale never changes during playback. Either way, moving the map by hand turns off tracking.",
+    "player.hint": "With Auto speed, the map moves in a little and keeps the current position centred. If you choose a speed, the zoom adapts to how fast and how far each stretch goes. With fixed zoom, it stays the same throughout. Moving the map during playback always stops following.",
 
     "settings.h": "Playback and display settings",
     "options.smooth": "Smooth the line between points",
@@ -1121,7 +1182,7 @@ const I18N = {
     "options.gapSolid": "Thin solid",
 
     "edit.h": "Fix transport mode",
-    "edit.hint": "Click a route on the map to change its transport mode.",
+    "edit.hint": "Tap a route on the map to change its transport mode.",
     "edit.exportNone": "No edits yet",
     "edit.exportCount": "Export with {n} edits",
     "edit.exportCountOne": "Export with {n} edit",
@@ -1136,6 +1197,14 @@ const I18N = {
     "share.periodLabel": "Period",
     "share.distLabel": "Distance",
     "share.timeLabel": "Duration",
+    "video.save": "Save video",
+    "video.making": "Making the video… {pct}%",
+    "video.keepOpen": "Keep this page open until it's done.",
+    "video.done": "Your video is ready ({sec} s, {mb} MB)",
+    "video.download": "Download",
+    "video.close": "Close",
+    "video.unsupported": "This browser can't make videos. Open this page in a recent version of Chrome or Safari.",
+    "video.failed": "Couldn't save the video: {msg}",
 
     "split.aria": "Height ratio between map and panel",
     "footer.privacy": "Privacy Policy",
@@ -1150,8 +1219,8 @@ const I18N = {
     "status.despiked": "Removed {n} outlier point(s) ({pct}%)",
     "status.unknownTypes": "{n} unrecognized transport type(s) ({sample})",
 
-    "err.badJson": "Couldn't read this file as JSON.",
-    "err.noSegments": "Couldn't find semanticSegments. Please choose the location-history.json file exported from the Google Maps app on your phone.",
+    "err.badJson": "Couldn't read this file. Choose the location-history.json you exported.",
+    "err.noSegments": "No Timeline records found in this file. Choose the location-history.json exported from your phone.",
     "err.noTracks": "No routes were found in this file.",
     "err.noTracksInRange": "There are no routes in this time range.",
 
@@ -1180,9 +1249,9 @@ const I18N = {
 
   ko: {
     "about.title": "Timeline Visualizer로 할 수 있는 일",
-    "about.description": "Google 지도에서 내보낸 타임라인 JSON 파일을 불러와 이동 기록을 지도에 표시하는 웹 도구입니다. 기간을 선택하고 도보, 기차, 자동차, 비행기 등 이동 수단별로 경로를 재생할 수 있습니다. 이동 거리와 시간을 확인하고 지도를 이미지로 저장할 수 있습니다. 새로운 위치 정보는 기록하지 않습니다.",
+    "about.description": "Google 지도에서 내보낸 타임라인 JSON 파일을 불러와 이동 기록을 지도에 표시하는 웹 도구입니다. 기간을 선택하면 도보, 기차, 자동차, 비행기 등 이동 수단별로 색을 나눈 경로가 재생됩니다. 일상 이동을 제외하고 여행만 돌아볼 수도 있습니다. 이동 거리와 시간을 확인하고 이미지나 동영상으로 저장할 수 있습니다. 새로운 위치 정보는 기록하지 않습니다.",
     "meta.title": "Timeline Visualizer — Google 지도 타임라인을 지도에 그리기",
-    "meta.description": "Google 지도에서 내보낸 타임라인 JSON을, 이동 수단별로 색을 나눈 지도와 재생 애니메이션으로 돌아보는 도구. 선택한 파일의 내용은 기기 안에서만 처리되며 외부로 전송되지 않습니다.",
+    "meta.description": "Google 지도에서 내보낸 타임라인 JSON을 이동 수단별로 색을 나눈 지도 애니메이션으로 돌아보는 도구. 여행만 골라 보고 이미지나 동영상으로 저장할 수 있습니다. 선택한 파일의 내용은 기기 안에서만 처리되며 외부로 전송되지 않습니다.",
     "meta.ogTitle": "Timeline Visualizer",
     "meta.ogDescription": "Google 지도 타임라인을, 이동 수단별로 색을 나눈 지도로 돌아보세요. 선택한 파일은 기기 밖으로 나가지 않습니다.",
     "map.unsupported": "이 브라우저에서는 지도 표시에 필요한 WebGL을 사용할 수 없습니다. 안내와 내보내기 방법은 계속 확인할 수 있습니다.",
@@ -1193,12 +1262,12 @@ const I18N = {
     "masthead.sub": "Google 지도 타임라인을 지도에 그립니다",
     "lang.toggleAria": "표시 언어",
 
-    "start.lead": "Google 지도 타임라인 파일만 선택하세요. 이동 기록이 약 30초 동안 지도 위에 펼쳐집니다.",
+    "start.lead": "Google 지도 타임라인 파일만 선택하세요. 이동 기록이 30초에서 1분 정도로 지도 위에 펼쳐집니다.",
     "file.h": "다른 파일 열기",
     "drop.title": "파일 선택",
     "drop.sub": "location-history.json (여기에 놓아도 됩니다)",
 
-    "privacy.html": "선택한 파일의 내용은 불러오기부터 지도에 그리기까지 <b>모두 사용 중인 기기 안에서만</b> 처리됩니다. 외부로 전송되거나 저장되는 일은 없습니다.",
+    "privacy.html": "선택한 파일의 내용은 불러오기부터 지도에 그리기, 이미지와 동영상 만들기까지 <b>모두 사용 중인 기기 안에서만</b> 처리됩니다. 외부로 전송되거나 저장되는 일은 없습니다.",
 
     "howto.summary": "타임라인 내보내는 방법",
     // 韓国語のメニュー名は未確認 (この環境から Google へアクセスできず、実機の
@@ -1207,7 +1276,7 @@ const I18N = {
     // 直すとしたら訳語だけのはず。
     "howto.iphone.html": "Google 지도 앱 →&nbsp;프로필 사진 →&nbsp;설정 →&nbsp;위치 및 개인정보 보호 →&nbsp;<b>타임라인 데이터 내보내기</b> →&nbsp;파일에 저장",
     "howto.android.html": "지도 앱이 아니라 <b>기기 설정</b>에서. 설정 →&nbsp;위치 →&nbsp;위치 서비스 →&nbsp;타임라인 →&nbsp;<b>타임라인 데이터 내보내기</b> →&nbsp;계속 →&nbsp;저장 위치 선택",
-    "howto.note": "저장되는 파일은 location-history.json입니다. 항목 이름은 기기나 시기에 따라 조금씩 다를 수 있습니다.",
+    "howto.note": "저장되는 파일은 location-history.json입니다. 메뉴 이름은 기기나 시기에 따라 조금씩 다를 수 있습니다.",
 
     "pick.h": "돌아보기",
     "pick.custom": "기간 직접 선택",
@@ -1231,7 +1300,7 @@ const I18N = {
     "trips.noHome": "집의 위치를 판단하지 못했습니다. 지도에서 집을 탭해 주세요.",
     "trips.fixHome": "집 위치 바로잡기",
     "trips.pickHome": "지도에서 집을 탭해 주세요",
-    "trips.cancel": "취소",
+    "common.cancel": "취소",
 
     "stats.h": "통계",
     "stats.dist": "이동 거리",
@@ -1253,7 +1322,7 @@ const I18N = {
     "player.pauseAria": "일시정지",
     "player.seekAria": "재생 위치",
     "player.speed": "속도",
-    "player.speed.auto": "자동 (30초~1분)",
+    "player.speed.auto": "자동",
     "player.speed.60": "1분 / 초",
     "player.speed.600": "10분 / 초",
     "player.speed.1800": "30분 / 초",
@@ -1280,7 +1349,7 @@ const I18N = {
     "player.scale.500000": "1:500,000",
     "player.scale.1000000": "1:1,000,000",
     "player.scale.5000000": "1:5,000,000",
-    "player.hint": "자동 변경에서는 같은 이동 수단이 이어지는 구간의 실제 속도와 범위, 그리고 재생 배속에 따라 축척이 정해집니다. 고정에서는 재생하는 동안 지도 축척이 바뀌지 않습니다. 어느 쪽이든 지도를 직접 움직이면 따라가기가 해제됩니다.",
+    "player.hint": "속도가 자동이면 조금 확대해 현재 위치를 가운데에 보여 줍니다. 속도를 직접 고르면 이동 속도와 범위에 맞춰 축척이 바뀝니다. 축척을 고정하면 재생하는 동안 바뀌지 않습니다. 어느 쪽이든 재생 중에 지도를 움직이면 따라가기를 멈춥니다.",
 
     "settings.h": "재생 및 표시 설정",
     "options.smooth": "지점 사이를 부드럽게 잇기",
@@ -1291,7 +1360,7 @@ const I18N = {
     "options.gapSolid": "가는 실선",
 
     "edit.h": "이동 수단 수정",
-    "edit.hint": "지도 위의 경로를 클릭하면 이동 수단을 바꿀 수 있습니다.",
+    "edit.hint": "지도 위의 경로를 누르면 이동 수단을 바꿀 수 있습니다.",
     "edit.exportNone": "아직 수정한 내용이 없습니다",
     "edit.exportCount": "수정 {n}건을 포함해 내보내기",
     "edit.exportCountOne": "수정 {n}건을 포함해 내보내기",
@@ -1306,6 +1375,14 @@ const I18N = {
     "share.periodLabel": "기간",
     "share.distLabel": "이동 거리",
     "share.timeLabel": "이동 시간",
+    "video.save": "동영상 저장",
+    "video.making": "동영상을 만드는 중… {pct}%",
+    "video.keepOpen": "완료될 때까지 이 화면을 열어 두세요.",
+    "video.done": "동영상이 완성되었습니다 ({sec}초, {mb} MB)",
+    "video.download": "다운로드",
+    "video.close": "닫기",
+    "video.unsupported": "이 브라우저에서는 동영상을 만들 수 없습니다. 최신 Chrome이나 Safari에서 열어 주세요.",
+    "video.failed": "동영상을 저장하지 못했습니다: {msg}",
 
     "split.aria": "지도와 조작 패널의 높이 비율",
     "footer.privacy": "개인정보처리방침",
@@ -1320,8 +1397,8 @@ const I18N = {
     "status.despiked": "튀는 값 {n}점 제거 ({pct}%)",
     "status.unknownTypes": "알 수 없는 이동 수단 {n}종 ({sample})",
 
-    "err.badJson": "JSON으로 읽을 수 없습니다.",
-    "err.noSegments": "semanticSegments를 찾을 수 없습니다. 스마트폰의 Google 지도 앱에서 내보낸 location-history.json을 선택해 주세요.",
+    "err.badJson": "이 파일을 읽을 수 없습니다. 내보낸 location-history.json을 선택해 주세요.",
+    "err.noSegments": "타임라인 기록을 찾을 수 없습니다. 스마트폰에서 내보낸 location-history.json을 선택해 주세요.",
     "err.noTracks": "이동 경로를 하나도 찾지 못했습니다.",
     "err.noTracksInRange": "이 기간에는 이동 경로가 없습니다.",
 
@@ -1353,9 +1430,9 @@ const I18N = {
   // 「位置情報とプライバシー / Location & Privacy」に合わせてある。
   "zh-Hans": {
     "about.title": "Timeline Visualizer 的功能",
-    "about.description": "导入从 Google 地图导出的时间轴 JSON 文件，在地图上查看移动记录。选择日期范围，按步行、火车、汽车、飞机等交通方式播放路线。查看移动距离和时间，并将地图保存为图片。本工具不会记录新的位置信息。",
+    "about.description": "导入从 Google 地图导出的时间轴 JSON 文件，在地图上查看移动记录。选择时间范围后，步行、火车、汽车、飞机等路线会按颜色区分并依次播放。也可以排除日常出行，只回顾旅行。可查看移动距离和时间，并保存为图片或视频。本工具不会记录新的位置信息。",
     "meta.title": "Timeline Visualizer — 在地图上绘制你的 Google 地图时间轴",
-    "meta.description": "把从 Google 地图导出的时间轴 JSON，用按交通方式分色的地图和播放动画回顾。所选文件的内容只在你的设备上处理，不会发送到外部。",
+    "meta.description": "把从 Google 地图导出的时间轴 JSON，用按交通方式分色的地图动画来回顾。可以只看旅行，也可以保存为图片或视频。所选文件的内容只在你的设备上处理，不会发送到外部。",
     "meta.ogTitle": "Timeline Visualizer",
     "meta.ogDescription": "把 Google 地图时间轴，变成按交通方式分色的地图来回顾。所选文件不会离开你的设备。",
     "map.unsupported": "此浏览器无法使用显示地图所需的 WebGL。你仍可查看说明和导出步骤。",
@@ -1366,17 +1443,17 @@ const I18N = {
     "masthead.sub": "在地图上绘制你的 Google 地图时间轴",
     "lang.toggleAria": "显示语言",
 
-    "start.lead": "只需选择 Google 地图的时间轴文件，您的出行记录就会在地图上用约 30 秒播放一遍。",
+    "start.lead": "只需选择 Google 地图的时间轴文件，你的移动记录就会在地图上用 30 秒到 1 分钟左右播放一遍。",
     "file.h": "打开其他文件",
     "drop.title": "选择文件",
     "drop.sub": "location-history.json（也可以拖放到这里）",
 
-    "privacy.html": "从读取到绘制在地图上，所选文件的内容<b>全部只在你的设备上</b>处理。不会发送到外部，也不会被保存。",
+    "privacy.html": "从读取、绘制地图到制作图片和视频，所选文件的内容<b>全部只在你的设备上</b>处理。不会发送到外部，也不会被保存。",
 
     "howto.summary": "如何导出时间轴",
     "howto.iphone.html": "Google 地图应用 →&nbsp;头像 →&nbsp;设置 →&nbsp;位置信息与隐私 →&nbsp;<b>导出时间轴数据</b> →&nbsp;存储到文件",
     "howto.android.html": "不是在地图应用里，而是在<b>设备设置</b>中。设置 →&nbsp;位置信息 →&nbsp;位置服务 →&nbsp;时间轴 →&nbsp;<b>导出时间轴数据</b> →&nbsp;继续 →&nbsp;选择保存位置",
-    "howto.note": "保存下来的文件名为 location-history.json。项目名称可能因设备和时期略有不同。",
+    "howto.note": "保存下来的文件名为 location-history.json。菜单名称可能因设备和时期略有不同。",
 
     "pick.h": "回顾",
     "pick.custom": "自选时间范围",
@@ -1397,10 +1474,10 @@ const I18N = {
     "trips.countOne": "旅行 {n}次",
     "trips.none": "这段期间没有找到旅行。取消勾选即可查看所有移动。",
     "trips.noYear": "此文件中没有2026年的记录。",
-    "trips.noHome": "无法判断住处的位置。请在地图上点按您的住处。",
+    "trips.noHome": "无法判断住处的位置。请在地图上点按你的住处。",
     "trips.fixHome": "修正住处位置",
-    "trips.pickHome": "请在地图上点按您的住处",
-    "trips.cancel": "取消",
+    "trips.pickHome": "请在地图上点按你的住处",
+    "common.cancel": "取消",
 
     "stats.h": "统计",
     "stats.dist": "移动距离",
@@ -1422,7 +1499,7 @@ const I18N = {
     "player.pauseAria": "暂停",
     "player.seekAria": "播放位置",
     "player.speed": "速度",
-    "player.speed.auto": "自动（30秒～1分钟）",
+    "player.speed.auto": "自动",
     "player.speed.60": "1 分钟 / 秒",
     "player.speed.600": "10 分钟 / 秒",
     "player.speed.1800": "30 分钟 / 秒",
@@ -1449,7 +1526,7 @@ const I18N = {
     "player.scale.500000": "1:500,000",
     "player.scale.1000000": "1:1,000,000",
     "player.scale.5000000": "1:5,000,000",
-    "player.hint": "自动调整时，比例尺由同一交通方式连续区间的实际速度和范围，以及播放倍速决定。固定时，播放期间地图比例尺始终不变。两种方式下，手动移动地图都会取消跟随。",
+    "player.hint": "速度为自动时，地图会稍微放大，并让当前位置保持在中央。选择速度后，缩放会随移动的快慢和范围变化。固定缩放时，播放期间始终不变。无论哪种方式，播放时移动地图都会停止跟随。",
 
     "settings.h": "播放与显示设置",
     "options.smooth": "让点与点之间更平滑",
@@ -1460,7 +1537,7 @@ const I18N = {
     "options.gapSolid": "细实线",
 
     "edit.h": "修正交通方式",
-    "edit.hint": "点击地图上的路线即可更改交通方式。",
+    "edit.hint": "点按地图上的路线即可更改交通方式。",
     "edit.exportNone": "还没有修改",
     "edit.exportCount": "导出（含 {n} 处修改）",
     "edit.exportCountOne": "导出（含 {n} 处修改）",
@@ -1468,13 +1545,21 @@ const I18N = {
     "share.save": "保存图片",
     "share.saving": "保存中…",
     "share.saved": "已下载 {name}。",
-    "share.savedFiles": "已下载 {name}，可在“文件”App 的“下载”中找到。",
+    "share.savedFiles": "已下载 {name}，可在“文件”App 的“下载项”中找到。",
     "share.inApp": "在此应用内无法保存。请用 Chrome 或 Safari 重新打开。",
     "share.failed": "无法保存图片：{msg}",
     "share.blobFailed": "无法生成图片",
     "share.periodLabel": "时间范围",
     "share.distLabel": "移动距离",
     "share.timeLabel": "移动时间",
+    "video.save": "保存视频",
+    "video.making": "正在制作视频… {pct}%",
+    "video.keepOpen": "完成前请保持此页面打开。",
+    "video.done": "视频已完成（{sec} 秒，{mb} MB）",
+    "video.download": "下载",
+    "video.close": "关闭",
+    "video.unsupported": "此浏览器无法制作视频。请用新版 Chrome 或 Safari 打开。",
+    "video.failed": "无法保存视频：{msg}",
 
     "split.aria": "地图与操作面板的高度比例",
     "footer.privacy": "隐私政策",
@@ -1489,8 +1574,8 @@ const I18N = {
     "status.despiked": "已移除 {n} 个跳变点（{pct}%）",
     "status.unknownTypes": "无法识别的交通方式 {n} 种（{sample}）",
 
-    "err.badJson": "无法作为 JSON 读取。",
-    "err.noSegments": "找不到 semanticSegments。请选择从手机的 Google 地图应用导出的 location-history.json。",
+    "err.badJson": "无法读取此文件。请选择导出的 location-history.json。",
+    "err.noSegments": "找不到时间轴记录。请选择从手机导出的 location-history.json。",
     "err.noTracks": "没有找到任何移动路线。",
     "err.noTracksInRange": "这个时间范围内没有移动路线。",
 
@@ -1520,9 +1605,9 @@ const I18N = {
   // 繁体字 (台湾の言い回しに寄せた)。メニュー名は簡体字と同じく未確認。
   "zh-Hant": {
     "about.title": "Timeline Visualizer 的功能",
-    "about.description": "匯入從 Google 地圖匯出的時間軸 JSON 檔案，在地圖上查看移動紀錄。選擇日期範圍，依步行、火車、汽車、飛機等交通方式播放路線。查看移動距離和時間，並將地圖儲存為圖片。本工具不會記錄新的位置資訊。",
+    "about.description": "匯入從 Google 地圖匯出的時間軸 JSON 檔案，在地圖上查看移動紀錄。選擇時間範圍後，步行、火車、汽車、飛機等路線會以顏色區分並依序播放。也可以排除日常移動，只回顧旅行。可查看移動距離和時間，並儲存為圖片或影片。本工具不會記錄新的位置資訊。",
     "meta.title": "Timeline Visualizer — 在地圖上描繪你的 Google 地圖時間軸",
-    "meta.description": "把從 Google 地圖匯出的時間軸 JSON，用依交通方式分色的地圖與播放動畫回顧。所選檔案的內容只在你的裝置上處理，不會傳送到外部。",
+    "meta.description": "把從 Google 地圖匯出的時間軸 JSON，用依交通方式分色的地圖動畫來回顧。可以只看旅行，也可以儲存為圖片或影片。所選檔案的內容只在你的裝置上處理，不會傳送到外部。",
     "meta.ogTitle": "Timeline Visualizer",
     "meta.ogDescription": "把 Google 地圖時間軸，變成依交通方式分色的地圖來回顧。所選檔案不會離開你的裝置。",
     "map.unsupported": "此瀏覽器無法使用顯示地圖所需的 WebGL。你仍可查看說明和匯出步驟。",
@@ -1533,17 +1618,17 @@ const I18N = {
     "masthead.sub": "在地圖上描繪你的 Google 地圖時間軸",
     "lang.toggleAria": "顯示語言",
 
-    "start.lead": "只要選擇 Google 地圖的時間軸檔案，您的移動紀錄就會在地圖上用約 30 秒播放一遍。",
+    "start.lead": "只要選擇 Google 地圖的時間軸檔案，你的移動紀錄就會在地圖上用 30 秒到 1 分鐘左右播放一遍。",
     "file.h": "開啟其他檔案",
     "drop.title": "選擇檔案",
     "drop.sub": "location-history.json（也可以拖放到這裡）",
 
-    "privacy.html": "從讀取到繪製在地圖上，所選檔案的內容<b>全部只在你的裝置上</b>處理。不會傳送到外部，也不會被儲存。",
+    "privacy.html": "從讀取、繪製地圖到製作圖片和影片，所選檔案的內容<b>全部只在你的裝置上</b>處理。不會傳送到外部，也不會被儲存。",
 
     "howto.summary": "如何匯出時間軸",
     "howto.iphone.html": "Google 地圖應用程式 →&nbsp;個人資料相片 →&nbsp;設定 →&nbsp;位置資訊與隱私 →&nbsp;<b>匯出時間軸資料</b> →&nbsp;儲存到檔案",
     "howto.android.html": "不是在地圖應用程式，而是在<b>裝置設定</b>中。設定 →&nbsp;位置資訊 →&nbsp;定位服務 →&nbsp;時間軸 →&nbsp;<b>匯出時間軸資料</b> →&nbsp;繼續 →&nbsp;選擇儲存位置",
-    "howto.note": "儲存下來的檔案名稱為 location-history.json。項目名稱可能因裝置與時期略有不同。",
+    "howto.note": "儲存下來的檔案名稱為 location-history.json。選單名稱可能因裝置與時期略有不同。",
 
     "pick.h": "回顧",
     "pick.custom": "自選時間範圍",
@@ -1564,10 +1649,10 @@ const I18N = {
     "trips.countOne": "旅行 {n}次",
     "trips.none": "這段期間沒有找到旅行。取消勾選即可查看所有移動。",
     "trips.noYear": "此檔案中沒有2026年的紀錄。",
-    "trips.noHome": "無法判斷住處的位置。請在地圖上點按您的住處。",
+    "trips.noHome": "無法判斷住處的位置。請在地圖上點按你的住處。",
     "trips.fixHome": "修正住處位置",
-    "trips.pickHome": "請在地圖上點按您的住處",
-    "trips.cancel": "取消",
+    "trips.pickHome": "請在地圖上點按你的住處",
+    "common.cancel": "取消",
 
     "stats.h": "統計",
     "stats.dist": "移動距離",
@@ -1589,7 +1674,7 @@ const I18N = {
     "player.pauseAria": "暫停",
     "player.seekAria": "播放位置",
     "player.speed": "速度",
-    "player.speed.auto": "自動（30秒～1分鐘）",
+    "player.speed.auto": "自動",
     "player.speed.60": "1 分鐘 / 秒",
     "player.speed.600": "10 分鐘 / 秒",
     "player.speed.1800": "30 分鐘 / 秒",
@@ -1616,7 +1701,7 @@ const I18N = {
     "player.scale.500000": "1:500,000",
     "player.scale.1000000": "1:1,000,000",
     "player.scale.5000000": "1:5,000,000",
-    "player.hint": "自動調整時，比例尺由同一交通方式連續區間的實際速度與範圍，以及播放倍速決定。固定時，播放期間地圖比例尺始終不變。兩種方式下，手動移動地圖都會取消跟隨。",
+    "player.hint": "速度為自動時，地圖會稍微放大，並讓目前位置保持在中央。選擇速度後，縮放會隨移動的快慢和範圍變化。固定縮放時，播放期間始終不變。無論哪種方式，播放時移動地圖都會停止跟隨。",
 
     "settings.h": "播放與顯示設定",
     "options.smooth": "讓點與點之間更平滑",
@@ -1627,7 +1712,7 @@ const I18N = {
     "options.gapSolid": "細實線",
 
     "edit.h": "修正交通方式",
-    "edit.hint": "點選地圖上的路線即可變更交通方式。",
+    "edit.hint": "點按地圖上的路線即可變更交通方式。",
     "edit.exportNone": "尚未修改",
     "edit.exportCount": "匯出（含 {n} 處修改）",
     "edit.exportCountOne": "匯出（含 {n} 處修改）",
@@ -1642,6 +1727,14 @@ const I18N = {
     "share.periodLabel": "時間範圍",
     "share.distLabel": "移動距離",
     "share.timeLabel": "移動時間",
+    "video.save": "儲存影片",
+    "video.making": "正在製作影片… {pct}%",
+    "video.keepOpen": "完成前請保持此頁面開啟。",
+    "video.done": "影片已完成（{sec} 秒，{mb} MB）",
+    "video.download": "下載",
+    "video.close": "關閉",
+    "video.unsupported": "此瀏覽器無法製作影片。請用新版 Chrome 或 Safari 開啟。",
+    "video.failed": "無法儲存影片：{msg}",
 
     "split.aria": "地圖與操作面板的高度比例",
     "footer.privacy": "隱私權政策",
@@ -1656,8 +1749,8 @@ const I18N = {
     "status.despiked": "已移除 {n} 個跳動點（{pct}%）",
     "status.unknownTypes": "無法辨識的交通方式 {n} 種（{sample}）",
 
-    "err.badJson": "無法以 JSON 讀取。",
-    "err.noSegments": "找不到 semanticSegments。請選擇從手機的 Google 地圖應用程式匯出的 location-history.json。",
+    "err.badJson": "無法讀取此檔案。請選擇匯出的 location-history.json。",
+    "err.noSegments": "找不到時間軸紀錄。請選擇從手機匯出的 location-history.json。",
     "err.noTracks": "沒有找到任何移動路線。",
     "err.noTracksInRange": "這個時間範圍內沒有移動路線。",
 
@@ -3391,7 +3484,7 @@ fillTimeOptions(toTimeEl);
 const playBtn = $("play"), seekEl = $("seek"), speedEl = $("speed"), clockEl = $("clock");
 const smoothEl = $("smooth"), despikeEl = $("despike"), followEl = $("follow"), connectEl = $("connect");
 const gapStyleEl = $("gap-style");
-const skipEl = $("skip"), holdEl = $("hold"), exportBtn = $("export"), shareBtn = $("share");
+const skipEl = $("skip"), holdEl = $("hold"), exportBtn = $("export"), shareBtn = $("share"), videoBtn = $("video");
 const shareTextEl = $("share-text");
 const captionEl = $("caption"), elapsedEl = $("elapsed");
 const noteEl = $("note"), onlyEl = $("only-trips"), fixHomeBtn = $("fix-home");
@@ -3624,10 +3717,10 @@ function updateUI() {
   }
   noteEl.textContent = state.pickingHome && state.noteKey !== "trips.noHome" ? t("trips.pickHome")
     : state.noteKey ? t(state.noteKey, state.noteParams) : "";
-  noteEl.classList.toggle("error", state.noteKey === "share.failed");
+  noteEl.classList.toggle("error", /\.(failed|unsupported|inApp)$/.test(state.noteKey || ""));
   noteEl.hidden = !noteEl.textContent;
   fixHomeBtn.hidden = !onlyEl.checked;
-  fixHomeBtn.textContent = t(state.pickingHome ? "trips.cancel" : "trips.fixHome");
+  fixHomeBtn.textContent = t(state.pickingHome ? "common.cancel" : "trips.fixHome");
   updateCaption();
 }
 
@@ -3796,7 +3889,7 @@ function render() {
   // 共有画像は今この瞬間の地図に添える値なので、描いたときの値を控えておく
   state.summary = view.length ? { fromMs, toMs, distance, duration, byCategory,
     trips: state.trips ? state.trips.list.length : 0 } : null;
-  shareBtn.disabled = !state.summary;
+  shareBtn.disabled = videoBtn.disabled = !state.summary;
 
   state.statusInfo = view.length ? {
     noResults: false,
@@ -5245,14 +5338,14 @@ async function keepScreenAwake(on) {
     const lock = await navigator.wakeLock.request("screen");
     lock.addEventListener("release", () => { if (wakeLock === lock) wakeLock = null; });
     // 借りている間に再生が止まっていたら、そのまま返す
-    if (anim.playing) wakeLock = lock; else await lock.release();
+    if (anim.playing || film) wakeLock = lock; else await lock.release();
   } catch (e) {
     wakeLock = null;
   }
 }
 
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && anim.playing) keepScreenAwake(true);
+  if (document.visibilityState === "visible" && (anim.playing || (film && !film.blob))) keepScreenAwake(true);
 });
 
 function startAnimation() {
@@ -5562,6 +5655,8 @@ window.addEventListener("resize", () => {
 const SHARE_MAX_WIDTH = 2048;
 
 /** 出典。タイル提供元を差し替えても付いてくるよう、地図の表示から読む */
+const SHARE_BRAND = "path-biz.com/timeline-visualizer"; // 画像と動画に入れる、このページの場所
+
 function attributionText() {
   const el = document.querySelector(".maplibregl-ctrl-attrib-inner");
   const text = el ? el.textContent.replace(/\s+/g, " ").trim() : "";
@@ -5645,7 +5740,7 @@ function composeShareImage(shot) {
 
   // 出典が長ければ、URL と同じ行に載せず下へ回す
   measure.font = font(10);
-  const brand = "path-biz.com/timeline-visualizer";
+  const brand = SHARE_BRAND;
   const attrib = attributionText();
   const footWrap =
     measure.measureText(brand).width + measure.measureText(attrib).width + u(20) > W - PAD * 2;
@@ -5735,10 +5830,10 @@ function composeShareImage(shot) {
   return out;
 }
 
-function shareFileName(sum) {
-  if (sum.trips && state.pick === "trips") return `timeline-trips-${TRIP_YEAR}.png`;
+function shareFileName(sum, ext = "png") {
+  if (sum.trips && state.pick === "trips") return `timeline-trips-${TRIP_YEAR}.${ext}`;
   const from = dayKey(sum.fromMs), to = dayKey(sum.toMs - 1); // 24:00 までなら、その日まで
-  return `timeline-${sum.trips ? "trips-" : ""}${from === to ? from : from + "_" + to}.png`;
+  return `timeline-${sum.trips ? "trips-" : ""}${from === to ? from : from + "_" + to}.${ext}`;
 }
 
 /**
@@ -5756,6 +5851,12 @@ const IS_ANDROID = /Android/.test(navigator.userAgent);
 const IN_APP = /; wv\)|FBAN|FBAV|Instagram|\bLine\/|MicroMessenger/.test(navigator.userAgent) ||
                (IS_IOS && !/Safari\//.test(navigator.userAgent));
 
+/** そのまま画面に出せる理由を持つ失敗。key は i18n キー */
+const refusal = (key) => Object.assign(new Error(t(key)), { key });
+const showFailure = (err, key) => (err && err.key ? setNote(err.key) : setNote(key, { msg: (err && err.message) || String(err) }));
+
+const canShareFile = (file) => !!navigator.canShare && navigator.canShare({ files: [file] });
+
 /**
  * 画像や動画を端末に保存する。画面の下に出す文の i18n キーを返す。
  *
@@ -5768,11 +5869,11 @@ async function saveMedia(blob, name) {
     return IS_IOS ? "share.savedFiles" : "share.saved";
   }
   const file = new File([blob], name, { type: blob.type });
-  if (!navigator.canShare || !navigator.canShare({ files: [file] })) throw new Error(t("share.inApp"));
+  if (!canShareFile(file)) throw refusal("share.inApp");
   try {
     await navigator.share({ files: [file] });
   } catch (err) {
-    if (!err || err.name !== "AbortError") throw new Error(t("share.inApp")); // 閉じただけなら何も言わない
+    if (!err || err.name !== "AbortError") throw refusal("share.inApp"); // 閉じただけなら何も言わない
   }
   return null;
 }
@@ -5794,7 +5895,7 @@ async function saveMapImage() {
     const key = await saveMedia(blob, name);
     if (key) setNote(key, { name });
   } catch (err) {
-    setNote("share.failed", { msg: err && err.message ? err.message : err });
+    showFailure(err, "share.failed");
   } finally {
     shareBtn.classList.remove("busy");
     shareTextEl.textContent = t("share.save");
@@ -5803,6 +5904,339 @@ async function saveMapImage() {
 }
 
 shareBtn.addEventListener("click", saveMapImage);
+
+/* ============================================================
+ * 動画の書き出し
+ *
+ * 再生を 1 コマずつ描いて H.264 で圧縮し、MP4 にする。画面の録画ではないので、
+ * 遅い端末でも出来上がりは滑らかで、時間が余計にかかるだけで済む。地図の
+ * 読み込みも、コマごとに揃うまで待つ。
+ *
+ * すべてブラウザの中 (WebCodecs) で行い、どこへも送らない。MP4 の入れ物は、
+ * 映像 1 本ぶんだけなら短いので、ライブラリを使わず自分で組み立てる。
+ *
+ * 形は 4:5 の縦長。写真アプリでも SNS の一覧でも大きく出て、東西に長い旅の線も
+ * 収まる。辺はどちらも 16 の倍数にしてある (端数があると、端に緑の線が出る
+ * 端末がある)。設定は設けず、速度や追尾の選択によらず「おまかせ」で描く。
+ * ============================================================ */
+
+const FILM_VIEW = [400, 500];                     // 地図を描く広さ (CSS px)。スマホで見る大きさに揃える
+const FILM_SIZES = [[1088, 1360], [704, 880]];    // 書き出す画素。大きい方が使えなければ小さい方
+const FILM_CODECS = ["avc1.640028", "avc1.4d0028", "avc1.42e028"]; // 画質の良い順。どれも H.264
+const FILM_FPS = 30;
+const FILM_BPS = 6000000;
+const FILM_HOLD_MS = 2500;   // 最後に、全体と距離を見せておく時間
+const FILM_TILE_MS = 6000;   // 地図の読み込みを 1 コマで待つ上限
+const FILM_TICK = 512;       // MP4 の中での 1 コマの長さ (1 秒 = FILM_FPS × FILM_TICK)
+
+const filmEl = $("film"), filmCanvas = $("film-canvas"), filmVideo = $("film-video"), filmBar = $("film-bar");
+const filmMsg = $("film-msg"), filmHint = $("film-hint"), filmSave = $("film-save"), filmStop = $("film-stop");
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/** 溜まっている操作や画面の更新を先に通す。setTimeout は続けて使うと 4ms ずつ遅れる */
+const breathe = () => new Promise((r) => {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => { port1.close(); r(); };
+  port2.postMessage(0);
+});
+
+let film = null; // 書き出しの最中と、出来上がりを見せている間だけ入る
+
+/** この端末で動く圧縮の設定を探す。使えると答えて失敗する端末があるので、1 コマ試す */
+async function pickEncoder() {
+  if (typeof VideoEncoder === "undefined" || typeof VideoFrame === "undefined") return null;
+  for (const [width, height] of FILM_SIZES) for (const codec of FILM_CODECS) {
+    const config = { codec, width, height, bitrate: FILM_BPS, framerate: FILM_FPS, avc: { format: "avc" } };
+    try {
+      if (!(await VideoEncoder.isConfigSupported(config)).supported) continue;
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext("2d").fillRect(0, 0, width, height);
+      let described = false;
+      const encoder = new VideoEncoder({ output: (_, meta) => { described ||= !!meta?.decoderConfig?.description; }, error() {} });
+      encoder.configure(config);
+      const frame = new VideoFrame(canvas, { timestamp: 0 });
+      encoder.encode(frame, { keyFrame: true });
+      frame.close();
+      await encoder.flush();
+      encoder.close();
+      if (described) return config;
+    } catch (e) { /* 次の設定を試す */ }
+  }
+  return null;
+}
+
+/** 映像 1 本の MP4 を組み立てる。samples は圧縮された順の { data, key, pts } (pts はコマの番号) */
+function muxMp4(samples, { width, height, description, colorSpace }) {
+  const u8 = (...v) => Uint8Array.from(v);
+  const u16 = (...v) => u8(...v.flatMap((n) => [n >> 8 & 255, n & 255]));
+  const u32 = (v) => { // 数の並びは長くなるので、引数に展開しない
+    const out = new DataView(new ArrayBuffer(v.length * 4));
+    v.forEach((n, i) => out.setUint32(i * 4, n));
+    return new Uint8Array(out.buffer);
+  };
+  const text = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0));
+  const join = (parts) => {
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) { out.set(p, at); at += p.length; }
+    return out;
+  };
+  const box = (name, ...parts) => {
+    const body = join(parts);
+    return join([u32([body.length + 8]), text(name), body]);
+  };
+  const full = (name, flags, ...parts) => box(name, u32([flags]), ...parts);
+
+  const n = samples.length, scale = FILM_FPS * FILM_TICK, length = n * FILM_TICK;
+  const matrix = u32([0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000]);
+
+  // 圧縮の都合で、コマが見せる順と違う順に並ぶことがある。ずれを書いておく
+  const late = samples.map((s, i) => (s.pts - i) * FILM_TICK);
+  const shift = -late.reduce((a, b) => Math.min(a, b), 0);
+  const reordered = late.some(Boolean);
+
+  const color = [];
+  if (colorSpace && colorSpace.matrix) {
+    const code = { bt709: 1, bt470bg: 5, smpte170m: 6, "iec61966-2-1": 13, rgb: 0 };
+    const of = (v) => code[v] ?? 2;
+    color.push(box("colr", text("nclx"), u16(of(colorSpace.primaries), of(colorSpace.transfer), of(colorSpace.matrix)),
+      u8(colorSpace.fullRange ? 128 : 0)));
+  }
+  const avc1 = box("avc1", new Uint8Array(6), u16(1), new Uint8Array(16), u16(width, height),
+    u32([0x480000, 0x480000, 0]), u16(1), new Uint8Array(32), u16(24, 0xffff),
+    box("avcC", new Uint8Array(description)), ...color);
+
+  const ftyp = box("ftyp", text("isom"), u32([512]), text("isomiso2avc1mp41"));
+  const moov = (first) => {
+    let at = first;
+    const offsets = samples.map((s) => { const o = at; at += s.data.length; return o; });
+    const stbl = box("stbl",
+      full("stsd", 0, u32([1]), avc1),
+      full("stts", 0, u32([1, n, FILM_TICK])),
+      ...(reordered ? [full("ctts", 0, u32([n, ...late.flatMap((d) => [1, d + shift])]))] : []),
+      full("stss", 0, u32([samples.filter((s) => s.key).length, ...samples.flatMap((s, i) => (s.key ? [i + 1] : []))])),
+      full("stsc", 0, u32([1, 1, 1, 1])),
+      full("stsz", 0, u32([0, n, ...samples.map((s) => s.data.length)])),
+      full("stco", 0, u32([n, ...offsets])));
+    return box("moov",
+      full("mvhd", 0, u32([0, 0, scale, length, 0x10000]), u16(0x100), new Uint8Array(10), matrix, new Uint8Array(24), u32([2])),
+      box("trak",
+        full("tkhd", 3, u32([0, 0, 1, 0, length, 0, 0]), u16(0, 0, 0, 0), matrix, u32([width << 16, height << 16])),
+        ...(shift ? [box("edts", full("elst", 0, u32([1, length, shift, 0x10000])))] : []),
+        box("mdia",
+          full("mdhd", 0, u32([0, 0, scale, length]), u16(0x55c4, 0)),
+          full("hdlr", 0, u32([0]), text("vide"), new Uint8Array(12), text("video\\0")),
+          box("minf",
+            full("vmhd", 1, new Uint8Array(8)),
+            box("dinf", full("dref", 0, u32([1]), full("url ", 1))),
+            stbl))));
+  };
+  // 再生に要る情報 (moov) を先頭に置く。送った先で、全部届く前から再生できる
+  const head = ftyp.length + moov(0).length + 8;
+  const size = samples.reduce((sum, s) => sum + s.data.length, 0);
+  return new Blob([ftyp, moov(head), u32([size + 8]), text("mdat"), ...samples.map((s) => s.data)], { type: "video/mp4" });
+}
+
+/** 地図の画に、見出しと出典を重ねて 1 コマにする */
+function composeFilmFrame(g, W, H, lines) {
+  const u = W / FILM_VIEW[0];
+  const css = getComputedStyle(document.documentElement);
+  const face = css.getPropertyValue("--font").replace(/\s+/g, " ").trim() || "sans-serif";
+  const ink = css.getPropertyValue("--ink").trim(), soft = css.getPropertyValue("--ink-2").trim();
+  g.drawImage(map.getCanvas(), 0, 0, W, H);
+  g.textBaseline = "middle";
+
+  const fonts = [`600 ${14 * u}px ${face}`, `600 ${22 * u}px ${face}`];
+  const widths = lines.map((s, i) => { g.font = fonts[i]; return g.measureText(s).width; });
+  g.fillStyle = "rgba(255, 255, 255, .94)";
+  g.beginPath();
+  g.roundRect(12 * u, 12 * u, Math.max(...widths) + 24 * u, (lines.length > 1 ? 66 : 34) * u, 7 * u);
+  g.fill();
+  g.fillStyle = ink;
+  lines.forEach((s, i) => { g.font = fonts[i]; g.fillText(s, 24 * u, (i ? 56 : 29.5) * u); });
+
+  // 出典は、地図を載せる条件なので必ず入れる
+  const credit = attributionText(), brand = SHARE_BRAND;
+  g.font = `400 ${9 * u}px ${face}`;
+  const wrap = g.measureText(credit).width + g.measureText(brand).width > W - 36 * u;
+  const h = (wrap ? 32 : 19) * u;
+  g.fillStyle = "rgba(255, 255, 255, .86)";
+  g.fillRect(0, H - h, W, h);
+  g.fillStyle = soft;
+  g.fillText(brand, 12 * u, H - h + 10 * u);
+  if (wrap) g.fillText(credit, 12 * u, H - 9.5 * u);
+  else g.fillText(credit, W - 12 * u - g.measureText(credit).width, H - 9 * u);
+}
+
+/** 地図の読み込みが揃うまで待つ。通信が切れていたら、そこそこで諦めて先へ進む */
+async function filmTiles() {
+  const until = performance.now() + film.patience;
+  while (!map.areTilesLoaded()) {
+    if (performance.now() > until) { film.patience = Math.max(200, film.patience / 2); return; }
+    await wait(30);
+    if (film.stopped) return;
+    map.redraw();
+  }
+}
+
+/** 全部のコマを描いて圧縮する。やめたときは null */
+async function shootFilm(config) {
+  const { width, height } = config, show = state.show;
+  filmCanvas.width = width;
+  filmCanvas.height = height;
+  const g = filmCanvas.getContext("2d", { alpha: false });
+
+  const samples = [];
+  let description = null, colorSpace = null, failed = null;
+  const encoder = new VideoEncoder({
+    output(chunk, meta) {
+      const data = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(data);
+      samples.push({ data, key: chunk.type === "key", pts: Math.round((chunk.timestamp * FILM_FPS) / 1e6) });
+      const d = meta && meta.decoderConfig;
+      if (d && d.description && !description) {
+        description = ArrayBuffer.isView(d.description)
+          ? d.description.buffer.slice(d.description.byteOffset, d.description.byteOffset + d.description.byteLength) : d.description.slice(0);
+        colorSpace = d.colorSpace;
+      }
+    },
+    error(err) { failed = err; },
+  });
+  encoder.configure(config);
+
+  const count = Math.ceil(((show.total + FILM_HOLD_MS) / 1000) * FILM_FPS), began = performance.now();
+  try {
+    for (let i = 0; i < count; i++) {
+      // 裏に回ると描画が止まる端末があるので、戻ってくるまで待つ
+      while (document.hidden && !film.stopped) await wait(300);
+      if (film.stopped) return null;
+      if (failed) throw failed;
+
+      const ms = (i * 1000) / FILM_FPS;
+      anim.resting = ms >= show.total;
+      anim.play = Math.min(ms, show.total);
+      anim.t = anim.play >= show.moveEnd ? anim.t1 : timeAtPlay(anim.play);
+      const cam = showCamera(anim.play);
+      map.jumpTo({ center: [lngOfX(cam.x), latOfY(cam.y)], zoom: cam.z });
+      maplibregl.setNow(began + ms); // 地名の現れ方も、出来上がりの時間に合わせる
+      map.redraw();
+      if (!map.areTilesLoaded()) await filmTiles();
+      if (film.stopped) return null;
+      updateCaption();
+      composeFilmFrame(g, width, height,
+        anim.play < show.moveEnd ? [captionEl.textContent] : [captionEl.textContent, fmtDistance(state.summary.distance)]);
+
+      const frame = new VideoFrame(filmCanvas, { timestamp: Math.round((i * 1e6) / FILM_FPS), duration: Math.round(1e6 / FILM_FPS) });
+      encoder.encode(frame, { keyFrame: i % (FILM_FPS * 2) === 0 });
+      frame.close();
+      while (encoder.encodeQueueSize > 6 && !failed) await wait(4);
+
+      const pct = Math.floor(((i + 1) / count) * 100);
+      if (pct !== film.pct) {
+        film.pct = pct;
+        filmBar.value = pct;
+        filmMsg.textContent = t("video.making", { pct });
+      }
+      await breathe(); // 「やめる」を押せるように、コマごとに手を離す
+    }
+    await encoder.flush();
+    if (failed) throw failed;
+  } finally {
+    if (encoder.state !== "closed") encoder.close();
+  }
+  if (film.stopped) return null;
+  return { blob: muxMp4(samples, { width, height, description, colorSpace }), seconds: count / FILM_FPS };
+}
+
+async function makeFilm() {
+  if (film || !state.show || !state.summary) return;
+  stopPickingHome();
+  pauseAnimation();
+  updateUI();
+  // 何十秒も待ってもらってから保存できないと分かる、ということが無いようにする
+  if (IN_APP && !canShareFile(new File([""], "a.mp4", { type: "video/mp4" }))) { setNote("share.inApp"); return; }
+
+  film = { stopped: false, pct: -1, patience: FILM_TILE_MS, name: shareFileName(state.summary, "mp4") };
+  const back = { play: anim.play, t: anim.t, resting: anim.resting, finished: anim.finished,
+    speed: speedEl.value, center: map.getCenter(), zoom: map.getZoom(), ratio: map.getPixelRatio() };
+  filmBar.hidden = filmHint.hidden = filmCanvas.hidden = false;
+  filmVideo.hidden = filmSave.hidden = true;
+  filmBar.value = 0;
+  filmMsg.textContent = t("video.making", { pct: 0 });
+  filmHint.textContent = t("video.keepOpen");
+  filmStop.textContent = t("common.cancel");
+  filmEl.showModal();
+  keepScreenAwake(true);
+
+  let made = null, error = null;
+  try {
+    const config = await pickEncoder();
+    if (!config) throw refusal("video.unsupported");
+    speedEl.value = "auto";
+    setHitLines(false);
+    document.body.classList.add("filming");
+    map.setPixelRatio(config.width / FILM_VIEW[0]);
+    map.resize(); // 視野も、動画の形に合わせて組み直される
+    prefetchTiles(state.show);
+    made = await shootFilm(config);
+  } catch (err) {
+    error = err;
+  } finally {
+    maplibregl.restoreNow();
+    document.body.classList.remove("filming");
+    speedEl.value = back.speed;
+    map.setPixelRatio(back.ratio);
+    map.resize();
+    map.jumpTo({ center: back.center, zoom: back.zoom });
+    if (back.resting) rest(back.finished);
+    else { anim.resting = false; anim.play = back.play; anim.t = back.t; anim.index = indexAt(anim.t); setHitLines(true); drawClock(0, true); map.triggerRepaint(); }
+    keepScreenAwake(false);
+  }
+  if (!made) {
+    film = null;
+    if (filmEl.open) filmEl.close();
+    if (error) showFailure(error, "video.failed");
+    return;
+  }
+
+  // 出来上がりを見せて、保存は押してもらう。時間が経ってから勝手に始めた
+  // ダウンロードは、止めるブラウザがある
+  film.blob = made.blob;
+  film.url = URL.createObjectURL(made.blob);
+  filmVideo.src = film.url;
+  filmVideo.hidden = filmSave.hidden = false;
+  filmCanvas.hidden = filmBar.hidden = filmHint.hidden = true;
+  filmMsg.textContent = t("video.done", { sec: Math.round(made.seconds), mb: (made.blob.size / 1048576).toFixed(1) });
+  filmStop.textContent = t("video.close");
+  filmVideo.play().catch(() => {}); // 自動で始まらない設定なら、押してもらう
+  filmSave.focus();
+}
+
+/** 作っている間は中止、出来上がったあとは閉じる */
+function closeFilm() {
+  if (!film) return;
+  if (!film.blob) { film.stopped = true; return; } // 片付けは makeFilm() がする
+  filmVideo.pause();
+  filmVideo.removeAttribute("src");
+  filmVideo.load();
+  URL.revokeObjectURL(film.url);
+  film = null;
+  filmEl.close();
+}
+
+videoBtn.addEventListener("click", makeFilm);
+filmStop.addEventListener("click", closeFilm);
+filmEl.addEventListener("cancel", (e) => { e.preventDefault(); closeFilm(); });
+filmSave.addEventListener("click", async () => {
+  const { name, blob } = film;
+  try {
+    const key = await saveMedia(blob, name);
+    if (key) filmMsg.textContent = t(key, { name });
+  } catch (err) {
+    filmMsg.textContent = err.key ? err.message : t("video.failed", { msg: err.message });
+  }
+});
 
 // 書き出し方は、今使っている端末のものを先に見せる
 if (IS_ANDROID) $("howto-ios").before($("howto-android"));
