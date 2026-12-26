@@ -1022,6 +1022,9 @@ const I18N = {
     "share.distLabel": "移動距離",
     "share.timeLabel": "移動時間",
     "video.save": "動画を保存",
+    "video.titleYear": "2026年旅の振り返り",
+    "video.titleTrips": "旅の振り返り",
+    "video.titleAll": "移動の振り返り",
     "video.making": "動画を作っています… {pct}%",
     "video.keepOpen": "終わるまで、この画面を開いたままにしてください。",
     "video.done": "できました（{sec}秒・{mb} MB）",
@@ -1198,6 +1201,9 @@ const I18N = {
     "share.distLabel": "Distance",
     "share.timeLabel": "Duration",
     "video.save": "Save video",
+    "video.titleYear": "2026 Travel Recap",
+    "video.titleTrips": "Travel Recap",
+    "video.titleAll": "Journey Recap",
     "video.making": "Making the video… {pct}%",
     "video.keepOpen": "Keep this page open until it's done.",
     "video.done": "Your video is ready ({sec} s, {mb} MB)",
@@ -1376,6 +1382,9 @@ const I18N = {
     "share.distLabel": "이동 거리",
     "share.timeLabel": "이동 시간",
     "video.save": "동영상 저장",
+    "video.titleYear": "2026년 여행 돌아보기",
+    "video.titleTrips": "여행 돌아보기",
+    "video.titleAll": "이동 기록 돌아보기",
     "video.making": "동영상을 만드는 중… {pct}%",
     "video.keepOpen": "완료될 때까지 이 화면을 열어 두세요.",
     "video.done": "동영상이 완성되었습니다 ({sec}초, {mb} MB)",
@@ -1553,6 +1562,9 @@ const I18N = {
     "share.distLabel": "移动距离",
     "share.timeLabel": "移动时间",
     "video.save": "保存视频",
+    "video.titleYear": "2026年旅行回顾",
+    "video.titleTrips": "旅行回顾",
+    "video.titleAll": "出行回顾",
     "video.making": "正在制作视频… {pct}%",
     "video.keepOpen": "完成前请保持此页面打开。",
     "video.done": "视频已完成（{sec} 秒，{mb} MB）",
@@ -1728,6 +1740,9 @@ const I18N = {
     "share.distLabel": "移動距離",
     "share.timeLabel": "移動時間",
     "video.save": "儲存影片",
+    "video.titleYear": "2026年旅行回顧",
+    "video.titleTrips": "旅行回顧",
+    "video.titleAll": "移動回顧",
     "video.making": "正在製作影片… {pct}%",
     "video.keepOpen": "完成前請保持此頁面開啟。",
     "video.done": "影片已完成（{sec} 秒，{mb} MB）",
@@ -3423,6 +3438,7 @@ const state = {
   minDay: null,
   maxDay: null,
   view: [],        // 絞り込み + 間引き済み
+  meters: [],      // 経路番号ごとの道のり (m)
   gaps: [],        // 経路番号ごとの、直前の経路との空白をつなぐ大圏航路
   segments: [],    // 読み込んだ元データ。書き出しのために保持する
   visits: [],      // 滞在。自宅の判定と、旅行の抽出に使う
@@ -3553,7 +3569,15 @@ function tick(message) {
   return new Promise((r) => setTimeout(r, 16));
 }
 
+/** ファイルを読む。読んでいる間に期間のボタンを押されると前の記録と混ざるので、操作は止めておく */
 async function loadFile(file) {
+  mainEl.inert = true;
+  let loaded = false;
+  try { loaded = await readTimeline(file); } finally { mainEl.inert = false; }
+  if (loaded) playBtn.focus({ preventScroll: true });
+}
+
+async function readTimeline(file) {
   pauseAnimation();
   await tick(t("status.loading", { mb: (file.size / 1048576).toFixed(1) }));
 
@@ -3568,12 +3592,12 @@ async function loadFile(file) {
     parsed = parseTimeline(JSON.parse(slice ?? text));
   } catch (err) {
     setStatus(err instanceof SyntaxError ? t("err.badJson") : err.message, true);
-    return;
+    return false;
   }
 
   if (!parsed.tracks.length) {
     setStatus(t("err.noTracks"), true);
-    return;
+    return false;
   }
 
   state.tracks = parsed.tracks;
@@ -3602,7 +3626,7 @@ async function loadFile(file) {
   await mapReady;
   showMain();
   render();
-  playBtn.focus({ preventScroll: true });
+  return true;
 }
 
 /**
@@ -3699,9 +3723,11 @@ gapStyleEl.addEventListener("change", applyGapStyle);
 exportBtn.addEventListener("click", exportJSON);
 
 function tripsTitle(n) {
-  const key = state.pick === "trips" ? "trips.title" : "trips.count";
-  return t(n === 1 ? key + "One" : key, { n: n.toLocaleString(LOCALE) });
+  if (state.pick !== "trips") return tripsCount(n);
+  return t(n === 1 ? "trips.titleOne" : "trips.title", { n: n.toLocaleString(LOCALE) });
 }
+
+const tripsCount = (n) => t(n === 1 ? "trips.countOne" : "trips.count", { n: n.toLocaleString(LOCALE) });
 
 /** 今見ている期間。日付だけで書く */
 const periodText = () => dateRange(state.summary.fromMs, state.summary.toMs - 1);
@@ -3746,22 +3772,21 @@ function dateRange(from, to, timeZone) {
   return a === b ? a : a + t("editor.whenSep") + b;
 }
 
+/** 流している間の見出し。旅行なら何回目かと日付、そうでなければその日 */
+function movingLabel() {
+  if (!state.trips) return dateRange(anim.t, anim.t);
+  const { list } = state.trips, n = sceneAt(anim.play).part;
+  return `${n + 1}/${list.length}  ${dateRange(list[n].from, list[n].to, "UTC")}`; // その場所の時刻で控えてある
+}
+
 /** 地図の左上の見出し。今どの日 (何回目の旅) を流しているか */
 function updateCaption() {
   captionEl.hidden = !state.summary && !state.pickingHome;
   captionEl.disabled = state.pickingHome;
   if (captionEl.hidden) return;
   const moving = !anim.resting && anim.play < state.show?.moveEnd;
-  let text;
-  if (state.pickingHome) text = t("trips.pickHome");
-  else if (state.trips) {
-    const { list } = state.trips;
-    const n = moving ? sceneAt(anim.play).part : -1;
-    // 旅行の日付は、その場所の時刻で控えてある
-    text = n < 0 ? tripsPeriod(list.length) : `${n + 1}/${list.length}  ${dateRange(list[n].from, list[n].to, "UTC")}`;
-  } else {
-    text = moving ? dateRange(anim.t, anim.t) : periodText();
-  }
+  const text = state.pickingHome ? t("trips.pickHome") : moving ? movingLabel()
+    : state.trips ? tripsPeriod(state.trips.list.length) : periodText();
   if (captionEl.textContent !== text) captionEl.textContent = text;
 }
 
@@ -3867,17 +3892,20 @@ function render() {
     : state.trips ? buildTripGaps(view) : buildGaps(view);
 
   // 統計 (距離は間引く前の selected から求める)
-  if (state.trips) selected = selected.filter((t) => !t.dot); // 線を繋ぐための点は数えない
+  state.meters = selected.map((t) => { // 経路ごとの道のり。並びは view と同じ
+    let d = 0;
+    for (let i = 1; i < t.points.length; i++) d += haversine(t.points[i - 1], t.points[i]);
+    return d;
+  });
   let distance = 0, duration = 0;
   const byCategory = {};
   for (const c of CATEGORIES) byCategory[c] = 0;
-  for (const t of selected) {
-    let d = 0;
-    for (let i = 1; i < t.points.length; i++) d += haversine(t.points[i - 1], t.points[i]);
-    byCategory[t.category] += d;
-    distance += d;
+  selected.forEach((t, i) => {
+    byCategory[t.category] += state.meters[i];
+    distance += state.meters[i];
     duration += Math.max(0, t.end - t.start);
-  }
+  });
+  if (state.trips) selected = selected.filter((t) => !t.dot); // 線を繋ぐための点は数えない
 
   // 表示用の文字列は言語ごとに変わるので、元の数値を state に控えておき
   // renderStats() / renderStatus() で組み立てる。言語を切り替えたときも
@@ -4342,9 +4370,10 @@ function paceScene(sc, flatD) {
  */
 
 const SCENE_PADDING = { top: 56, bottom: 48, left: 40, right: 40 };
+let scenePadding = SCENE_PADDING; // 動画を作る間だけ、上の題名のぶん広く取る
 
 function cameraOf(bounds, style) {
-  const c = map.cameraForBounds(bounds, { padding: SCENE_PADDING, maxZoom: style.maxZoom });
+  const c = map.cameraForBounds(bounds, { padding: scenePadding, maxZoom: style.maxZoom });
   if (!c) return null;
   const center = maplibregl.LngLat.convert(c.center);
   return { x: mercX(center.lng), y: mercY(center.lat), z: c.zoom };
@@ -4438,7 +4467,7 @@ function planKeys(show) {
       const px = 512 * 2 ** prev.z;
       keep = sc.verts.every((v) => {
         const dx = (v.x - prev.x - Math.round(v.x - prev.x)) * px, dy = (v.y - prev.y) * px;
-        return Math.abs(dx) < w / 2 - 28 && dy > -h / 2 + 50 && dy < h / 2 - 40;
+        return Math.abs(dx) < w / 2 - 28 && dy > -h / 2 + scenePadding.top - 6 && dy < h / 2 - scenePadding.bottom + 8;
       });
     }
     keys.push(keep ? prev : cam);
@@ -5925,8 +5954,9 @@ const FILM_SIZES = [[1088, 1360], [704, 880]];    // 書き出す画素。大き
 const FILM_CODECS = ["avc1.640028", "avc1.4d0028", "avc1.42e028"]; // 画質の良い順。どれも H.264
 const FILM_FPS = 30;
 const FILM_BPS = 6000000;
-const FILM_HOLD_MS = 2500;   // 最後に、全体と距離を見せておく時間
+const FILM_HOLD_MS = 2500;   // 最後に、全体と距離の合計を見せておく時間
 const FILM_TILE_MS = 6000;   // 地図の読み込みを 1 コマで待つ上限
+const FILM_PAD = 14;         // 題名や出典の、左右の余白 (CSS px)
 const FILM_TICK = 512;       // MP4 の中での 1 コマの長さ (1 秒 = FILM_FPS × FILM_TICK)
 
 const filmEl = $("film"), filmCanvas = $("film-canvas"), filmVideo = $("film-video"), filmBar = $("film-bar");
@@ -6038,35 +6068,131 @@ function muxMp4(samples, { width, height, description, colorSpace }) {
   return new Blob([ftyp, moov(head), u32([size + 8]), text("mdat"), ...samples.map((s) => s.data)], { type: "video/mp4" });
 }
 
-/** 地図の画に、見出しと出典を重ねて 1 コマにする */
-function composeFilmFrame(g, W, H, lines) {
-  const u = W / FILM_VIEW[0];
-  const css = getComputedStyle(document.documentElement);
-  const face = css.getPropertyValue("--font").replace(/\s+/g, " ").trim() || "sans-serif";
-  const ink = css.getPropertyValue("--ink").trim(), soft = css.getPropertyValue("--ink-2").trim();
-  g.drawImage(map.getCanvas(), 0, 0, W, H);
-  g.textBaseline = "middle";
+/**
+ * 動画の上の帯に出すものを決める: 題名と期間、増えていく距離、今どの旅 (どの日) か。
+ *
+ * 帯の高さは始めに一度だけ決める。いちばん長い文が題名か距離の横に収まれば 2 段、
+ * 収まらなければ 3 段にし、途中で段が変わらないようにする。
+ */
+function planFilmHead(g) {
+  const year = state.pick === "trips" && state.trips;
+  const face = getComputedStyle(document.documentElement).getPropertyValue("--font").replace(/\s+/g, " ").trim() || "sans-serif";
+  const size = (text, weight, px, room) => { // 収まるところまで字を小さくする
+    for (; px > 8; px -= 0.5) {
+      g.font = `${weight} ${px}px ${face}`;
+      if (g.measureText(text).width <= room) break;
+    }
+    return { px, width: g.measureText(text).width };
+  };
+  const room = FILM_VIEW[0] - FILM_PAD * 2;
+  const head = { face, meter: buildMeter() };
+  head.title = t(year ? "video.titleYear" : state.trips ? "video.titleTrips" : "video.titleAll");
+  head.period = year ? "" : periodText(); // 2026年の旅は、題名が期間を言っている
+  head.titlePx = size(head.title, 650, 16, head.period ? room * 0.6 : room).px;
+  g.font = `650 ${head.titlePx}px ${face}`;
+  head.periodPx = size(head.period, 500, 11.5, room - g.measureText(head.title).width - 12).px;
 
-  const fonts = [`600 ${14 * u}px ${face}`, `600 ${22 * u}px ${face}`];
-  const widths = lines.map((s, i) => { g.font = fonts[i]; return g.measureText(s).width; });
-  g.fillStyle = "rgba(255, 255, 255, .94)";
-  g.beginPath();
-  g.roundRect(12 * u, 12 * u, Math.max(...widths) + 24 * u, (lines.length > 1 ? 66 : 34) * u, 7 * u);
-  g.fill();
+  const labels = state.trips ? state.trips.list.map((x, i, { length }) => `${i + 1}/${length}  ${dateRange(x.from, x.to, "UTC")}`)
+    : [dateRange(state.summary.fromMs, state.summary.fromMs), dateRange(state.summary.toMs - 1, state.summary.toMs - 1)];
+  const widest = (px) => Math.max(...labels.map((s) => size(s, 500, px, Infinity).width));
+  const total = fmtDistance(state.summary.distance);
+  head.metersPx = size(total, 700, 30, room).px;
+  // 数字を同じ幅の枠に置くぶん、実際の幅より少し広く見ておく
+  const besideTitle = room - size(head.title, 650, head.titlePx, Infinity).width - 14;
+  const besideMeters = room - size(total, 700, head.metersPx, Infinity).width * 1.08 - 16;
+  head.labelPx = 12;
+  if (!head.period && widest(11) <= besideTitle) {
+    head.labelAt = "title";
+    if (widest(12) > besideTitle) head.labelPx = 11;
+  } else if (widest(12) <= besideMeters) head.labelAt = "meters";
+  else {
+    head.labelAt = "below";
+    while (head.labelPx > 8 && widest(head.labelPx) > room) head.labelPx -= 0.5;
+  }
+  head.height = head.labelAt === "below" ? 92 : 74;
+  return head;
+}
+
+/** 線がどこまで進んだときに何 m かの表。線の無い、記録が途切れた区間では増えない */
+function buildMeter() {
+  const times = [], meters = [];
+  let sum = 0;
+  for (const sc of state.show.scenes) for (const part of sc.parts) {
+    const v = sc.verts, along = [0];
+    for (let i = part.first + 1; i <= part.last; i++) { // 地図の上の長さを、緯度で実際の長さの比に直す
+      const wide = Math.cos((latOfY(v[i].y) * Math.PI) / 180);
+      along.push(along[along.length - 1] + Math.hypot(v[i].x - v[i - 1].x, v[i].y - v[i - 1].y) * wide);
+    }
+    const whole = along[along.length - 1], length = part.kind === "gap" ? 0 : state.meters[part.s];
+    along.forEach((d, i) => { times.push(v[part.first + i].t); meters.push(sum + (whole ? (length * d) / whole : 0)); });
+    sum += length;
+  }
+  return (ms) => {
+    if (ms >= state.show.moveEnd) return state.summary.distance; // 統計の数字とぴったり同じにする
+    let lo = 0, hi = times.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (times[mid] <= ms) lo = mid; else hi = mid - 1;
+    }
+    if (times[lo] > ms) return 0;
+    const span = lo + 1 < times.length ? times[lo + 1] - times[lo] : 0;
+    return span > 0 ? meters[lo] + (meters[lo + 1] - meters[lo]) * ((ms - times[lo]) / span) : meters[lo];
+  };
+}
+
+/** 数え上げの途中の距離。単位と小数の桁を最後の数字に揃え、途中で変えない */
+function meterText(m) {
+  const end = state.summary.distance;
+  if (m >= end) return fmtDistance(end);
+  if (end < 1000) return Math.round(m) + " m";
+  const digits = end >= 100000 ? 0 : 1;
+  return (m / 1000).toLocaleString(LOCALE, { minimumFractionDigits: digits, maximumFractionDigits: digits }) + " km";
+}
+
+/** 地図の画に、題名の帯と出典を重ねて 1 コマにする */
+function composeFilmFrame(g, W, H, head) {
+  const u = W / FILM_VIEW[0], left = FILM_PAD * u, right = W - left;
+  const css = getComputedStyle(document.documentElement);
+  const ink = css.getPropertyValue("--ink").trim(), soft = css.getPropertyValue("--ink-2").trim();
+  const font = (weight, px) => { g.font = `${weight} ${px * u}px ${head.face}`; };
+  const end = (text, y) => g.fillText(text, right - g.measureText(text).width, y);
+  g.drawImage(map.getCanvas(), 0, 0, W, H);
+  g.textBaseline = "alphabetic";
+
+  g.fillStyle = "rgba(255, 255, 255, .95)";
+  g.fillRect(0, 0, W, head.height * u);
+  g.fillStyle = "rgba(23, 25, 29, .1)";
+  g.fillRect(0, head.height * u, W, u);
   g.fillStyle = ink;
-  lines.forEach((s, i) => { g.font = fonts[i]; g.fillText(s, 24 * u, (i ? 56 : 29.5) * u); });
+  font(650, head.titlePx);
+  g.fillText(head.title, left, 26 * u);
+  // 数字の幅は字ごとに違うので、同じ幅の枠に 1 字ずつ置く。増えていく間に揺れない
+  font(700, head.metersPx);
+  const cell = Math.max(..."0123456789".split("").map((c) => g.measureText(c).width));
+  let x = left;
+  for (const c of meterText(head.meter(anim.play))) {
+    const w = g.measureText(c).width, digit = c >= "0" && c <= "9";
+    g.fillText(c, digit ? x + (cell - w) / 2 : x, 60 * u);
+    x += digit ? cell : w;
+  }
+  g.fillStyle = soft;
+  if (head.period) { font(500, head.periodPx); end(head.period, 26 * u); }
+  const label = anim.play < state.show.moveEnd ? movingLabel() : state.trips ? tripsCount(state.trips.list.length) : "";
+  font(500, head.labelPx);
+  if (head.labelAt === "below") g.fillText(label, left, 80 * u);
+  else end(label, (head.labelAt === "title" ? 26 : 59) * u);
 
   // 出典は、地図を載せる条件なので必ず入れる
   const credit = attributionText(), brand = SHARE_BRAND;
-  g.font = `400 ${9 * u}px ${face}`;
-  const wrap = g.measureText(credit).width + g.measureText(brand).width > W - 36 * u;
+  font(400, 9);
+  g.textBaseline = "middle";
+  const wrap = g.measureText(credit).width + g.measureText(brand).width > right - left - 12 * u;
   const h = (wrap ? 32 : 19) * u;
   g.fillStyle = "rgba(255, 255, 255, .86)";
   g.fillRect(0, H - h, W, h);
   g.fillStyle = soft;
-  g.fillText(brand, 12 * u, H - h + 10 * u);
-  if (wrap) g.fillText(credit, 12 * u, H - 9.5 * u);
-  else g.fillText(credit, W - 12 * u - g.measureText(credit).width, H - 9 * u);
+  g.fillText(brand, left, H - h + 10 * u);
+  if (wrap) g.fillText(credit, left, H - 9.5 * u); else end(credit, H - 9 * u);
 }
 
 /** 地図の読み込みが揃うまで待つ。通信が切れていたら、そこそこで諦めて先へ進む */
@@ -6081,7 +6207,7 @@ async function filmTiles() {
 }
 
 /** 全部のコマを描いて圧縮する。やめたときは null */
-async function shootFilm(config) {
+async function shootFilm(config, head) {
   const { width, height } = config, show = state.show;
   filmCanvas.width = width;
   filmCanvas.height = height;
@@ -6123,9 +6249,7 @@ async function shootFilm(config) {
       map.redraw();
       if (!map.areTilesLoaded()) await filmTiles();
       if (film.stopped) return null;
-      updateCaption();
-      composeFilmFrame(g, width, height,
-        anim.play < show.moveEnd ? [captionEl.textContent] : [captionEl.textContent, fmtDistance(state.summary.distance)]);
+      composeFilmFrame(g, width, height, head);
 
       const frame = new VideoFrame(filmCanvas, { timestamp: Math.round((i * 1e6) / FILM_FPS), duration: Math.round(1e6 / FILM_FPS) });
       encoder.encode(frame, { keyFrame: i % (FILM_FPS * 2) === 0 });
@@ -6176,14 +6300,17 @@ async function makeFilm() {
     speedEl.value = "auto";
     setHitLines(false);
     document.body.classList.add("filming");
+    const head = planFilmHead(filmCanvas.getContext("2d", { alpha: false }));
+    scenePadding = { top: head.height + 20, bottom: 44, left: 34, right: 34 };
     map.setPixelRatio(config.width / FILM_VIEW[0]);
     map.resize(); // 視野も、動画の形に合わせて組み直される
     prefetchTiles(state.show);
-    made = await shootFilm(config);
+    made = await shootFilm(config, head);
   } catch (err) {
     error = err;
   } finally {
     maplibregl.restoreNow();
+    scenePadding = SCENE_PADDING;
     document.body.classList.remove("filming");
     speedEl.value = back.speed;
     map.setPixelRatio(back.ratio);
