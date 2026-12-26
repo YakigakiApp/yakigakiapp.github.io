@@ -1133,7 +1133,7 @@ const I18N = {
     "demo.own": "自分のファイルを選ぶ",
     "demo.stats": "架空のデモデータ",
     "hide.label": "自宅の周辺を隠す",
-    "hide.hint": "自宅を含む半径約5kmの円の中は、線を出しません。保存する画像や動画も同じです。円の中心が自宅とは限りません。",
+    "hide.hint": "今の自宅を含む半径約5kmの円の中は、線を出しません。保存する画像や動画も同じです。円の中心が自宅とは限りません。前に住んでいた家は隠しません。",
     "hide.none": "自宅が分からないので、まだ何も隠していません。下線のボタンから場所を選ぶと隠せます。",
     "map.night": "暗い地図",
     "video.save": "動画を保存",
@@ -1323,7 +1323,7 @@ const I18N = {
     "demo.own": "Choose your own file",
     "demo.stats": "Made-up demo data",
     "hide.label": "Hide the area around home",
-    "hide.hint": "No lines are drawn inside a circle, about 5 km in radius, that contains your home. The same goes for saved images and videos. Your home is not necessarily at its centre.",
+    "hide.hint": "No lines are drawn inside a circle, about 5 km in radius, that contains your current home. The same goes for saved images and videos. Your home is not necessarily at its centre. Former homes are not hidden.",
     "hide.none": "We couldn't tell where your home is, so nothing is hidden yet. Use the underlined button to pick it.",
     "map.night": "Dark map",
     "video.save": "Save video",
@@ -1515,7 +1515,7 @@ const I18N = {
     "demo.own": "내 파일 선택",
     "demo.stats": "가상의 데모 데이터",
     "hide.label": "집 주변 숨기기",
-    "hide.hint": "집이 포함된 반경 약 5km의 원 안에는 선을 표시하지 않습니다. 저장하는 이미지와 동영상도 마찬가지입니다. 원의 중심이 꼭 집인 것은 아닙니다.",
+    "hide.hint": "지금 사는 집이 포함된 반경 약 5km의 원 안에는 선을 표시하지 않습니다. 저장하는 이미지와 동영상도 마찬가지입니다. 원의 중심이 꼭 집인 것은 아닙니다. 예전에 살던 집은 숨기지 않습니다.",
     "hide.none": "집을 알 수 없어 아직 아무것도 숨기지 않았습니다. 밑줄이 있는 버튼으로 위치를 고르면 숨길 수 있습니다.",
     "map.night": "어두운 지도",
     "video.save": "동영상 저장",
@@ -1706,7 +1706,7 @@ const I18N = {
     "demo.own": "选择自己的文件",
     "demo.stats": "虚构的演示数据",
     "hide.label": "隐藏住处周边",
-    "hide.hint": "在包含住处、半径约 5 公里的圆内不显示路线，保存的图片和视频也一样。圆心不一定是住处。",
+    "hide.hint": "在包含现在住处、半径约 5 公里的圆内不显示路线，保存的图片和视频也一样。圆心不一定是住处。以前的住处不会隐藏。",
     "hide.none": "无法判断住处位置，因此尚未隐藏任何内容。点击带下划线的按钮选择位置后即可隐藏。",
     "map.night": "深色地图",
     "video.save": "保存视频",
@@ -1895,7 +1895,7 @@ const I18N = {
     "demo.own": "選擇自己的檔案",
     "demo.stats": "虛構的示範資料",
     "hide.label": "隱藏住處周邊",
-    "hide.hint": "在包含住處、半徑約 5 公里的圓內不顯示路線，儲存的圖片和影片也一樣。圓心不一定是住處。",
+    "hide.hint": "在包含現在住處、半徑約 5 公里的圓內不顯示路線，儲存的圖片和影片也一樣。圓心不一定是住處。以前的住處不會隱藏。",
     "hide.none": "無法判斷住處位置，因此尚未隱藏任何內容。點按有底線的按鈕選擇位置後即可隱藏。",
     "map.night": "深色地圖",
     "video.save": "儲存影片",
@@ -3240,24 +3240,24 @@ function markBases(a, homes, nights) {
 }
 
 /**
- * 地図に家の印を出して隠す場所を 1 つ選ぶ。見ている期間に、夜をいちばん多く過ごした家に
- * する。短い期間では旅先や実家に居続けただけのことがあるので、少なくとも 60 日ぶんで
- * 比べる。長い期間では、昔の家ではなく今の家を選ぶよう、終わりの 1 年だけで比べる。
- * 地図で直していれば、その場所にする。
+ * 地図に家の印を出して隠す場所を 1 つ選ぶ。記録の終わりの方で、いちばん多く泊まって
+ * いる家にする。どの期間を見ていても同じ所を隠す。地図で直していれば、その場所にする。
+ *
+ * 日数ではなく記録のある夜で数えるので、終わりの方の記録がまばらでも決まる。遠くの
+ * 旅先に泊まった夜は数えない。何週間か実家に居ただけでは動かず、引っ越しは 1 か月
+ * ほどで追いつく。
  */
-function mainHome(from, until) {
+function mainHome() {
   if (state.manualHomes.length) return state.manualHomes[state.manualHomes.length - 1];
   const { homes, nights } = analyzeTrips();
   if (!homes.length) return null;
-  const current = homeAt(homes, until), count = new Map();
-  const since = until - Math.max(60 * DAY_MS, Math.min(TRIP_ROUTINE_MS, until - from));
-  for (const { at, place } of nights) {
-    if (at < since || at >= until) continue;
-    if (haversine(place, homeAt(homes, at)) < TRIP_NIGHT_M) count.set(place, (count.get(place) || 0) + 1);
+  const current = homes[homes.length - 1], count = new Map();
+  for (const { place } of nights.filter((n) => haversine(n.place, homeAt(homes, n.at)) < TRIP_NIGHT_M).slice(-HIDE_NIGHTS)) {
+    count.set(place, (count.get(place) || 0) + 1);
   }
-  let best = current;
-  for (const [place, n] of count) if (n > (count.get(best) || 0)) best = place;
-  return best;
+  let best = null;
+  for (const [place, n] of count) if (!best || n > count.get(best) || (n === count.get(best) && haversine(place, current) < TRIP_HOME_R)) best = place;
+  return best || current;
 }
 
 /**
@@ -3671,6 +3671,7 @@ function buildTripGaps(view) {
 
 const HIDE_CELL = 5000;   // 升目の 1 辺 (m)
 const HIDE_RADIUS = 5200; // 円の半径 (m)
+const HIDE_NIGHTS = 60;   // どの家を隠すかを、最後の何晩ぶんで決めるか
 
 /** 自宅を隠す円 */
 function hiddenZone(home) {
@@ -4366,7 +4367,7 @@ function startPickingHome() {
   stopPickingHome();
   state.pickingHome = true;
   document.body.classList.add("picking-home");
-  const home = state.summary && mainHome(state.summary.fromMs, state.summary.toMs);
+  const home = mainHome();
   if (home) {
     const el = document.createElement("div");
     el.className = "home-pin";
@@ -4451,7 +4452,7 @@ function render() {
 
   const { tracks: whole, total, thinned, original } = thin(selected);
   // 描くものはすべて、自宅の周辺を隠した後の経路から作る。統計だけは元の経路で数える
-  const home = hideEl.checked ? mainHome(fromMs, toMs) : null;
+  const home = hideEl.checked ? mainHome() : null;
   state.zone = home ? hiddenZone(home) : null;
   const view = state.zone ? whole.map(hideTrack) : whole;
   state.view = view;
