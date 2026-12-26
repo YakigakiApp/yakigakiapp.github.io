@@ -1,0 +1,5151 @@
+<!DOCTYPE html>
+<!-- 「2026年の旅」の試作版。計測タグと広告は外してある -->
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="stylesheet" href="/path/flight-transition.css" />
+<script src="/path/flight-transition.js"></script>
+<title>Timeline Visualizer｜Google マップのタイムライン・移動履歴を地図で可視化</title>
+<meta name="description" content="Google マップからエクスポートしたタイムライン JSON を、移動手段ごとに色分けした地図と再生アニメーションで振り返るツール。選んだファイルの中身は端末の中だけで処理され、外部に送信されません。" />
+<meta name="theme-color" content="#fbfaf8" />
+<meta property="og:url" content="https://path-biz.com/timeline-visualizer/" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="PATH" />
+<meta property="og:title" content="Timeline Visualizer｜Google マップのタイムライン・移動履歴を地図で可視化" />
+<meta property="og:description" content="Google マップのタイムラインを、移動手段ごとに色分けした地図で振り返る。選んだファイルの中身は端末の外に出ません。" />
+<meta property="og:locale" content="ja_JP" />
+<meta name="twitter:card" content="summary" />
+<meta name="twitter:title" content="Timeline Visualizer｜Google マップの移動履歴を地図で可視化" />
+<meta name="twitter:description" content="Google マップのタイムラインを色分けした地図と再生アニメーションで振り返る、端末内処理のWebツール。" />
+<!-- 上の title / description / og:* は JS 未実行時の初期表示 (ja)。
+     applyLang() が起動時に、選ばれた言語のものへ書き換える。 -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317191d'/%3E%3Cpath d='M4 10.5 12 7.5 20 10.5 28 7.5v14L20 24.5 12 21.5 4 24.5z' fill='%23fff'/%3E%3Cpath d='M12 7.5v14M20 10.5v14' stroke='%2317191d' stroke-width='1.4'/%3E%3C/svg%3E" />
+<!-- MapLibre は vendor/ に置いて自前で配信する。CDN から読むと、そこが落ちた
+     日に地図が一切描けずツールごと死ぬ。ファイルは npm の配布物そのままで、
+     更新するときはファイル名の版も一緒に上げる (古い版のキャッシュと混ざらない)。 -->
+<link href="../vendor/maplibre-gl-5.24.0.css" rel="stylesheet" />
+<style>
+  :root {
+    color-scheme: light;
+
+    /* 面と線。地図(positron)が寒色の淡いグレーなので、パネルは
+       わずかに暖色へ振って手前に見せる。 */
+    --bg:      #fbfaf8;
+    --field:   #ffffff;
+    --sunken:  #f4f2ee;
+    --line:    #e8e5df;
+    --line-2:  #d5d1c8;
+
+    --ink:     #17191d;
+    --ink-2:   #5f6570;
+    --ink-3:   #9a9fa8;
+
+    /* 移動手段の色。UI 側は無彩色に徹し、色はデータだけに使う。 */
+    --walk:    #2f7d54;
+    --bike:    #c07a1e;
+    --car:     #2f6bb0;
+    --transit: #7a4bb8;
+    --air:     #bd3f79;
+    --other:   #8b9099;
+    --played:  #d94141;
+    --danger:  #b4232b;
+
+    --r:  7px;
+    --pad: 20px;
+
+    /* 書体。共有画像 (canvas) もこの値を読むので、ここが唯一の持ち場。 */
+    --font: -apple-system, BlinkMacSystemFont, "Helvetica Neue",
+            "Hiragino Sans", "Noto Sans JP", "Yu Gothic",
+            "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", Arial, sans-serif;
+  }
+
+  /* 漢字は日本語と中国語で字形が違う ((骨)(直)(steps) など)。日本語向けの書体が
+     先に来ていると中国語の文章が日本語の字形で出るので、簡体・繁体それぞれの
+     書体を先に置く。ハングルは日本語の書体に無く、字形の取り違えも起きないため
+     既定の並びのままで足りる。 */
+  html[lang="zh-Hans"] {
+    --font: -apple-system, BlinkMacSystemFont, "Helvetica Neue",
+            "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC",
+            Arial, sans-serif;
+  }
+  html[lang="zh-Hant"] {
+    --font: -apple-system, BlinkMacSystemFont, "Helvetica Neue",
+            "PingFang TC", "Microsoft JhengHei", "Noto Sans TC",
+            Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid;
+    grid-template-columns: 372px 1fr;
+    grid-template-rows: auto 1fr;   /* 1 行目は Passage のバナー */
+    font: 13px/1.55 var(--font);
+    color: var(--ink);
+    background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+  }
+  /* 韓国語は語節 (空白で区切られたまとまり) の途中で折り返すと読みにくい。
+     ハングルは既定だと文字単位でどこでも折れてしまうので、空白で折らせる。
+     長すぎて入りきらないものだけは、はみ出させずに途中で折る。 */
+  html[lang="ko"] body { word-break: keep-all; overflow-wrap: break-word; }
+
+  #sidebar {
+    background: var(--bg);
+    border-right: 1px solid var(--line);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #map-wrap { position: relative; min-height: 0; }
+  #map { height: 100%; background: var(--sunken); }
+  .map-unavailable-message {
+    position: absolute; inset: 0; z-index: 1;
+    display: grid; place-items: center;
+    padding: 24px; text-align: center;
+    color: var(--ink-2); background: var(--sunken);
+  }
+  body.map-unavailable #drop { opacity: .55; cursor: not-allowed; }
+
+  /* ---- Passage のバナー ---- */
+
+  /* 画面の一番上に、左右の列をまたいで置く。地図もパネルもこの下から始まる。 */
+  #promo {
+    grid-column: 1 / -1;
+    display: grid; place-items: center;
+    /* バナーの画像自体が白地なので、帯も白で継ぎ目を消す */
+    background: #fff;
+    border-bottom: 1px solid var(--line);
+    padding: 7px var(--pad);
+  }
+  /* 横に伸ばしきると縦まで付いてくる (元画像は 640x100)。
+     上限を決めて、狭い画面でだけ幅に合わせて縮める。 */
+  #promo img {
+    display: block; width: 100%; max-width: 440px; height: auto;
+    transition: opacity .12s;
+  }
+  #promo:hover img { opacity: .82; }
+  #promo:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+  ::selection { background: #17191d; color: #fff; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  #sidebar::-webkit-scrollbar { width: 10px; }
+  #sidebar::-webkit-scrollbar-thumb {
+    background: var(--line-2); border-radius: 10px;
+    border: 3px solid var(--bg);
+  }
+
+  /* ---- 見出し ---- */
+
+  .masthead {
+    display: flex; align-items: center; gap: 10px;
+    padding: var(--pad); padding-bottom: 16px;
+    position: sticky; top: 0; z-index: 2;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .masthead svg { flex: none; display: block; }
+  .masthead .title { min-width: 0; }
+  h1 {
+    font-size: 14px; font-weight: 600; letter-spacing: -.005em;
+    margin: 0; line-height: 1.3;
+  }
+  .sub { color: var(--ink-2); font-size: 11px; margin: 1px 0 0; }
+
+  /* ---- 言語切替 ----
+     言語が 5 つになり、横に並べるボタンでは見出しに収まらないので一覧にした。
+     地球儀を添えて、文字を読まなくても何の一覧か分かるようにしてある。
+     ツールの配色は無彩色に徹しているので (下の :root のコメント参照)、
+     ランディングページの青い .lang-switch は使わず ink 系の色だけで表す。 */
+  .lang-picker {
+    margin-left: auto; flex: none;
+    display: flex; align-items: center; gap: 4px;
+    color: var(--ink-3);
+    transition: color .12s;
+  }
+  .lang-picker:hover, .lang-picker:focus-within { color: var(--ink); }
+  .lang-picker svg { flex: none; display: block; }
+  /* 期間や速度の select と同じ部品だが、見出しの中では枠を消して軽くする */
+  .lang-picker select {
+    width: auto; padding: 4px 22px 4px 6px;
+    font-size: 11px; line-height: 1.3;
+    border-color: transparent; background-color: transparent;
+    background-position: right 5px center;
+    color: inherit;
+  }
+  .lang-picker select:hover { border-color: transparent; background-color: var(--sunken); }
+
+  section { border-top: 1px solid var(--line); padding: 18px var(--pad); }
+  section:first-of-type { border-top: none; }
+  h2 {
+    font-size: 10px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .09em; color: var(--ink-3); margin: 0 0 12px;
+  }
+
+  /* ---- 読み込み ---- */
+
+  #drop {
+    border: 1px dashed var(--line-2);
+    border-radius: var(--r);
+    background: var(--field);
+    padding: 22px 14px;
+    text-align: center;
+    color: var(--ink-2);
+    font-size: 11px;
+    cursor: pointer;
+    transition: border-color .15s, background .15s, color .15s;
+  }
+  #drop:hover { border-color: var(--ink-3); }
+  #drop.over {
+    border-color: var(--ink); border-style: solid;
+    background: var(--sunken); color: var(--ink);
+  }
+  #drop strong {
+    display: block; color: var(--ink); font-size: 13px;
+    font-weight: 550; margin-bottom: 3px;
+  }
+  #file { display: none; }
+
+  .privacy {
+    font-size: 11px; color: var(--ink-2); line-height: 1.7;
+    margin: 12px 0 0; padding: 12px 13px;
+    background: var(--sunken); border-radius: var(--r);
+  }
+  .privacy p { margin: 0; }
+  .privacy b { color: var(--ink); font-weight: 600; }
+
+  .howto { margin-top: 10px; font-size: 11px; color: var(--ink-2); }
+  .howto + .howto { margin-top: 7px; }
+  .howto summary {
+    cursor: pointer; color: var(--ink-2); list-style: none;
+    display: inline-flex; align-items: center; gap: 5px;
+    border-bottom: 1px solid var(--line-2); padding-bottom: 1px;
+  }
+  .howto summary::-webkit-details-marker { display: none; }
+  .howto summary::before {
+    content: ""; width: 0; height: 0; flex: none;
+    border: 3.5px solid transparent; border-left-color: var(--ink-3);
+    margin-right: 1px; transition: transform .15s;
+  }
+  .howto[open] summary::before { transform: rotate(90deg) translateX(1px); }
+  .howto summary:hover { color: var(--ink); }
+  .howto h3 {
+    font-size: 11px; font-weight: 600; color: var(--ink);
+    margin: 12px 0 3px; letter-spacing: .01em;
+  }
+  .howto p { margin: 0; line-height: 1.75; }
+  .howto b { font-weight: 600; color: var(--ink); }
+  .howto ul { margin: 9px 0 0; padding-left: 1.15em; }
+  .howto li { margin-bottom: 6px; line-height: 1.75; }
+  .howto li:last-child { margin-bottom: 0; }
+  .howto li::marker { color: var(--ink-3); }
+  .howto .note {
+    margin-top: 12px; padding-top: 10px;
+    border-top: 1px solid var(--line); color: var(--ink-3);
+  }
+
+  /* ---- フォーム ---- */
+
+  label {
+    display: block; font-size: 10px; color: var(--ink-3);
+    text-transform: uppercase; letter-spacing: .07em;
+    margin-bottom: 4px;
+  }
+  input[type=date], select {
+    width: 100%; padding: 7px 9px;
+    border: 1px solid var(--line-2); border-radius: 6px;
+    font: inherit; background: var(--field); color: var(--ink);
+  }
+  select {
+    appearance: none; padding-right: 26px; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239a9fa8' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 9px center;
+    background-size: 9px;
+  }
+  input[type=date]:hover, select:hover { border-color: var(--ink-3); }
+  /* 日付と時刻を横に並べる。時刻は "24:00" が入れば足りる */
+  .row { display: flex; gap: 6px; }
+  .row > input { flex: 1; min-width: 0; }
+  .row > select { flex: 0 0 92px; }
+  .field + .field, .player + .field { margin-top: 12px; }
+
+  .presets { display: flex; gap: 5px; margin-top: 10px; }
+  .presets button {
+    flex: 1; padding: 5px 4px; font: inherit; font-size: 11px;
+    border: 1px solid var(--line-2); background: var(--field);
+    border-radius: 5px; cursor: pointer; color: var(--ink-2);
+    white-space: nowrap; transition: border-color .12s, color .12s;
+  }
+  .presets button:hover { border-color: var(--ink); color: var(--ink); }
+
+  /* 旅行だけを振り返るボタン。ほかの期間ボタンと違って再生まで進むので、
+     塗りつぶして別物に見せる。 */
+  #trips {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; margin-top: 8px; padding: 10px;
+    font: inherit; font-size: 13px; font-weight: 550;
+    border: 1px solid var(--ink); border-radius: 6px;
+    background: var(--ink); color: #fff; cursor: pointer;
+    transition: opacity .12s;
+  }
+  #trips::before {
+    content: ""; width: 0; height: 0; margin-right: -4px;
+    border: 5px solid transparent; border-left: 8px solid currentColor;
+  }
+  #trips:hover { opacity: .85; }
+  #trips-note { font-size: 11px; color: var(--ink-2); line-height: 1.6; margin: 8px 0 0; }
+  #trips-note button {
+    padding: 0; border: 0; border-bottom: 1px solid var(--line-2);
+    font: inherit; background: none; color: var(--ink-2); cursor: pointer;
+  }
+  #trips-note button:hover { color: var(--ink); }
+
+  /* ---- チェックボックス・ラジオ ---- */
+
+  .checks { display: grid; gap: 9px; }
+  .check {
+    display: flex; align-items: flex-start; gap: 9px;
+    font-size: 12px; color: var(--ink); cursor: pointer;
+  }
+  .check input {
+    appearance: none; margin: 1px 0 0; flex: none;
+    width: 15px; height: 15px; border-radius: 4px;
+    border: 1px solid var(--line-2); background: var(--field);
+    cursor: pointer; transition: border-color .12s, background .12s;
+  }
+  .check:hover input { border-color: var(--ink-3); }
+  .check input:checked {
+    background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.3l2.3 2.3 4.5-5' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat;
+    border-color: var(--ink);
+  }
+  /* ラジオは丸。中の点は背景で描くので、チェックの画像を上書きする */
+  .check input[type=radio] { border-radius: 50%; }
+  .check input[type=radio]:checked {
+    background: radial-gradient(circle at center, var(--ink) 0 3.2px, var(--field) 3.7px);
+    border-color: var(--ink);
+  }
+
+  /* 上のチェック・ラジオにぶら下がる選択。左の線でどこまでが従属かを示す */
+  .sub {
+    display: grid; gap: 9px;
+    margin-left: 7px; padding-left: 16px;
+    border-left: 1px solid var(--line-2);
+  }
+  .sub[hidden] { display: none; }
+  /* 選ばれていない側は、消さずに薄くして触れなくする。出し入れすると
+     ラジオを行き来するたびに下の行が跳ねて、どこを触っているか見失う。 */
+  .sub.off { opacity: .35; }
+  .sub.off * { pointer-events: none; }
+
+  .hint { font-size: 11px; color: var(--ink-2); line-height: 1.6; margin: 12px 0 0; }
+
+  button.wide {
+    width: 100%; margin-top: 10px; padding: 8px;
+    font: inherit; font-size: 12px;
+    border: 1px solid var(--line-2); border-radius: 6px;
+    background: var(--field); color: var(--ink); cursor: pointer;
+    transition: border-color .12s, background .12s, color .12s;
+  }
+  button.wide:hover:not(:disabled) { border-color: var(--ink); background: var(--ink); color: #fff; }
+  button.wide:disabled { color: var(--ink-3); background: transparent; cursor: default; }
+
+  /* ---- 統計 ---- */
+
+  .stats {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 1px; background: var(--line);
+    border: 1px solid var(--line); border-radius: var(--r);
+    overflow: hidden;
+  }
+  .stat { background: var(--field); padding: 10px 12px; }
+  .stat .k {
+    font-size: 10px; color: var(--ink-3);
+    letter-spacing: .06em; text-transform: uppercase;
+  }
+  .stat .v {
+    font-size: 17px; line-height: 1.35; letter-spacing: -.015em;
+    font-variant-numeric: tabular-nums; margin-top: 1px;
+  }
+
+  /* ---- 凡例 ---- */
+
+  .legend { display: grid; gap: 8px; }
+  .legend div { display: flex; align-items: center; gap: 9px; font-size: 12px; }
+  .legend b {
+    margin-left: auto; font-weight: 400; font-size: 11px;
+    color: var(--ink-2); font-variant-numeric: tabular-nums;
+  }
+  .swatch { width: 18px; height: 3px; border-radius: 2px; flex: none; }
+  /* 途切れた区間は色ではなく線種で示すので、凡例でも中立色にする */
+  .swatch.gap { height: 0; border-radius: 0; border-top: 2px dashed var(--ink-3); }
+  .swatch.gap.solid { border-top: 1px solid var(--ink-3); }
+
+  /* ---- 再生 ---- */
+
+  .player { display: flex; align-items: center; gap: 12px; }
+  #play {
+    width: 36px; height: 36px; flex: none; border-radius: 50%;
+    border: 1px solid var(--line-2); background: var(--field);
+    cursor: pointer; position: relative; padding: 0;
+    transition: border-color .12s, background .12s;
+  }
+  #play:hover:not(:disabled) { border-color: var(--ink); background: var(--ink); }
+  #play::before {
+    content: ""; position: absolute; inset: 0; margin: auto;
+    width: 0; height: 0;
+    border: 6px solid transparent; border-left: 10px solid var(--ink);
+    transform: translateX(2px);
+  }
+  #play:hover:not(:disabled)::before { border-left-color: #fff; }
+  /* 再生中は一時停止の 2 本線に切り替える */
+  #play.playing::before {
+    width: 4px; height: 12px; border: none; transform: translateX(-3.5px);
+    background: var(--ink); box-shadow: 7px 0 0 var(--ink);
+  }
+  #play.playing:hover::before { background: #fff; box-shadow: 7px 0 0 #fff; }
+  #play:disabled { cursor: default; border-color: var(--line); }
+  #play:disabled::before { border-left-color: var(--ink-3); }
+
+  #seek {
+    flex: 1; min-width: 0; appearance: none;
+    background: transparent; height: 16px; cursor: pointer;
+  }
+  /* 再生済みの部分を塗る。--p は paintSeek() が更新する。 */
+  #seek::-webkit-slider-runnable-track {
+    height: 3px; border-radius: 3px;
+    background: linear-gradient(to right,
+      var(--played) 0 var(--p, 0%), var(--line-2) var(--p, 0%) 100%);
+  }
+  #seek::-moz-range-track { height: 3px; border-radius: 3px; background: var(--line-2); }
+  #seek::-moz-range-progress { height: 3px; border-radius: 3px; background: var(--played); }
+  #seek::-webkit-slider-thumb {
+    appearance: none; width: 13px; height: 13px; border-radius: 50%;
+    background: var(--played); border: 2px solid var(--field);
+    margin-top: -5px; box-shadow: 0 0 0 1px var(--line-2);
+  }
+  #seek::-moz-range-thumb {
+    width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--field);
+    background: var(--played); box-shadow: 0 0 0 1px var(--line-2);
+  }
+  #seek:disabled { cursor: default; opacity: .55; }
+
+  #clock {
+    font-variant-numeric: tabular-nums; font-size: 11px;
+    text-align: center; color: var(--ink-2);
+    margin-top: 10px; min-height: 17px;
+  }
+
+  /* ---- 状態表示 ---- */
+
+  #status {
+    font-size: 11px; color: var(--ink-2); line-height: 1.5;
+    margin-top: 10px; min-height: 16px;
+  }
+  #status.error { color: var(--danger); }
+
+  section.disabled { opacity: .45; pointer-events: none; }
+
+  footer {
+    padding: 14px var(--pad) 26px;
+    border-top: 1px solid var(--line);
+    font-size: 11px;
+  }
+  footer a { color: var(--ink-3); text-decoration: none; }
+  footer a:hover { color: var(--ink); text-decoration: underline; }
+
+  /* ---- 地図上のパーツ ---- */
+
+  .maplibregl-popup-content {
+    border-radius: var(--r); border: 1px solid var(--line);
+    padding: 12px 13px; box-shadow: 0 6px 20px rgba(23, 25, 29, .13);
+    font: 13px/1.55 var(--font);
+    color: var(--ink);
+  }
+  .maplibregl-ctrl-group { border-radius: 6px !important; box-shadow: 0 1px 4px rgba(23,25,29,.16) !important; }
+
+  /* 拡大縮小 (右上) と同じ高さと影で、出典表示の上に置く。
+     アイコンだけでは何が起きるか読めないので、文字を添える。 */
+  #share {
+    position: absolute; right: 10px; bottom: 34px;
+    height: 32px; padding: 0 11px;
+    display: flex; align-items: center; gap: 6px;
+    border: 0; border-radius: 6px;
+    background: var(--field); color: var(--ink);
+    /* ボタンは font を継がない */
+    font: 500 12px/1 var(--font);
+    white-space: nowrap;
+    box-shadow: 0 1px 4px rgba(23, 25, 29, .16);
+    cursor: pointer;
+    transition: background .12s, opacity .15s;
+  }
+  #share svg { flex: none; display: block; }
+  #share:hover { background: var(--sunken); }
+  #share:active { background: var(--line); }
+  #share:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  /* 経路が無いうちは押しても何も作れない */
+  #share:disabled { opacity: 0; pointer-events: none; }
+  #share.busy { color: var(--ink-3); cursor: default; }
+  /* 旅の番号と日付。スマホでは再生ボタンが画面の外にあるので、
+     押すと一時停止・再開もできるようにする。 */
+  #trip-caption {
+    position: absolute; left: 10px; top: 10px;
+    display: flex; align-items: center; gap: 8px;
+    max-width: calc(100% - 64px); padding: 8px 12px;
+    border: 0; border-radius: 6px;
+    background: var(--field); color: var(--ink);
+    font: 550 13px/1.3 var(--font); text-align: left;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 1px 4px rgba(23, 25, 29, .16);
+    cursor: pointer;
+  }
+  #trip-caption[hidden] { display: none; }
+  #trip-caption:disabled { cursor: default; }
+  #trip-caption::before {
+    content: ""; width: 0; height: 0; flex: none; margin-right: -4px;
+    border: 5px solid transparent; border-left: 8px solid var(--ink);
+  }
+  #trip-caption.playing::before {
+    width: 3px; height: 10px; border: none; margin-right: 5px;
+    background: var(--ink); box-shadow: 5px 0 0 var(--ink);
+  }
+  #trip-caption:disabled::before { display: none; }
+  .home-pin {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--ink); border: 4px solid #fff;
+    box-shadow: 0 1px 5px rgba(23, 25, 29, .4);
+  }
+  body.picking-home .maplibregl-canvas { cursor: crosshair !important; }
+  .editor-when { font-size: 11px; color: var(--ink-2); margin-bottom: 8px; }
+  .editor select { font-size: 12px; }
+
+  /* ---- 狭い画面 ---- */
+
+  #split { display: none; }
+
+  @media (max-width: 760px) {
+    /* --split は境界のドラッグで書き換わる。未設定なら 46vh。 */
+    body {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto var(--split, 46vh) auto 1fr;
+    }
+    #promo { order: 0; padding: 6px 12px; }
+    #map-wrap { order: 1; }
+    #split { order: 2; }
+    #sidebar { order: 3; border-right: none; }
+    .masthead { position: static; }
+
+    #split {
+      display: flex; align-items: center; justify-content: center;
+      height: 22px; background: var(--bg);
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      cursor: row-resize;
+      touch-action: none; /* ドラッグがページのスクロールに化けるのを防ぐ */
+    }
+    #split::before {
+      content: ""; width: 44px; height: 4px; border-radius: 2px;
+      background: var(--line-2); transition: background .12s;
+    }
+    #split:active::before, #split:focus-visible::before { background: var(--ink-3); }
+  }
+
+  /* ドラッグ中に地図や文字が選択されると操作が途切れる */
+  body.resizing { user-select: none; -webkit-user-select: none; }
+  body.resizing #map { pointer-events: none; }
+</style>
+<link rel="stylesheet" href="/policy-navigation.css">
+<meta name="robots" content="noindex, nofollow">
+</head>
+<body>
+
+<!-- 自作アプリの案内。href は既定が PC 向けで、iOS と Android のときだけ
+     ページ末尾のスクリプトが各ストアへ差し替える。
+     バナーは日英 2 言語分あり、両方を data URI で埋め込むと読者が見ない方の
+     言語分まで base64 で約 30KB 余計にページへ乗ってしまうため、ここは普通の
+     ファイルにして必要な方だけを読み込ませている。 -->
+<a id="promo" href="https://path-biz.com" target="_blank" rel="noopener">
+  <img src="../promo-ja.jpg" width="640" height="100" id="promo-img"
+       alt="Passage: Mapping Your Moments — 思い出の旅の軌跡を残しませんか？" />
+</a>
+
+<div id="sidebar">
+  <header class="masthead">
+    <!-- 三つ折りの地図。小さく置いても地図とわかる形を優先した。 -->
+    <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="7" fill="#17191d" />
+      <path d="M4 10.5 12 7.5 20 10.5 28 7.5v14L20 24.5 12 21.5 4 24.5z" fill="#fff" />
+      <path d="M12 7.5v14M20 10.5v14" stroke="#17191d" stroke-width="1.4" />
+    </svg>
+    <div class="title">
+      <h1>Timeline Visualizer</h1>
+      <p class="sub" data-i18n="masthead.sub">Google マップのタイムラインを地図で描く</p>
+    </div>
+    <div class="lang-picker">
+      <!-- 地球儀。経線を 1 本入れただけの形で、15px でも潰れない -->
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.7" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M3 12h18" />
+        <path d="M12 3c2.5 2.4 3.9 5.6 3.9 9S14.5 18.6 12 21c-2.5-2.4-3.9-5.6-3.9-9S9.5 5.4 12 3z" />
+      </svg>
+      <!-- 言語名はその言語自身で書く。翻訳しないので data-i18n は付けない -->
+      <select id="lang" data-i18n-aria="lang.toggleAria" aria-label="表示言語">
+        <option value="ja">日本語</option>
+        <option value="en">English</option>
+        <option value="ko">한국어</option>
+        <option value="zh-Hans">简体中文</option>
+        <option value="zh-Hant">繁體中文</option>
+      </select>
+    </div>
+  </header>
+
+  <section>
+    <div id="drop">
+      <strong data-i18n="drop.title">JSON をドロップ</strong>
+      <span data-i18n="drop.sub">またはクリックしてファイルを選択</span>
+    </div>
+    <input type="file" id="file" accept=".json,application/json" />
+    <div id="status"></div>
+    <div class="privacy">
+      <p data-i18n-html="privacy.html">選択したファイルの中身は、読込みから地図上への描画まで、<b>すべてお使いの端末の中だけ</b>で処理されます。外部に送信されることも、保存されることもありません。</p>
+    </div>
+    <details class="howto">
+      <summary data-i18n="about.title">Timeline Visualizerでできること</summary>
+      <p data-i18n="about.description">Google マップから書き出したタイムラインのJSONを読み込み、移動履歴を地図で可視化するWebツールです。期間を選んで、徒歩・電車・車・飛行機などの経路を色分けして再生できます。移動距離や移動時間を振り返り、地図を画像で保存できます。新しい位置情報の記録は行いません。</p>
+    </details>
+    <details class="howto">
+      <summary data-i18n="howto.summary">タイムラインの書き出し方</summary>
+      <h3>iPhone</h3>
+      <p data-i18n-html="howto.iphone.html">Google マップアプリ →&nbsp;プロフィール写真 →&nbsp;設定 →&nbsp;位置情報とプライバシー →&nbsp;<b>タイムライン データをエクスポート</b> →&nbsp;ファイルに保存</p>
+      <h3>Android</h3>
+      <p data-i18n-html="howto.android.html">マップアプリではなく<b>端末の設定</b>から。設定 →&nbsp;位置情報 →&nbsp;位置情報サービス →&nbsp;タイムライン →&nbsp;<b>タイムライン データをエクスポート</b> →&nbsp;続行 →&nbsp;保存先を選ぶ</p>
+      <p class="note" data-i18n="howto.note">保存されるのは location-history.json です。項目名は端末や時期によって多少異なる場合があります。</p>
+    </details>
+  </section>
+
+  <section id="range-section" class="disabled">
+    <h2 data-i18n="range.h">期間</h2>
+    <div class="field">
+      <label for="from" data-i18n="range.from">開始</label>
+      <div class="row">
+        <input type="date" id="from" />
+        <select id="from-time" data-i18n-aria="range.fromAria" aria-label="開始時刻"></select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="to" data-i18n="range.to">終了</label>
+      <div class="row">
+        <input type="date" id="to" />
+        <select id="to-time" data-i18n-aria="range.toAria" aria-label="終了時刻"></select>
+      </div>
+    </div>
+    <div class="presets">
+      <button data-preset="7" data-i18n="range.preset7">7日</button>
+      <button data-preset="30" data-i18n="range.preset30">30日</button>
+      <button data-preset="365" data-i18n="range.preset365">1年</button>
+      <button data-preset="all" data-i18n="range.presetAll">全期間</button>
+    </div>
+    <button id="trips" type="button" data-i18n="trips.button">2026年の旅</button>
+    <p id="trips-note" role="status" hidden><span id="trips-msg"></span> <button id="trips-home" type="button"></button></p>
+  </section>
+
+  <section id="stats-section" class="disabled">
+    <h2 data-i18n="stats.h">統計</h2>
+    <div class="stats">
+      <div class="stat"><div class="k" data-i18n="stats.dist">移動距離</div><div class="v" id="s-dist">–</div></div>
+      <div class="stat"><div class="k" data-i18n="stats.time">移動時間</div><div class="v" id="s-time">–</div></div>
+      <div class="stat"><div class="k" data-i18n="stats.tracks">経路</div><div class="v" id="s-tracks">–</div></div>
+      <div class="stat"><div class="k" data-i18n="stats.points">地点数</div><div class="v" id="s-points">–</div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 data-i18n="legend.h">移動手段</h2>
+    <div class="legend">
+      <div><span class="swatch" style="background:var(--walk)"></span><span data-i18n="legend.walk">徒歩・ランニング</span><b id="d-walk">–</b></div>
+      <div><span class="swatch" style="background:var(--bike)"></span><span data-i18n="legend.bike">自転車</span><b id="d-bike">–</b></div>
+      <div><span class="swatch" style="background:var(--car)"></span><span data-i18n="legend.car">自動車・バイク</span><b id="d-car">–</b></div>
+      <div><span class="swatch" style="background:var(--transit)"></span><span data-i18n="legend.transit">電車・バス</span><b id="d-transit">–</b></div>
+      <div><span class="swatch" style="background:var(--air)"></span><span data-i18n="legend.air">飛行機・船</span><b id="d-air">–</b></div>
+      <div><span class="swatch" style="background:var(--other)"></span><span data-i18n="legend.other">その他・不明</span><b id="d-other">–</b></div>
+      <div><span id="gap-swatch" class="swatch gap"></span><span data-i18n="legend.gap">記録が途切れた区間</span><b id="gap-legend-style" data-i18n="options.gapDotted">点線</b></div>
+    </div>
+  </section>
+
+  <section id="player-section" class="disabled">
+    <h2 data-i18n="player.h">再生</h2>
+    <div class="player">
+      <button id="play" disabled aria-label="再生"></button>
+      <input type="range" id="seek" min="0" max="1000" value="0" disabled data-i18n-aria="player.seekAria" aria-label="再生位置" />
+    </div>
+    <div id="clock"></div>
+    <div class="field">
+      <label for="speed" data-i18n="player.speed">速度</label>
+      <select id="speed">
+        <option value="60" data-i18n="player.speed.60">1分 / 秒</option>
+        <option value="600" data-i18n="player.speed.600">10分 / 秒</option>
+        <option value="1800" data-i18n="player.speed.1800">30分 / 秒</option>
+        <option value="3600" selected data-i18n="player.speed.3600">1時間 / 秒</option>
+        <option value="10800" data-i18n="player.speed.10800">3時間 / 秒</option>
+        <option value="21600" data-i18n="player.speed.21600">6時間 / 秒</option>
+        <option value="86400" data-i18n="player.speed.86400">1日 / 秒</option>
+        <option value="604800" data-i18n="player.speed.604800">1週間 / 秒</option>
+        <option value="2592000" data-i18n="player.speed.2592000">1ヶ月 / 秒</option>
+      </select>
+    </div>
+    <div class="checks" style="margin-top:14px">
+      <label class="check"><input type="checkbox" id="skip" checked /><span data-i18n="player.skip">30分以上の停止を飛ばす</span></label>
+      <label class="check"><input type="checkbox" id="follow" /><span data-i18n="player.follow">再生中に現在地を追う</span></label>
+      <div class="sub" id="follow-sub" hidden>
+        <label class="check"><input type="radio" name="zoom-mode" id="zoom-auto" checked /><span data-i18n="player.zoomAuto">縮尺を自動変更する</span></label>
+        <div class="sub" id="zoom-auto-sub">
+          <label class="check"><input type="checkbox" id="hold" checked /><span data-i18n="player.hold">縮尺の変更中は再生を止める</span></label>
+        </div>
+        <label class="check"><input type="radio" name="zoom-mode" id="zoom-fixed" /><span data-i18n="player.zoomFixed">縮尺を固定する</span></label>
+        <div class="sub" id="zoom-fixed-sub">
+          <select id="scale" data-i18n-aria="player.scaleAria" aria-label="固定する縮尺" disabled>
+            <option value="0" selected data-i18n="player.scale.auto">自動(今の地図の縮尺)</option>
+            <option value="1000" data-i18n="player.scale.1000">1,000分の1</option>
+            <option value="5000" data-i18n="player.scale.5000">5,000分の1</option>
+            <option value="10000" data-i18n="player.scale.10000">10,000分の1</option>
+            <option value="25000" data-i18n="player.scale.25000">25,000分の1</option>
+            <option value="50000" data-i18n="player.scale.50000">50,000分の1</option>
+            <option value="100000" data-i18n="player.scale.100000">100,000分の1</option>
+            <option value="250000" data-i18n="player.scale.250000">250,000分の1</option>
+            <option value="500000" data-i18n="player.scale.500000">500,000分の1</option>
+            <option value="1000000" data-i18n="player.scale.1000000">1,000,000分の1</option>
+            <option value="5000000" data-i18n="player.scale.5000000">5,000,000分の1</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <p class="hint" data-i18n="player.hint">自動変更では、同じ移動手段が続く区間の実際の速さと広がり、そして再生倍率で縮尺が決まります。固定では、地図の縮尺は再生の間ずっと変わりません。どちらも地図を操作すると追尾は解除されます。</p>
+  </section>
+
+  <section id="options-section" class="disabled">
+    <h2 data-i18n="options.h">表示</h2>
+    <div class="checks">
+      <label class="check"><input type="checkbox" id="smooth" checked /><span data-i18n="options.smooth">ポイント間をなめらかにする</span></label>
+      <label class="check"><input type="checkbox" id="despike" checked /><span data-i18n="options.despike">計測誤差の点を除去する</span></label>
+      <label class="check"><input type="checkbox" id="connect" checked /><span data-i18n="options.connect">途切れた区間をつなぐ</span></label>
+      <div class="sub">
+        <div class="field">
+          <label for="gap-style" data-i18n="options.gapStyle">補完区間の線</label>
+          <select id="gap-style">
+            <option value="dotted" selected data-i18n="options.gapDotted">点線</option>
+            <option value="solid" data-i18n="options.gapSolid">細い実線</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="edit-section" class="disabled">
+    <h2 data-i18n="edit.h">移動手段の修正</h2>
+    <p class="hint" style="margin-top:0" data-i18n="edit.hint">地図上の経路をクリックすると移動手段を変更できます。</p>
+    <button id="export" class="wide" disabled data-i18n="edit.exportNone">修正はまだありません</button>
+  </section>
+
+  <footer>
+    <a href="/">PATH</a>
+    <a href="/passage/">Passage</a>
+    <a href="/ratiofit/">RatioFit</a>
+    <a href="https://sites.google.com/view/passage-app-privacypolicy" target="_blank" rel="noopener" data-i18n="footer.privacy">プライバシーポリシー</a>
+  <nav class="policy-links" aria-label="Privacy and legal"><a href="/privacy/">プライバシー情報 / Privacy</a><a href="/legal/">特定商取引法に基づく表記 / Legal</a></nav></footer>
+</div>
+
+<div id="map-wrap">
+  <div id="map"></div>
+  <button id="trip-caption" type="button" hidden></button>
+  <button id="share" type="button" disabled>
+    <!-- 矢印を線で囲わず、受け皿へ下ろす形にする。小さくしても線が交差しない。 -->
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 3.5v11" />
+      <path d="M7.5 10.5 12 15l4.5-4.5" />
+      <path d="M4.5 16.5v2A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-2" />
+    </svg>
+    <span id="share-text" data-i18n="share.save">画像を保存</span>
+  </button>
+</div>
+
+<!-- 狭い画面でだけ現れる、地図と操作パネルの境界。上下にドラッグして比率を変える。 -->
+<div id="split" role="separator" aria-orientation="horizontal" tabindex="0"
+     data-i18n-aria="split.aria" aria-label="地図と操作パネルの高さの比率" aria-valuemin="0" aria-valuemax="100"></div>
+
+<script src="../vendor/maplibre-gl-5.24.0.js"></script>
+<script>
+"use strict";
+(() => {
+
+/* ============================================================
+ * 多言語化 (i18n)
+ *
+ * 辞書 + キー方式。LP のような span 二重化はできない — 統計や状態表示など
+ * 多くの文字列が JS 側で組み立てられるため。どの言語も同じキー集合を持つ。
+ * data-i18n / data-i18n-html / data-i18n-aria を付けた要素は applyLang() が
+ * 一括で書き換える。マークアップ上の初期値は常に ja (JS 実行前でも白紙にしない)。
+ * ============================================================ */
+
+const I18N = {
+  ja: {
+    "about.title": "Timeline Visualizerでできること",
+    "about.description": "Google マップから書き出したタイムラインのJSONを読み込み、移動履歴を地図で可視化するWebツールです。期間を選んで、徒歩・電車・車・飛行機などの経路を色分けして再生できます。移動距離や移動時間を振り返り、地図を画像で保存できます。新しい位置情報の記録は行いません。",
+    "meta.title": "Timeline Visualizer｜Google マップのタイムライン・移動履歴を地図で可視化",
+    "meta.description": "Google マップからエクスポートしたタイムライン JSON を、移動手段ごとに色分けした地図と再生アニメーションで振り返るツール。選んだファイルの中身は端末の中だけで処理され、外部に送信されません。",
+    "meta.ogTitle": "Timeline Visualizer",
+    "meta.ogDescription": "Google マップのタイムラインを、移動手段ごとに色分けした地図で振り返る。選んだファイルの中身は端末の外に出ません。",
+    "map.unsupported": "このブラウザでは地図の表示に必要なWebGLを利用できません。説明と書き出し手順は引き続きご覧いただけます。",
+    "map.loadFailed": "地図を初期化できませんでした。時間をおいて再読み込みしてください。説明と書き出し手順は引き続きご覧いただけます。",
+
+    "promo.alt": "Passage: Mapping Your Moments — 思い出の旅の軌跡を残しませんか？",
+
+    "masthead.sub": "Google マップのタイムラインを地図で描く",
+    "lang.toggleAria": "表示言語",
+
+    "drop.title": "JSON をドロップ",
+    "drop.sub": "またはクリックしてファイルを選択",
+
+    "privacy.html": "選択したファイルの中身は、読込みから地図上への描画まで、<b>すべてお使いの端末の中だけ</b>で処理されます。外部に送信されることも、保存されることもありません。",
+
+    "howto.summary": "タイムラインの書き出し方",
+    "howto.iphone.html": "Google マップアプリ →&nbsp;プロフィール写真 →&nbsp;設定 →&nbsp;位置情報とプライバシー →&nbsp;<b>タイムライン データをエクスポート</b> →&nbsp;ファイルに保存",
+    "howto.android.html": "マップアプリではなく<b>端末の設定</b>から。設定 →&nbsp;位置情報 →&nbsp;位置情報サービス →&nbsp;タイムライン →&nbsp;<b>タイムライン データをエクスポート</b> →&nbsp;続行 →&nbsp;保存先を選ぶ",
+    "howto.note": "保存されるのは location-history.json です。項目名は端末や時期によって多少異なる場合があります。",
+
+    "range.h": "期間",
+    "range.from": "開始",
+    "range.fromAria": "開始時刻",
+    "range.to": "終了",
+    "range.toAria": "終了時刻",
+    "range.preset7": "7日",
+    "range.preset30": "30日",
+    "range.preset365": "1年",
+    "range.presetAll": "全期間",
+
+    "trips.button": "2026年の旅",
+    "trips.title": "2026年の旅 {n}回",
+    "trips.titleOne": "2026年の旅 {n}回",
+    "trips.none": "2026年の旅行は見つかりませんでした。日常の移動だけのようです。",
+    "trips.noYear": "このファイルには2026年の記録がありません。",
+    "trips.noHome": "自宅の場所を判定できませんでした。地図で自宅をタップしてください。",
+    "trips.fixHome": "自宅の判定を直す",
+    "trips.pickHome": "地図で自宅をタップしてください",
+    "trips.cancel": "やめる",
+    "trips.speedAuto": "自動（全体で約1分）",
+
+    "stats.h": "統計",
+    "stats.dist": "移動距離",
+    "stats.time": "移動時間",
+    "stats.tracks": "経路",
+    "stats.points": "地点数",
+
+    "legend.h": "移動手段",
+    "legend.walk": "徒歩・ランニング",
+    "legend.bike": "自転車",
+    "legend.car": "自動車・バイク",
+    "legend.transit": "電車・バス",
+    "legend.air": "飛行機・船",
+    "legend.other": "その他・不明",
+    "legend.gap": "記録が途切れた区間",
+
+    "player.h": "再生",
+    "player.playAria": "再生",
+    "player.pauseAria": "一時停止",
+    "player.seekAria": "再生位置",
+    "player.speed": "速度",
+    "player.speed.60": "1分 / 秒",
+    "player.speed.600": "10分 / 秒",
+    "player.speed.1800": "30分 / 秒",
+    "player.speed.3600": "1時間 / 秒",
+    "player.speed.10800": "3時間 / 秒",
+    "player.speed.21600": "6時間 / 秒",
+    "player.speed.86400": "1日 / 秒",
+    "player.speed.604800": "1週間 / 秒",
+    "player.speed.2592000": "1ヶ月 / 秒",
+    "player.skip": "30分以上の停止を飛ばす",
+    "player.follow": "再生中に現在地を追う",
+    "player.zoomAuto": "縮尺を自動変更する",
+    "player.hold": "縮尺の変更中は再生を止める",
+    "player.zoomFixed": "縮尺を固定する",
+    "player.scaleAria": "固定する縮尺",
+    "player.scale.auto": "自動(今の地図の縮尺)",
+    "player.scale.1000": "1,000分の1",
+    "player.scale.5000": "5,000分の1",
+    "player.scale.10000": "10,000分の1",
+    "player.scale.25000": "25,000分の1",
+    "player.scale.50000": "50,000分の1",
+    "player.scale.100000": "100,000分の1",
+    "player.scale.250000": "250,000分の1",
+    "player.scale.500000": "500,000分の1",
+    "player.scale.1000000": "1,000,000分の1",
+    "player.scale.5000000": "5,000,000分の1",
+    "player.hint": "自動変更では、同じ移動手段が続く区間の実際の速さと広がり、そして再生倍率で縮尺が決まります。固定では、地図の縮尺は再生の間ずっと変わりません。どちらも地図を操作すると追尾は解除されます。",
+
+    "options.h": "表示",
+    "options.smooth": "ポイント間をなめらかにする",
+    "options.despike": "計測誤差の点を除去する",
+    "options.connect": "途切れた区間をつなぐ",
+    "options.gapStyle": "補完区間の線",
+    "options.gapDotted": "点線",
+    "options.gapSolid": "細い実線",
+
+    "edit.h": "移動手段の修正",
+    "edit.hint": "地図上の経路をクリックすると移動手段を変更できます。",
+    "edit.exportNone": "修正はまだありません",
+    "edit.exportCount": "{n} 件の修正を含めて書き出す",
+    "edit.exportCountOne": "{n} 件の修正を含めて書き出す",
+
+    "share.save": "画像を保存",
+    "share.saving": "保存中…",
+    "share.saved": "{name} を保存しました。",
+    "share.failed": "画像を保存できませんでした: {msg}",
+    "share.blobFailed": "画像を作れませんでした",
+    "share.periodLabel": "期間",
+    "share.distLabel": "移動距離",
+    "share.timeLabel": "移動時間",
+
+    "split.aria": "地図と操作パネルの高さの比率",
+    "footer.privacy": "プライバシーポリシー",
+
+    "status.loading": "読み込み中… ({mb} MB)",
+    "status.parsing": "解析中… ({mb} MB)",
+    "status.building": "経路を構築中…",
+    "status.loaded": "{n} 件の経路 ({from} 〜 {to})",
+    "status.tracksPoints": "{tracks} 件の経路 / {points} 点",
+    "status.gapsConnected": "途切れ {n} 箇所を接続（{style}）",
+    "status.thinned": "{n} 点から間引き",
+    "status.despiked": "飛び値 {n} 点を除去 ({pct}%)",
+    "status.unknownTypes": "判別できない移動手段 {n} 種 ({sample})",
+
+    "err.badJson": "JSON として読めませんでした。",
+    "err.noSegments": "semanticSegments が見つかりません。スマホの Google マップアプリから書き出した location-history.json を選んでください。",
+    "err.noTracks": "移動経路が 1 件も見つかりませんでした。",
+    "err.noTracksInRange": "この期間には移動経路がありません。",
+
+    "category.walk": "徒歩",
+    "category.bike": "自転車",
+    "category.car": "自動車",
+    "category.transit": "電車・バス",
+    "category.air": "飛行機・船",
+    "category.other": "その他",
+
+    "edittype.WALKING": "徒歩",
+    "edittype.RUNNING": "ランニング",
+    "edittype.CYCLING": "自転車",
+    "edittype.IN_PASSENGER_VEHICLE": "自動車",
+    "edittype.MOTORCYCLING": "バイク",
+    "edittype.IN_BUS": "バス",
+    "edittype.IN_TRAIN": "電車",
+    "edittype.IN_SUBWAY": "地下鉄",
+    "edittype.IN_TRAM": "路面電車",
+    "edittype.FLYING": "飛行機",
+    "edittype.IN_FERRY": "船",
+    "edittype.UNKNOWN_ACTIVITY_TYPE": "不明",
+
+    "editor.whenSep": " 〜 ",
+  },
+
+  en: {
+    "about.title": "What Timeline Visualizer does",
+    "about.description": "Load a Timeline JSON file exported from Google Maps to visualize your location history on a map. Select a date range and replay routes by walking, train, car, plane, and other transport modes. Review travel distance and time, and save the map as an image. This tool does not record new locations.",
+    "meta.title": "Timeline Visualizer — Draw your Google Maps Timeline on a map",
+    "meta.description": "A tool for reliving the Timeline JSON exported from Google Maps as a map colour-coded by transport mode, with a playback animation. The file you select is processed entirely on your device and never sent anywhere.",
+    "meta.ogTitle": "Timeline Visualizer",
+    "meta.ogDescription": "Relive your Google Maps Timeline as a map colour-coded by transport mode. The file you select never leaves your device.",
+    "map.unsupported": "This browser cannot use the WebGL required to display the map. You can still read the instructions and export steps.",
+    "map.loadFailed": "The map could not be initialised. Please reload the page and try again. You can still read the instructions and export steps.",
+
+    "promo.alt": "Passage: Mapping Your Moments — Capture Every Move, Memory",
+
+    "masthead.sub": "Draw your Google Maps Timeline on a map",
+    "lang.toggleAria": "Display language",
+
+    "drop.title": "Drop JSON here",
+    "drop.sub": "or click to choose a file",
+
+    "privacy.html": "From loading to drawing on the map, the contents of the file you select are processed <b>entirely on your own device</b>. Nothing is ever sent out or stored elsewhere.",
+
+    "howto.summary": "How to export your Timeline",
+    // iPhone の項目名は実機で確認済み (Location & Privacy。以前は Personal content と
+    // 書いていたが、そういう項目は無かった)。Android の方は未確認のまま。
+    "howto.iphone.html": "Google Maps app →&nbsp;your profile picture →&nbsp;Settings →&nbsp;Location &amp; Privacy →&nbsp;<b>Export Timeline data</b> →&nbsp;Save to Files",
+    "howto.android.html": "From the <b>device Settings</b>, not the Maps app. Settings →&nbsp;Location →&nbsp;Location services →&nbsp;Timeline →&nbsp;<b>Export Timeline data</b> →&nbsp;Continue →&nbsp;choose where to save",
+    "howto.note": "The saved file is named location-history.json. Field names may vary slightly by device and version.",
+
+    "range.h": "Time range",
+    "range.from": "Start",
+    "range.fromAria": "Start time",
+    "range.to": "End",
+    "range.toAria": "End time",
+    "range.preset7": "7 days",
+    "range.preset30": "30 days",
+    "range.preset365": "1 year",
+    "range.presetAll": "All time",
+
+    "trips.button": "Trips of 2026",
+    "trips.title": "{n} trips in 2026",
+    "trips.titleOne": "{n} trip in 2026",
+    "trips.none": "No trips found in 2026. It looks like everyday movement only.",
+    "trips.noYear": "This file has no records from 2026.",
+    "trips.noHome": "Couldn't work out where home is. Tap your home on the map.",
+    "trips.fixHome": "Correct home location",
+    "trips.pickHome": "Tap your home on the map",
+    "trips.cancel": "Cancel",
+    "trips.speedAuto": "Auto (about 1 min in total)",
+
+    "stats.h": "Stats",
+    "stats.dist": "Distance",
+    "stats.time": "Duration",
+    "stats.tracks": "Routes",
+    "stats.points": "Points",
+
+    "legend.h": "Transport mode",
+    "legend.walk": "Walking & running",
+    "legend.bike": "Cycling",
+    "legend.car": "Driving & motorcycle",
+    "legend.transit": "Train & bus",
+    "legend.air": "Flight & ferry",
+    "legend.other": "Other / unknown",
+    "legend.gap": "Gap in recording",
+
+    "player.h": "Playback",
+    "player.playAria": "Play",
+    "player.pauseAria": "Pause",
+    "player.seekAria": "Playback position",
+    "player.speed": "Speed",
+    "player.speed.60": "1 min / sec",
+    "player.speed.600": "10 min / sec",
+    "player.speed.1800": "30 min / sec",
+    "player.speed.3600": "1 hour / sec",
+    "player.speed.10800": "3 hours / sec",
+    "player.speed.21600": "6 hours / sec",
+    "player.speed.86400": "1 day / sec",
+    "player.speed.604800": "1 week / sec",
+    "player.speed.2592000": "1 month / sec",
+    "player.skip": "Skip stops of 30+ minutes",
+    "player.follow": "Follow current position while playing",
+    "player.zoomAuto": "Auto-adjust zoom",
+    "player.hold": "Pause playback while zoom is changing",
+    "player.zoomFixed": "Keep zoom fixed",
+    "player.scaleAria": "Fixed scale",
+    "player.scale.auto": "Auto (current map scale)",
+    "player.scale.1000": "1:1,000",
+    "player.scale.5000": "1:5,000",
+    "player.scale.10000": "1:10,000",
+    "player.scale.25000": "1:25,000",
+    "player.scale.50000": "1:50,000",
+    "player.scale.100000": "1:100,000",
+    "player.scale.250000": "1:250,000",
+    "player.scale.500000": "1:500,000",
+    "player.scale.1000000": "1:1,000,000",
+    "player.scale.5000000": "1:5,000,000",
+    "player.hint": "In auto mode, the scale is set by the actual speed and extent of each stretch that shares a transport mode, together with the playback speed. In fixed mode, the map scale never changes during playback. Either way, moving the map by hand turns off tracking.",
+
+    "options.h": "Display",
+    "options.smooth": "Smooth the line between points",
+    "options.despike": "Remove measurement-error points",
+    "options.connect": "Connect gaps in recording",
+    "options.gapStyle": "Gap line style",
+    "options.gapDotted": "Dotted",
+    "options.gapSolid": "Thin solid",
+
+    "edit.h": "Fix transport mode",
+    "edit.hint": "Click a route on the map to change its transport mode.",
+    "edit.exportNone": "No edits yet",
+    "edit.exportCount": "Export with {n} edits",
+    "edit.exportCountOne": "Export with {n} edit",
+
+    "share.save": "Save image",
+    "share.saving": "Saving…",
+    "share.saved": "Saved {name}.",
+    "share.failed": "Couldn't save the image: {msg}",
+    "share.blobFailed": "Couldn't create the image",
+    "share.periodLabel": "Period",
+    "share.distLabel": "Distance",
+    "share.timeLabel": "Duration",
+
+    "split.aria": "Height ratio between map and panel",
+    "footer.privacy": "Privacy Policy",
+
+    "status.loading": "Loading… ({mb} MB)",
+    "status.parsing": "Parsing… ({mb} MB)",
+    "status.building": "Building routes…",
+    "status.loaded": "{n} routes ({from} – {to})",
+    "status.tracksPoints": "{tracks} routes / {points} points",
+    "status.gapsConnected": "{n} gap(s) bridged ({style})",
+    "status.thinned": "Thinned from {n} points",
+    "status.despiked": "Removed {n} outlier point(s) ({pct}%)",
+    "status.unknownTypes": "{n} unrecognized transport type(s) ({sample})",
+
+    "err.badJson": "Couldn't read this file as JSON.",
+    "err.noSegments": "Couldn't find semanticSegments. Please choose the location-history.json file exported from the Google Maps app on your phone.",
+    "err.noTracks": "No routes were found in this file.",
+    "err.noTracksInRange": "There are no routes in this time range.",
+
+    "category.walk": "Walking",
+    "category.bike": "Cycling",
+    "category.car": "Driving",
+    "category.transit": "Transit",
+    "category.air": "Flight/Ferry",
+    "category.other": "Other",
+
+    "edittype.WALKING": "Walking",
+    "edittype.RUNNING": "Running",
+    "edittype.CYCLING": "Cycling",
+    "edittype.IN_PASSENGER_VEHICLE": "Car",
+    "edittype.MOTORCYCLING": "Motorcycle",
+    "edittype.IN_BUS": "Bus",
+    "edittype.IN_TRAIN": "Train",
+    "edittype.IN_SUBWAY": "Subway",
+    "edittype.IN_TRAM": "Tram",
+    "edittype.FLYING": "Flight",
+    "edittype.IN_FERRY": "Ferry",
+    "edittype.UNKNOWN_ACTIVITY_TYPE": "Unknown",
+
+    "editor.whenSep": " – ",
+  },
+
+  ko: {
+    "about.title": "Timeline Visualizer로 할 수 있는 일",
+    "about.description": "Google 지도에서 내보낸 타임라인 JSON 파일을 불러와 이동 기록을 지도에 표시하는 웹 도구입니다. 기간을 선택하고 도보, 기차, 자동차, 비행기 등 이동 수단별로 경로를 재생할 수 있습니다. 이동 거리와 시간을 확인하고 지도를 이미지로 저장할 수 있습니다. 새로운 위치 정보는 기록하지 않습니다.",
+    "meta.title": "Timeline Visualizer — Google 지도 타임라인을 지도에 그리기",
+    "meta.description": "Google 지도에서 내보낸 타임라인 JSON을, 이동 수단별로 색을 나눈 지도와 재생 애니메이션으로 돌아보는 도구. 선택한 파일의 내용은 기기 안에서만 처리되며 외부로 전송되지 않습니다.",
+    "meta.ogTitle": "Timeline Visualizer",
+    "meta.ogDescription": "Google 지도 타임라인을, 이동 수단별로 색을 나눈 지도로 돌아보세요. 선택한 파일은 기기 밖으로 나가지 않습니다.",
+    "map.unsupported": "이 브라우저에서는 지도 표시에 필요한 WebGL을 사용할 수 없습니다. 안내와 내보내기 방법은 계속 확인할 수 있습니다.",
+    "map.loadFailed": "지도를 초기화할 수 없습니다. 잠시 후 페이지를 새로고침해 주세요. 안내와 내보내기 방법은 계속 확인할 수 있습니다.",
+
+    "promo.alt": "Passage: Mapping Your Moments — 여행의 궤적을 지도에 남겨보세요",
+
+    "masthead.sub": "Google 지도 타임라인을 지도에 그립니다",
+    "lang.toggleAria": "표시 언어",
+
+    "drop.title": "JSON 파일을 여기에 놓기",
+    "drop.sub": "또는 클릭해서 파일 선택",
+
+    "privacy.html": "선택한 파일의 내용은 불러오기부터 지도에 그리기까지 <b>모두 사용 중인 기기 안에서만</b> 처리됩니다. 외부로 전송되거나 저장되는 일은 없습니다.",
+
+    "howto.summary": "타임라인 내보내는 방법",
+    // 韓国語のメニュー名は未確認 (この環境から Google へアクセスできず、実機の
+    // 韓国語 UI と突き合わせられなかった)。項目そのものは日英で実機確認した
+    // 「位置情報とプライバシー / Location & Privacy」に合わせてあるので、
+    // 直すとしたら訳語だけのはず。
+    "howto.iphone.html": "Google 지도 앱 →&nbsp;프로필 사진 →&nbsp;설정 →&nbsp;위치 및 개인정보 보호 →&nbsp;<b>타임라인 데이터 내보내기</b> →&nbsp;파일에 저장",
+    "howto.android.html": "지도 앱이 아니라 <b>기기 설정</b>에서. 설정 →&nbsp;위치 →&nbsp;위치 서비스 →&nbsp;타임라인 →&nbsp;<b>타임라인 데이터 내보내기</b> →&nbsp;계속 →&nbsp;저장 위치 선택",
+    "howto.note": "저장되는 파일은 location-history.json입니다. 항목 이름은 기기나 시기에 따라 조금씩 다를 수 있습니다.",
+
+    "range.h": "기간",
+    "range.from": "시작",
+    "range.fromAria": "시작 시각",
+    "range.to": "종료",
+    "range.toAria": "종료 시각",
+    "range.preset7": "7일",
+    "range.preset30": "30일",
+    "range.preset365": "1년",
+    "range.presetAll": "전체",
+
+    "trips.button": "2026년의 여행",
+    "trips.title": "2026년의 여행 {n}회",
+    "trips.titleOne": "2026년의 여행 {n}회",
+    "trips.none": "2026년의 여행을 찾지 못했습니다. 일상적인 이동만 있는 것 같습니다.",
+    "trips.noYear": "이 파일에는 2026년 기록이 없습니다.",
+    "trips.noHome": "집의 위치를 판단하지 못했습니다. 지도에서 집을 탭해 주세요.",
+    "trips.fixHome": "집 위치 바로잡기",
+    "trips.pickHome": "지도에서 집을 탭해 주세요",
+    "trips.cancel": "취소",
+    "trips.speedAuto": "자동 (전체 약 1분)",
+
+    "stats.h": "통계",
+    "stats.dist": "이동 거리",
+    "stats.time": "이동 시간",
+    "stats.tracks": "경로",
+    "stats.points": "지점 수",
+
+    "legend.h": "이동 수단",
+    "legend.walk": "걷기·달리기",
+    "legend.bike": "자전거",
+    "legend.car": "자동차·오토바이",
+    "legend.transit": "기차·버스",
+    "legend.air": "비행기·배",
+    "legend.other": "기타·알 수 없음",
+    "legend.gap": "기록이 끊긴 구간",
+
+    "player.h": "재생",
+    "player.playAria": "재생",
+    "player.pauseAria": "일시정지",
+    "player.seekAria": "재생 위치",
+    "player.speed": "속도",
+    "player.speed.60": "1분 / 초",
+    "player.speed.600": "10분 / 초",
+    "player.speed.1800": "30분 / 초",
+    "player.speed.3600": "1시간 / 초",
+    "player.speed.10800": "3시간 / 초",
+    "player.speed.21600": "6시간 / 초",
+    "player.speed.86400": "1일 / 초",
+    "player.speed.604800": "1주일 / 초",
+    "player.speed.2592000": "1개월 / 초",
+    "player.skip": "30분 이상 멈춘 구간 건너뛰기",
+    "player.follow": "재생 중 현재 위치 따라가기",
+    "player.zoomAuto": "축척 자동 변경",
+    "player.hold": "축척이 바뀌는 동안 재생 멈추기",
+    "player.zoomFixed": "축척 고정",
+    "player.scaleAria": "고정할 축척",
+    "player.scale.auto": "자동(현재 지도 축척)",
+    "player.scale.1000": "1:1,000",
+    "player.scale.5000": "1:5,000",
+    "player.scale.10000": "1:10,000",
+    "player.scale.25000": "1:25,000",
+    "player.scale.50000": "1:50,000",
+    "player.scale.100000": "1:100,000",
+    "player.scale.250000": "1:250,000",
+    "player.scale.500000": "1:500,000",
+    "player.scale.1000000": "1:1,000,000",
+    "player.scale.5000000": "1:5,000,000",
+    "player.hint": "자동 변경에서는 같은 이동 수단이 이어지는 구간의 실제 속도와 범위, 그리고 재생 배속에 따라 축척이 정해집니다. 고정에서는 재생하는 동안 지도 축척이 바뀌지 않습니다. 어느 쪽이든 지도를 직접 움직이면 따라가기가 해제됩니다.",
+
+    "options.h": "표시",
+    "options.smooth": "지점 사이를 부드럽게 잇기",
+    "options.despike": "측정 오차 지점 제거",
+    "options.connect": "끊긴 구간 잇기",
+    "options.gapStyle": "보간 구간의 선",
+    "options.gapDotted": "점선",
+    "options.gapSolid": "가는 실선",
+
+    "edit.h": "이동 수단 수정",
+    "edit.hint": "지도 위의 경로를 클릭하면 이동 수단을 바꿀 수 있습니다.",
+    "edit.exportNone": "아직 수정한 내용이 없습니다",
+    "edit.exportCount": "수정 {n}건을 포함해 내보내기",
+    "edit.exportCountOne": "수정 {n}건을 포함해 내보내기",
+
+    "share.save": "이미지 저장",
+    "share.saving": "저장 중…",
+    "share.saved": "{name}을(를) 저장했습니다.",
+    "share.failed": "이미지를 저장하지 못했습니다: {msg}",
+    "share.blobFailed": "이미지를 만들지 못했습니다",
+    "share.periodLabel": "기간",
+    "share.distLabel": "이동 거리",
+    "share.timeLabel": "이동 시간",
+
+    "split.aria": "지도와 조작 패널의 높이 비율",
+    "footer.privacy": "개인정보처리방침",
+
+    "status.loading": "불러오는 중… ({mb} MB)",
+    "status.parsing": "분석 중… ({mb} MB)",
+    "status.building": "경로를 만드는 중…",
+    "status.loaded": "경로 {n}건 ({from} ~ {to})",
+    "status.tracksPoints": "경로 {tracks}건 / {points}점",
+    "status.gapsConnected": "끊긴 {n}곳 연결 ({style})",
+    "status.thinned": "{n}점에서 솎아냄",
+    "status.despiked": "튀는 값 {n}점 제거 ({pct}%)",
+    "status.unknownTypes": "알 수 없는 이동 수단 {n}종 ({sample})",
+
+    "err.badJson": "JSON으로 읽을 수 없습니다.",
+    "err.noSegments": "semanticSegments를 찾을 수 없습니다. 스마트폰의 Google 지도 앱에서 내보낸 location-history.json을 선택해 주세요.",
+    "err.noTracks": "이동 경로를 하나도 찾지 못했습니다.",
+    "err.noTracksInRange": "이 기간에는 이동 경로가 없습니다.",
+
+    "category.walk": "걷기",
+    "category.bike": "자전거",
+    "category.car": "자동차",
+    "category.transit": "대중교통",
+    "category.air": "비행기·배",
+    "category.other": "기타",
+
+    "edittype.WALKING": "걷기",
+    "edittype.RUNNING": "달리기",
+    "edittype.CYCLING": "자전거",
+    "edittype.IN_PASSENGER_VEHICLE": "자동차",
+    "edittype.MOTORCYCLING": "오토바이",
+    "edittype.IN_BUS": "버스",
+    "edittype.IN_TRAIN": "기차",
+    "edittype.IN_SUBWAY": "지하철",
+    "edittype.IN_TRAM": "노면전차",
+    "edittype.FLYING": "비행기",
+    "edittype.IN_FERRY": "배",
+    "edittype.UNKNOWN_ACTIVITY_TYPE": "알 수 없음",
+
+    "editor.whenSep": " ~ ",
+  },
+
+  // 簡体字。Google 地図のメニュー名は実機と突き合わせていない (この環境から
+  // Google へアクセスできないため)。項目そのものは日英で実機確認した
+  // 「位置情報とプライバシー / Location & Privacy」に合わせてある。
+  "zh-Hans": {
+    "about.title": "Timeline Visualizer 的功能",
+    "about.description": "导入从 Google 地图导出的时间轴 JSON 文件，在地图上查看移动记录。选择日期范围，按步行、火车、汽车、飞机等交通方式播放路线。查看移动距离和时间，并将地图保存为图片。本工具不会记录新的位置信息。",
+    "meta.title": "Timeline Visualizer — 在地图上绘制你的 Google 地图时间轴",
+    "meta.description": "把从 Google 地图导出的时间轴 JSON，用按交通方式分色的地图和播放动画回顾。所选文件的内容只在你的设备上处理，不会发送到外部。",
+    "meta.ogTitle": "Timeline Visualizer",
+    "meta.ogDescription": "把 Google 地图时间轴，变成按交通方式分色的地图来回顾。所选文件不会离开你的设备。",
+    "map.unsupported": "此浏览器无法使用显示地图所需的 WebGL。你仍可查看说明和导出步骤。",
+    "map.loadFailed": "地图无法初始化。请稍后重新加载页面。你仍可查看说明和导出步骤。",
+
+    "promo.alt": "Passage: Mapping Your Moments — 把旅途的轨迹留在地图上",
+
+    "masthead.sub": "在地图上绘制你的 Google 地图时间轴",
+    "lang.toggleAria": "显示语言",
+
+    "drop.title": "把 JSON 拖到这里",
+    "drop.sub": "或点击选择文件",
+
+    "privacy.html": "从读取到绘制在地图上，所选文件的内容<b>全部只在你的设备上</b>处理。不会发送到外部，也不会被保存。",
+
+    "howto.summary": "如何导出时间轴",
+    "howto.iphone.html": "Google 地图应用 →&nbsp;头像 →&nbsp;设置 →&nbsp;位置信息与隐私 →&nbsp;<b>导出时间轴数据</b> →&nbsp;存储到文件",
+    "howto.android.html": "不是在地图应用里，而是在<b>设备设置</b>中。设置 →&nbsp;位置信息 →&nbsp;位置服务 →&nbsp;时间轴 →&nbsp;<b>导出时间轴数据</b> →&nbsp;继续 →&nbsp;选择保存位置",
+    "howto.note": "保存下来的文件名为 location-history.json。项目名称可能因设备和时期略有不同。",
+
+    "range.h": "时间范围",
+    "range.from": "开始",
+    "range.fromAria": "开始时间",
+    "range.to": "结束",
+    "range.toAria": "结束时间",
+    "range.preset7": "7 天",
+    "range.preset30": "30 天",
+    "range.preset365": "1 年",
+    "range.presetAll": "全部",
+
+    "trips.button": "2026年的旅行",
+    "trips.title": "2026年的旅行 {n}次",
+    "trips.titleOne": "2026年的旅行 {n}次",
+    "trips.none": "没有找到2026年的旅行，似乎只有日常出行。",
+    "trips.noYear": "此文件中没有2026年的记录。",
+    "trips.noHome": "无法判断住处的位置。请在地图上点按您的住处。",
+    "trips.fixHome": "修正住处位置",
+    "trips.pickHome": "请在地图上点按您的住处",
+    "trips.cancel": "取消",
+    "trips.speedAuto": "自动（全程约1分钟）",
+
+    "stats.h": "统计",
+    "stats.dist": "移动距离",
+    "stats.time": "移动时间",
+    "stats.tracks": "路线",
+    "stats.points": "地点数",
+
+    "legend.h": "交通方式",
+    "legend.walk": "步行·跑步",
+    "legend.bike": "骑行",
+    "legend.car": "驾车·摩托车",
+    "legend.transit": "火车·公交",
+    "legend.air": "飞机·轮船",
+    "legend.other": "其他·未知",
+    "legend.gap": "记录中断的区间",
+
+    "player.h": "播放",
+    "player.playAria": "播放",
+    "player.pauseAria": "暂停",
+    "player.seekAria": "播放位置",
+    "player.speed": "速度",
+    "player.speed.60": "1 分钟 / 秒",
+    "player.speed.600": "10 分钟 / 秒",
+    "player.speed.1800": "30 分钟 / 秒",
+    "player.speed.3600": "1 小时 / 秒",
+    "player.speed.10800": "3 小时 / 秒",
+    "player.speed.21600": "6 小时 / 秒",
+    "player.speed.86400": "1 天 / 秒",
+    "player.speed.604800": "1 周 / 秒",
+    "player.speed.2592000": "1 个月 / 秒",
+    "player.skip": "跳过 30 分钟以上的停留",
+    "player.follow": "播放时跟随当前位置",
+    "player.zoomAuto": "自动调整缩放",
+    "player.hold": "缩放变化时暂停播放",
+    "player.zoomFixed": "固定缩放",
+    "player.scaleAria": "固定的比例尺",
+    "player.scale.auto": "自动（当前地图比例尺）",
+    "player.scale.1000": "1:1,000",
+    "player.scale.5000": "1:5,000",
+    "player.scale.10000": "1:10,000",
+    "player.scale.25000": "1:25,000",
+    "player.scale.50000": "1:50,000",
+    "player.scale.100000": "1:100,000",
+    "player.scale.250000": "1:250,000",
+    "player.scale.500000": "1:500,000",
+    "player.scale.1000000": "1:1,000,000",
+    "player.scale.5000000": "1:5,000,000",
+    "player.hint": "自动调整时，比例尺由同一交通方式连续区间的实际速度和范围，以及播放倍速决定。固定时，播放期间地图比例尺始终不变。两种方式下，手动移动地图都会取消跟随。",
+
+    "options.h": "显示",
+    "options.smooth": "让点与点之间更平滑",
+    "options.despike": "移除测量误差的点",
+    "options.connect": "连接中断的区间",
+    "options.gapStyle": "补全区间线型",
+    "options.gapDotted": "虚线",
+    "options.gapSolid": "细实线",
+
+    "edit.h": "修正交通方式",
+    "edit.hint": "点击地图上的路线即可更改交通方式。",
+    "edit.exportNone": "还没有修改",
+    "edit.exportCount": "导出（含 {n} 处修改）",
+    "edit.exportCountOne": "导出（含 {n} 处修改）",
+
+    "share.save": "保存图片",
+    "share.saving": "保存中…",
+    "share.saved": "已保存 {name}。",
+    "share.failed": "无法保存图片：{msg}",
+    "share.blobFailed": "无法生成图片",
+    "share.periodLabel": "时间范围",
+    "share.distLabel": "移动距离",
+    "share.timeLabel": "移动时间",
+
+    "split.aria": "地图与操作面板的高度比例",
+    "footer.privacy": "隐私政策",
+
+    "status.loading": "读取中…（{mb} MB）",
+    "status.parsing": "解析中…（{mb} MB）",
+    "status.building": "正在构建路线…",
+    "status.loaded": "{n} 条路线（{from} ~ {to}）",
+    "status.tracksPoints": "{tracks} 条路线 / {points} 个点",
+    "status.gapsConnected": "已连接 {n} 处中断（{style}）",
+    "status.thinned": "已从 {n} 个点中抽稀",
+    "status.despiked": "已移除 {n} 个跳变点（{pct}%）",
+    "status.unknownTypes": "无法识别的交通方式 {n} 种（{sample}）",
+
+    "err.badJson": "无法作为 JSON 读取。",
+    "err.noSegments": "找不到 semanticSegments。请选择从手机的 Google 地图应用导出的 location-history.json。",
+    "err.noTracks": "没有找到任何移动路线。",
+    "err.noTracksInRange": "这个时间范围内没有移动路线。",
+
+    "category.walk": "步行",
+    "category.bike": "骑行",
+    "category.car": "驾车",
+    "category.transit": "公共交通",
+    "category.air": "飞机·轮船",
+    "category.other": "其他",
+
+    "edittype.WALKING": "步行",
+    "edittype.RUNNING": "跑步",
+    "edittype.CYCLING": "骑行",
+    "edittype.IN_PASSENGER_VEHICLE": "汽车",
+    "edittype.MOTORCYCLING": "摩托车",
+    "edittype.IN_BUS": "公交车",
+    "edittype.IN_TRAIN": "火车",
+    "edittype.IN_SUBWAY": "地铁",
+    "edittype.IN_TRAM": "有轨电车",
+    "edittype.FLYING": "飞机",
+    "edittype.IN_FERRY": "轮船",
+    "edittype.UNKNOWN_ACTIVITY_TYPE": "未知",
+
+    "editor.whenSep": " ~ ",
+  },
+
+  // 繁体字 (台湾の言い回しに寄せた)。メニュー名は簡体字と同じく未確認。
+  "zh-Hant": {
+    "about.title": "Timeline Visualizer 的功能",
+    "about.description": "匯入從 Google 地圖匯出的時間軸 JSON 檔案，在地圖上查看移動紀錄。選擇日期範圍，依步行、火車、汽車、飛機等交通方式播放路線。查看移動距離和時間，並將地圖儲存為圖片。本工具不會記錄新的位置資訊。",
+    "meta.title": "Timeline Visualizer — 在地圖上描繪你的 Google 地圖時間軸",
+    "meta.description": "把從 Google 地圖匯出的時間軸 JSON，用依交通方式分色的地圖與播放動畫回顧。所選檔案的內容只在你的裝置上處理，不會傳送到外部。",
+    "meta.ogTitle": "Timeline Visualizer",
+    "meta.ogDescription": "把 Google 地圖時間軸，變成依交通方式分色的地圖來回顧。所選檔案不會離開你的裝置。",
+    "map.unsupported": "此瀏覽器無法使用顯示地圖所需的 WebGL。你仍可查看說明和匯出步驟。",
+    "map.loadFailed": "地圖無法初始化。請稍後重新載入頁面。你仍可查看說明和匯出步驟。",
+
+    "promo.alt": "Passage: Mapping Your Moments — 把旅途的軌跡留在地圖上",
+
+    "masthead.sub": "在地圖上描繪你的 Google 地圖時間軸",
+    "lang.toggleAria": "顯示語言",
+
+    "drop.title": "把 JSON 拖到這裡",
+    "drop.sub": "或點選以選擇檔案",
+
+    "privacy.html": "從讀取到繪製在地圖上，所選檔案的內容<b>全部只在你的裝置上</b>處理。不會傳送到外部，也不會被儲存。",
+
+    "howto.summary": "如何匯出時間軸",
+    "howto.iphone.html": "Google 地圖應用程式 →&nbsp;個人資料相片 →&nbsp;設定 →&nbsp;位置資訊與隱私 →&nbsp;<b>匯出時間軸資料</b> →&nbsp;儲存到檔案",
+    "howto.android.html": "不是在地圖應用程式，而是在<b>裝置設定</b>中。設定 →&nbsp;位置資訊 →&nbsp;定位服務 →&nbsp;時間軸 →&nbsp;<b>匯出時間軸資料</b> →&nbsp;繼續 →&nbsp;選擇儲存位置",
+    "howto.note": "儲存下來的檔案名稱為 location-history.json。項目名稱可能因裝置與時期略有不同。",
+
+    "range.h": "時間範圍",
+    "range.from": "開始",
+    "range.fromAria": "開始時間",
+    "range.to": "結束",
+    "range.toAria": "結束時間",
+    "range.preset7": "7 天",
+    "range.preset30": "30 天",
+    "range.preset365": "1 年",
+    "range.presetAll": "全部",
+
+    "trips.button": "2026年的旅行",
+    "trips.title": "2026年的旅行 {n}次",
+    "trips.titleOne": "2026年的旅行 {n}次",
+    "trips.none": "找不到2026年的旅行，似乎只有日常移動。",
+    "trips.noYear": "此檔案中沒有2026年的紀錄。",
+    "trips.noHome": "無法判斷住處的位置。請在地圖上點按您的住處。",
+    "trips.fixHome": "修正住處位置",
+    "trips.pickHome": "請在地圖上點按您的住處",
+    "trips.cancel": "取消",
+    "trips.speedAuto": "自動（全程約1分鐘）",
+
+    "stats.h": "統計",
+    "stats.dist": "移動距離",
+    "stats.time": "移動時間",
+    "stats.tracks": "路線",
+    "stats.points": "地點數",
+
+    "legend.h": "交通方式",
+    "legend.walk": "步行·跑步",
+    "legend.bike": "自行車",
+    "legend.car": "開車·機車",
+    "legend.transit": "火車·公車",
+    "legend.air": "飛機·船",
+    "legend.other": "其他·不明",
+    "legend.gap": "記錄中斷的區間",
+
+    "player.h": "播放",
+    "player.playAria": "播放",
+    "player.pauseAria": "暫停",
+    "player.seekAria": "播放位置",
+    "player.speed": "速度",
+    "player.speed.60": "1 分鐘 / 秒",
+    "player.speed.600": "10 分鐘 / 秒",
+    "player.speed.1800": "30 分鐘 / 秒",
+    "player.speed.3600": "1 小時 / 秒",
+    "player.speed.10800": "3 小時 / 秒",
+    "player.speed.21600": "6 小時 / 秒",
+    "player.speed.86400": "1 天 / 秒",
+    "player.speed.604800": "1 週 / 秒",
+    "player.speed.2592000": "1 個月 / 秒",
+    "player.skip": "跳過 30 分鐘以上的停留",
+    "player.follow": "播放時跟隨目前位置",
+    "player.zoomAuto": "自動調整縮放",
+    "player.hold": "縮放變化時暫停播放",
+    "player.zoomFixed": "固定縮放",
+    "player.scaleAria": "固定的比例尺",
+    "player.scale.auto": "自動（目前地圖比例尺）",
+    "player.scale.1000": "1:1,000",
+    "player.scale.5000": "1:5,000",
+    "player.scale.10000": "1:10,000",
+    "player.scale.25000": "1:25,000",
+    "player.scale.50000": "1:50,000",
+    "player.scale.100000": "1:100,000",
+    "player.scale.250000": "1:250,000",
+    "player.scale.500000": "1:500,000",
+    "player.scale.1000000": "1:1,000,000",
+    "player.scale.5000000": "1:5,000,000",
+    "player.hint": "自動調整時，比例尺由同一交通方式連續區間的實際速度與範圍，以及播放倍速決定。固定時，播放期間地圖比例尺始終不變。兩種方式下，手動移動地圖都會取消跟隨。",
+
+    "options.h": "顯示",
+    "options.smooth": "讓點與點之間更平滑",
+    "options.despike": "移除測量誤差的點",
+    "options.connect": "連接中斷的區間",
+    "options.gapStyle": "補全區間線型",
+    "options.gapDotted": "虛線",
+    "options.gapSolid": "細實線",
+
+    "edit.h": "修正交通方式",
+    "edit.hint": "點選地圖上的路線即可變更交通方式。",
+    "edit.exportNone": "尚未修改",
+    "edit.exportCount": "匯出（含 {n} 處修改）",
+    "edit.exportCountOne": "匯出（含 {n} 處修改）",
+
+    "share.save": "儲存圖片",
+    "share.saving": "儲存中…",
+    "share.saved": "已儲存 {name}。",
+    "share.failed": "無法儲存圖片：{msg}",
+    "share.blobFailed": "無法產生圖片",
+    "share.periodLabel": "時間範圍",
+    "share.distLabel": "移動距離",
+    "share.timeLabel": "移動時間",
+
+    "split.aria": "地圖與操作面板的高度比例",
+    "footer.privacy": "隱私權政策",
+
+    "status.loading": "讀取中…（{mb} MB）",
+    "status.parsing": "解析中…（{mb} MB）",
+    "status.building": "正在建立路線…",
+    "status.loaded": "{n} 條路線（{from} ~ {to}）",
+    "status.tracksPoints": "{tracks} 條路線 / {points} 個點",
+    "status.gapsConnected": "已連接 {n} 處中斷（{style}）",
+    "status.thinned": "已從 {n} 個點中抽稀",
+    "status.despiked": "已移除 {n} 個跳動點（{pct}%）",
+    "status.unknownTypes": "無法辨識的交通方式 {n} 種（{sample}）",
+
+    "err.badJson": "無法以 JSON 讀取。",
+    "err.noSegments": "找不到 semanticSegments。請選擇從手機的 Google 地圖應用程式匯出的 location-history.json。",
+    "err.noTracks": "沒有找到任何移動路線。",
+    "err.noTracksInRange": "這個時間範圍內沒有移動路線。",
+
+    "category.walk": "步行",
+    "category.bike": "自行車",
+    "category.car": "開車",
+    "category.transit": "大眾運輸",
+    "category.air": "飛機·船",
+    "category.other": "其他",
+
+    "edittype.WALKING": "步行",
+    "edittype.RUNNING": "跑步",
+    "edittype.CYCLING": "自行車",
+    "edittype.IN_PASSENGER_VEHICLE": "汽車",
+    "edittype.MOTORCYCLING": "機車",
+    "edittype.IN_BUS": "公車",
+    "edittype.IN_TRAIN": "火車",
+    "edittype.IN_SUBWAY": "捷運",
+    "edittype.IN_TRAM": "路面電車",
+    "edittype.FLYING": "飛機",
+    "edittype.IN_FERRY": "船",
+    "edittype.UNKNOWN_ACTIVITY_TYPE": "不明",
+
+    "editor.whenSep": " ~ ",
+  },
+};
+
+/* Passage のバナー画像 (640x100 JPEG) のファイル名。
+ * applyLang() から img の src を差し替える。マークアップ側の <img src> は
+ * JS 実行前の初期表示として ja のものを直書きしてあり (常に PROMO_SRC.ja と
+ * 同じ内容)、この定数はその後の言語切り替え専用。
+ *
+ * 絵があるのは日英だけ。ここに無い言語は英語版を出す (下の PROMO_FALLBACK)。
+ * 言語を足すたびにここへ書き足す形にしていたら、中国語を足したときに
+ * 漏らしてバナーがリンク切れになったので、既定値の側で受けるようにした。 */
+const PROMO_SRC = {
+  ja: "../promo-ja.jpg",
+  en: "../promo-en.jpg",
+};
+const PROMO_FALLBACK = "../promo-en.jpg";
+
+const LANG_STORAGE_KEY = "tv-lang";
+
+/* 対応言語。I18N に辞書を足してここへ 1 行と、見出しの <select> に 1 行
+   足せば、?lang= の受け付けも端末の言語からの自動判定も追従する。 */
+const LANGS = ["ja", "en", "ko", "zh-Hans", "zh-Hant"];
+const LOCALES = {
+  ja: "ja-JP", en: "en-US", ko: "ko-KR", "zh-Hans": "zh-CN", "zh-Hant": "zh-TW",
+};
+/** どれとも判定できなかったときの言語 (日本語圏向けに作った道具なので ja) */
+const FALLBACK_LANG = "ja";
+
+/**
+ * 言語タグ ("ko-KR", "zh-TW", "ja-JP-u-ca-japanese" など) を、対応している
+ * 言語のどれかに寄せる。合うものが無ければ null。
+ *
+ * 中国語だけは先頭の "zh" では足りない。簡体字と繁体字は同じ zh でも別物で、
+ * 字体は Hant/Hans という副タグか、地域 (TW/HK/MO なら繁体) に出る。
+ * どちらも書かれていない素の "zh" は、話者の多い簡体字に寄せる。
+ */
+function matchLang(tag) {
+  const t = String(tag || "").toLowerCase();
+  if (!t) return null;
+  const base = t.split("-")[0];
+  if (base === "zh") {
+    return /(^|-)(hant|tw|hk|mo)(-|$)/.test(t) ? "zh-Hant" : "zh-Hans";
+  }
+  for (const code of LANGS) if (code.toLowerCase() === t || code === base) return code;
+  return null;
+}
+
+/**
+ * 端末の言語設定から表示言語を選ぶ。
+ *
+ * navigator.language ひとつではなく navigator.languages を先頭から見る。
+ * 第 1 希望が未対応でも第 2 希望以降に ko や ja を置いている端末 (例:
+ * ["th-TH", "ja-JP"]) を拾えるようにするため。対応言語がひとつも無ければ、
+ * 世界のどこから来ても最低限読める英語にする。
+ */
+function detectLangFromDevice() {
+  const prefs = (navigator.languages && navigator.languages.length)
+    ? navigator.languages
+    : [navigator.language || ""];
+  for (const pref of prefs) {
+    const matched = matchLang(pref);
+    if (matched) return matched;
+  }
+  return "en";
+}
+
+/** ?lang= → localStorage (前回の手動選択) → ja（正規URLの初期言語） */
+function resolveInitialLang() {
+  try {
+    // ?lang=zh-hant のような大文字小文字の違いも matchLang が吸収する
+    const qp = matchLang(new URLSearchParams(location.search).get("lang"));
+    if (qp) return qp;
+    const stored = matchLang(localStorage.getItem(LANG_STORAGE_KEY));
+    if (stored) return stored;
+    return FALLBACK_LANG; // Keep the canonical URL consistent with the Japanese source HTML.
+  } catch (e) {
+    return FALLBACK_LANG; // localStorage / URL が使えない環境向けの最後の砦
+  }
+}
+
+let LANG = resolveInitialLang();
+let LOCALE = LOCALES[LANG];
+
+/** {name} 形式のプレースホルダを埋めて文字列を返す。キーが無ければ ja へ落として警告する。 */
+function t(key, params) {
+  const dict = I18N[LANG] || I18N.ja;
+  let str = dict[key];
+  if (str === undefined) {
+    console.warn(`[i18n] missing key "${key}" for lang "${LANG}", falling back to ja`);
+    str = I18N.ja[key];
+  }
+  if (str === undefined) {
+    console.warn(`[i18n] missing key "${key}" in ja as well`);
+    return "";
+  }
+  if (params) {
+    for (const k of Object.keys(params)) str = str.replaceAll(`{${k}}`, String(params[k]));
+  }
+  return str;
+}
+
+/**
+ * 言語を切り替え、既に描画済みの内容もすべて今の言語で再描画する。
+ * data-i18n 系の一括書き換えに加えて、状態表示・統計・凡例・書き出し
+ * ボタン・再生の時計表示のような JS が動的に文字を組み立てている箇所は、
+ * それぞれの既存の更新関数 (renderStats / renderStatus / updateExportButton /
+ * refreshClock 等) を呼び直すだけにして、ロジックを二重に持たない。
+ */
+function applyDocumentLang(lang) {
+  if (!LANGS.includes(lang)) lang = FALLBACK_LANG;
+  LANG = lang;
+  LOCALE = LOCALES[lang];
+  try { localStorage.setItem(LANG_STORAGE_KEY, lang); } catch (e) { /* 保存できない環境もある */ }
+
+  document.documentElement.lang = lang;
+  document.title = t("meta.title");
+  const setMeta = (sel, attr, value) => {
+    const el = document.querySelector(sel);
+    if (el) el.setAttribute(attr, value);
+  };
+  setMeta('meta[name="description"]', "content", t("meta.description"));
+  setMeta('meta[property="og:title"]', "content", t("meta.ogTitle"));
+  setMeta('meta[property="og:description"]', "content", t("meta.ogDescription"));
+
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    el.textContent = t(el.getAttribute("data-i18n"));
+  });
+  document.querySelectorAll("[data-i18n-html]").forEach((el) => {
+    el.innerHTML = t(el.getAttribute("data-i18n-html"));
+  });
+  document.querySelectorAll("[data-i18n-aria]").forEach((el) => {
+    el.setAttribute("aria-label", t(el.getAttribute("data-i18n-aria")));
+  });
+
+  // Passage のバナー画像も言語に合わせて差し替える。#promo の href (ストア/配布ページ
+  // への行き先) はページ末尾のスクリプトが端末判定で決めるので、ここでは触らない。
+  const promoImg = document.getElementById("promo-img");
+  if (promoImg) {
+    promoImg.src = PROMO_SRC[lang] || PROMO_FALLBACK;
+    promoImg.alt = t("promo.alt");
+  }
+
+  const langSelect = document.getElementById("lang");
+  if (langSelect) langSelect.value = lang;
+
+  fmtClock = buildClockFormat();
+}
+
+function applyLang(lang) {
+  applyDocumentLang(lang);
+
+  // 既に読み込み済みのファイルがあれば、統計・凡例・状態表示・書き出し
+  // ボタン・再生の時計を、リロードなしで今の言語へ差し替える。
+  updateExportButton();
+  renderStats();
+  updateGapStyleLabel();
+  renderStatus();
+  refreshClock();
+  setPlayIcon(anim.playing);
+  updateTripUI();
+}
+
+/* ============================================================
+ * 設定
+ * ============================================================ */
+
+// タイル提供元。OpenFreeMap は APIキー不要・リクエスト無制限。
+// 将来 Protomaps(PMTiles) 等へ移す場合もここ 1 行の差し替えで済む。
+const MAP_STYLE = "https://tiles.openfreemap.org/styles/positron";
+
+// 描画する地点数の上限。超えると距離ベースで間引く。
+const MAX_POINTS = 50000;
+
+// 配色は CSS の :root だけが持つ。凡例(CSS)と地図(JS)で二重管理すると
+// 片方だけ直したときに食い違うため、ここで読み出して揃える。
+const CATEGORY_COLOR = (() => {
+  const css = getComputedStyle(document.documentElement);
+  const read = (name) => css.getPropertyValue("--" + name).trim();
+  return {
+    walk: read("walk"), bike: read("bike"), car: read("car"),
+    transit: read("transit"), air: read("air"), other: read("other"),
+  };
+})();
+
+// Google の activity type → 凡例のカテゴリ
+const CATEGORY_OF_TYPE = {
+  WALKING: "walk", ON_FOOT: "walk", RUNNING: "walk", HIKING: "walk",
+  CYCLING: "bike", IN_BICYCLE: "bike",
+  IN_PASSENGER_VEHICLE: "car", IN_VEHICLE: "car", MOTORCYCLING: "car", DRIVING: "car",
+  IN_TAXI: "car", IN_AUTOMOTIVE_VEHICLE: "car",
+  IN_TRAIN: "transit", IN_SUBWAY: "transit", IN_TRAM: "transit", IN_BUS: "transit",
+  IN_FUNICULAR: "transit",
+  FLYING: "air", IN_FERRY: "air", SAILING: "air",
+
+  // travelMode 系の短い綴り。手元の書き出し (Android / iPhone とも) では
+  // 見ていないが、拾えたときに「その他」へ落とさずに済むよう入れてある。
+  WALK: "walk", RUN: "walk",
+  CYCLE: "bike", BICYCLE: "bike", BIKE: "bike",
+  DRIVE: "car", MOTORCYCLE: "car", TAXI: "car",
+  TRAIN: "transit", SUBWAY: "transit", TRAM: "transit", BUS: "transit", TRANSIT: "transit",
+  FLY: "air", FLIGHT: "air", FERRY: "air", BOAT: "air",
+};
+
+// 端末によって type の書式が違う。Android は IN_PASSENGER_VEHICLE、
+// iPhone は "in passenger vehicle"。座標(parseLatLng)と同じく書式差を吸収する。
+const normalizeType = (type) =>
+  typeof type === "string" && type.trim()
+    ? type.trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_")
+    : null;
+
+const categoryOf = (type) => CATEGORY_OF_TYPE[type] || "other";
+const CATEGORIES = ["walk", "bike", "car", "transit", "air", "other"];
+
+// カテゴリの表示名は i18n 辞書 (category.*) 側に持つ。言語を切り替えた
+// ときに読み直せるよう、ここでは値を固定せず t("category." + category) を
+// 使う場所 (clockEl の表示・共有画像) で都度引く。
+
+// 通常の経路レイヤーと再生済みレイヤーで同じ配色を使う。
+// 再生済みを単色で塗ると移動手段の色分けが消えてしまうため。
+const LINE_COLOR = [
+  "match", ["get", "category"],
+  "walk", CATEGORY_COLOR.walk,
+  "bike", CATEGORY_COLOR.bike,
+  "car", CATEGORY_COLOR.car,
+  "transit", CATEGORY_COLOR.transit,
+  "air", CATEGORY_COLOR.air,
+  CATEGORY_COLOR.other,
+];
+
+const ROUTE_WIDTH = ["interpolate", ["linear"], ["zoom"], 4, 1.2, 10, 2.4, 16, 5];
+const TRAVELED_WIDTH = ["interpolate", ["linear"], ["zoom"], 4, 2.5, 10, 4, 16, 7];
+// 実線を選んだ補完区間は通常経路の80%の太さにする。
+const GAP_WIDTH = ["interpolate", ["linear"], ["zoom"], 4, 0.96, 10, 1.92, 16, 4];
+const TRAVELED_GAP_WIDTH = ["interpolate", ["linear"], ["zoom"], 4, 2, 10, 3.2, 16, 5.6];
+
+/* ------------------------------------------------------------
+ * 計測誤差(飛び値)の除去
+ *
+ * GPS は時折まったく別の場所を1点だけ返す。そのまま線で結ぶと
+ * 画面外まで往復する巨大なヒゲになるため、経路に載せる前に落とす。
+ * ------------------------------------------------------------ */
+
+const MAX_SPEED_MPS = 340;  // 約1,224km/h。旅客機の巡航を超える移動は誤差とみなす
+const SPIKE_MIN_M   = 200;  // これ未満のブレは通常の GPS ノイズなので触らない
+const SPIKE_RATIO   = 0.35; // 「飛んで戻る」形とみなす prev→next / prev→cur の比
+
+function tooFast(prev, cur) {
+  const d = haversine(prev, cur);
+  if (d < SPIKE_MIN_M) return false;
+  const dt = (cur.t - prev.t) / 1000;
+  if (dt <= 0) return false; // 時刻が無いデータもあるので、速度では判定しない
+  return d / dt > MAX_SPEED_MPS;
+}
+
+/** prev から大きく離れ、しかも next で元へ戻る = その1点だけが飛んでいる */
+function isSpike(prev, cur, next) {
+  const out = haversine(prev, cur);
+  const back = haversine(cur, next);
+  if (out < SPIKE_MIN_M || back < SPIKE_MIN_M) return false;
+  return haversine(prev, next) < SPIKE_RATIO * Math.min(out, back);
+}
+
+function despike(points) {
+  if (points.length < 3) return { points, removed: 0 };
+  const out = [points[0]];
+  let dropped = 0;
+  for (let i = 1; i < points.length - 1; i++) {
+    const prev = out[out.length - 1];
+    // 2 点続けて弾かれたら、それは飛び値ではなく実際にその場所へ
+    // 移動している(GPS が長く切れて別の場所で復帰した等)。基準点を進める。
+    if (dropped < 2 && (tooFast(prev, points[i]) || isSpike(prev, points[i], points[i + 1]))) {
+      dropped++;
+      continue;
+    }
+    dropped = 0;
+    out.push(points[i]);
+  }
+  // 終端は比較対象が無いので速度だけで判定する(2点は必ず残す)
+  const last = points[points.length - 1];
+  if (out.length < 2 || !tooFast(out[out.length - 1], last)) out.push(last);
+  return { points: out, removed: points.length - out.length };
+}
+
+/* ============================================================
+ * パーサー: 生 JSON → 内部モデル
+ *
+ * 生の形式に依存するのはこのブロックだけ。以降は tracks / visits
+ * という正規化済みのモデルしか触らない。
+ * ============================================================ */
+
+/**
+ * 座標文字列を [lat, lng] に。Google は形式が揺れるため、
+ * 文字列から最初の 2 つの数値を抜くという方針で吸収する。
+ *   "35.6812°, 139.7671°"  (Android)
+ *   "geo:35.6812,139.7671" (iOS)
+ */
+function parseLatLng(str) {
+  if (typeof str !== "string") return null;
+  const m = str.match(/-?\d+(?:\.\d+)?/g);
+  if (!m || m.length < 2) return null;
+  const lat = parseFloat(m[0]), lng = parseFloat(m[1]);
+  if (!isFinite(lat) || !isFinite(lng)) return null;
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  return [lat, lng];
+}
+
+function parseTime(str) {
+  if (!str) return null;
+  const t = new Date(str).getTime();
+  return isFinite(t) ? t : null;
+}
+
+/**
+ * semanticSegments の配列部分だけを文字列として切り出す。
+ *
+ * エクスポートの大半は rawSignals(生の GPS・WiFi スキャン)が占めていて、
+ * このツールでは一切使わない。丸ごと JSON.parse するとその分の時間と
+ * メモリを捨てることになるため、必要な配列だけを先に取り出す。
+ * 文字列走査なのでオブジェクト生成が発生せず、パースより桁違いに軽い。
+ * 見つからなければ null を返し、呼び出し側が全体をパースする。
+ */
+function sliceSemanticSegments(text) {
+  const key = '"semanticSegments"';
+  const at = text.indexOf(key);
+  if (at < 0) return null;
+
+  let start = -1;
+  for (let i = at + key.length; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c === 91) { start = i; break; }        // '['
+    if (c !== 32 && c !== 9 && c !== 10 && c !== 13 && c !== 58) return null; // 空白と ':' 以外
+  }
+  if (start < 0) return null;
+
+  // 文字列リテラルの中の括弧を数えないよう、エスケープを見ながら走査する
+  let depth = 0, inStr = false, esc = false;
+  for (let i = start; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (inStr) {
+      if (esc) esc = false;
+      else if (c === 92) esc = true;            // '\'
+      else if (c === 34) inStr = false;         // '"'
+      continue;
+    }
+    if (c === 34) inStr = true;
+    else if (c === 91) depth++;                 // '['
+    else if (c === 93 && --depth === 0) return text.slice(start, i + 1); // ']'
+  }
+  return null;
+}
+
+/**
+ * timelinePath を移動手段ごとに切り分ける。
+ *
+ * Google は経路を 2 時間ごとの塊で記録する一方、移動手段はそれとは別の
+ * セグメントに、実際の移動の区切りで記録する。1 つの塊の中に徒歩と自動車が
+ * 混在することは珍しくない(手元のデータでは約半分がそうだった)。
+ *
+ * 塊ごとに 1 つの手段を選んでしまうと、中の短い移動が塗り潰されて消える。
+ * タイムライン上で直した移動手段も、その塊で最長の移動でなければ地図に
+ * 出てこない。そこで点ごとに移動手段を決め、切り替わる所で経路を分ける。
+ */
+function splitByActivity(path, overlapping, timed) {
+  /*
+   * 移動手段は点ではなく、点と点の「間」ごとに決める。
+   *
+   * 点の時刻で決めると、長い乗車が丸ごと取り違えられる。iPhone の書き出しでは
+   * 経路の点が分単位に丸められており、25km の乗車が始点と終点の 2 点だけで
+   * 残ることがある。その 2 点の時刻は、数秒の差で前後の徒歩の側へはみ出す。
+   * すると乗車中の点が 1 つも無いまま、乗車ぶんが徒歩として描かれる
+   * (実データで確認: 18:45:00 の点は 18:45:12 に終わる徒歩の中、19:31:00 の
+   * 点は 19:30:55 に始まる次の徒歩の中に入り、間の電車が選ばれなかった)。
+   *
+   * 区間との重なりが最も長い activity を選べば、点がどちらへ転んでも
+   * 間の 46 分を占めている電車が選ばれる。
+   */
+  const pickSpan = (t0, t1) => {
+    let best = -1, bestOverlap = 0;
+    for (const i of overlapping) {
+      const a = timed[i];
+      const overlap = Math.min(t1, a.end) - Math.max(t0, a.start);
+      if (overlap > bestOverlap) { bestOverlap = overlap; best = i; }
+    }
+    if (best >= 0) return best;
+    // どの移動とも重ならない区間 (滞在中など) は、時間的に最も近いものへ寄せる。
+    // その都度「不明」にすると、滞在を挟むたびに経路が灰色で分断されるため。
+    const mid = (t0 + t1) / 2;
+    let bestGap = Infinity;
+    for (const i of overlapping) {
+      const a = timed[i];
+      const gap = mid < a.start ? a.start - mid : (mid > a.end ? mid - a.end : 0);
+      if (gap < bestGap) { bestGap = gap; best = i; }
+    }
+    return best;
+  };
+
+  const points = path.points;
+  const parts = [];
+  const emit = (from, to, act) => {
+    const pts = points.slice(from, to);
+    if (pts.length < 2) return; // 区切りの点は前の区間にも入っているので落として良い
+    const a = act >= 0 ? timed[act] : null;
+    const type = path.type || (a ? a.type : null);
+    parts.push({
+      start: pts[0].t, end: pts[pts.length - 1].t, points: pts,
+      // 書き戻す先は移動手段を持っているセグメント。timelinePath 側に書くと
+      // その 2 時間がまるごと 1 つの手段になってしまう。
+      seg: path.seg, actSeg: a ? a.seg : null,
+      type: type || null, category: categoryOf(type),
+    });
+  };
+
+  if (points.length < 2) return parts;
+
+  // 区間 i は points[i] と points[i+1] の間。手段が変わる点で経路を分ける。
+  let from = 0, act = pickSpan(points[0].t, points[1].t);
+  for (let i = 1; i < points.length - 1; i++) {
+    const next = pickSpan(points[i].t, points[i + 1].t);
+    if (next === act) continue;
+    emit(from, i + 1, act); // 区切りの点は次の区間の始点でもある(線を途切れさせない)
+    from = i;
+    act = next;
+  }
+  emit(from, points.length, act);
+  return parts;
+}
+
+/**
+ * セグメントから移動手段の文字列を取り出す。
+ *
+ * 通常は activity.topCandidate.type (Android は IN_TRAIN、iPhone は
+ * "in train" のような綴り。どちらも normalizeType が揃える)。
+ * 書き出しの経路によっては travelMode (WALK / DRIVE のような短い綴り) の
+ * 側にしか入っていないという話があり、手元の書き出しでは見ていないが、
+ * あれば拾う。無ければこれまでどおり null で「その他」に落ちる。
+ */
+function rawTravelType(seg) {
+  const activity = seg.activity;
+  const candidate = (activity && activity.topCandidate) || {};
+  return candidate.type || candidate.travelMode ||
+         (activity && activity.travelMode) ||
+         (seg.waypointPath && seg.waypointPath.travelMode) || null;
+}
+
+function parseTimeline(json) {
+  // ルートが配列の変種と、{ semanticSegments: [...] } の両方を受ける
+  const segments = Array.isArray(json) ? json : (json && json.semanticSegments);
+  if (!Array.isArray(segments)) {
+    throw new Error(t("err.noSegments"));
+  }
+
+  const paths = [];      // timelinePath を持つセグメント
+  const activities = []; // 移動手段のメタ情報
+  const visits = [];
+  const moves = [];      // activity の始点・終点。旅行の抽出だけが使う
+  const unknownTypes = new Set(); // 表に無い type。書式違いに気づけるよう控えておく
+  let skipped = 0;
+
+  segments.forEach((seg, segIndex) => {
+    if (!seg || typeof seg !== "object") { skipped++; return; }
+    const start = parseTime(seg.startTime);
+    const end = parseTime(seg.endTime) ?? start;
+
+    // activity は timelinePath と同じセグメントに同居することが多い。
+    // 先に読んでおかないと移動手段が取れず、すべて「その他」になる。
+    const rawType = rawTravelType(seg);
+    const ownType = normalizeType(rawType);
+    // type が付いていない経路は数えない(正常な Android データでも出てしまう)。
+    // 診断に効くのは正規化前の文字列なので、そちらを控える。
+    if (ownType && !CATEGORY_OF_TYPE[ownType]) unknownTypes.add(rawType);
+
+    if (Array.isArray(seg.timelinePath) && seg.timelinePath.length) {
+      const points = [];
+      for (const p of seg.timelinePath) {
+        const ll = parseLatLng(p && p.point);
+        if (!ll) continue;
+        // time が無く durationMinutesOffsetFromStartTime だけの変種がある
+        let t = parseTime(p.time);
+        if (t === null && start !== null && p.durationMinutesOffsetFromStartTime != null) {
+          t = start + Number(p.durationMinutesOffsetFromStartTime) * 60000;
+        }
+        points.push({ lat: ll[0], lng: ll[1], t: t ?? start ?? 0 });
+      }
+      if (points.length >= 2) {
+        points.sort((a, b) => a.t - b.t);
+        paths.push({
+          start: start ?? points[0].t,
+          end: end ?? points[points.length - 1].t,
+          points,
+          type: ownType,
+          seg: segIndex,
+        });
+      } else {
+        skipped++;
+      }
+      return;
+    }
+
+    if (seg.activity) {
+      const a = seg.activity;
+      const s = parseLatLng(a.start && a.start.latLng);
+      const e = parseLatLng(a.end && a.end.latLng);
+      activities.push({ start, end, type: ownType, s, e, seg: segIndex });
+      // iPhone の書き出しでは latLng に包まれず、文字列がそのまま入る
+      const ms = s || parseLatLng(a.start), me = e || parseLatLng(a.end);
+      if (ms && me && start !== null && end !== null) {
+        moves.push({
+          start, end, type: ownType, category: categoryOf(ownType),
+          from: { lat: ms[0], lng: ms[1] }, to: { lat: me[0], lng: me[1] },
+        });
+      }
+      return;
+    }
+
+    if (seg.visit) {
+      const c = (seg.visit.topCandidate) || {};
+      // iPhone の書き出しでは latLng に包まれず、文字列がそのまま入る
+      const ll = parseLatLng(c.placeLocation && c.placeLocation.latLng) || parseLatLng(c.placeLocation);
+      if (ll) {
+        visits.push({
+          start, end, lat: ll[0], lng: ll[1],
+          placeId: c.placeId || c.placeID || null,   // iPhone は placeID
+          semanticType: c.semanticType || null,
+        });
+      }
+      return;
+    }
+
+    skipped++;
+  });
+
+  // 経路と時間が重なる activity を探す。activities は数万件になりうるので
+  // 日付バケットで候補を絞る(総当たりだと件数の二乗になる)。
+  const timed = activities.filter((a) => a.start !== null && a.end !== null);
+  const actByDay = bucketByDay(timed, (a) => a.start, (a) => a.end);
+
+  const tracks = [];
+  const usedActivity = new Set();
+  for (const p of paths) {
+    const candidates = new Set();
+    eachDay(p.start, p.end, (key) => {
+      for (const i of actByDay.get(key) || []) candidates.add(i);
+    });
+
+    const overlapping = [];
+    for (const i of candidates) {
+      const a = timed[i];
+      if (Math.min(p.end, a.end) - Math.max(p.start, a.start) <= 0) continue;
+      // 経路が既に自前の移動手段を持っていても「使用済み」にする。ここを
+      // 飛ばすと、同じ移動が後段で始点→終点の直線として二重に描かれる。
+      usedActivity.add(i);
+      overlapping.push(i);
+    }
+
+    for (const part of splitByActivity(p, overlapping, timed)) tracks.push(part);
+  }
+
+  // どの経路とも重ならない activity だけを、始点→終点の大圏航路で補完する
+  timed.forEach((a, i) => {
+    if (usedActivity.has(i) || !a.s || !a.e) return;
+    tracks.push({
+      start: a.start, end: a.end, type: a.type, category: categoryOf(a.type),
+      seg: a.seg, straight: true,
+      points: straightPoints(
+        { lat: a.s[0], lng: a.s[1] }, { lat: a.e[0], lng: a.e[1] }, a.start, a.end
+      ),
+    });
+  });
+
+  // 時刻が壊れている経路を落とす。1 件でも epoch 0 が混ざると期間の下限が
+  // 1970 年に引きずられ、日付索引が無意味に肥大化するため。
+  const valid = tracks.filter(
+    (t) => isFinite(t.start) && isFinite(t.end) && t.start > 0 && t.end >= t.start
+  );
+  skipped += tracks.length - valid.length;
+
+  // 日付変更線をまたぐ経路は、+179° から -179° へ折り返した所で地図を真横に
+  // 横切る線になる。2° 動いただけなのに、地球を逆回りして戻る線が引かれる。
+  // またいだ先は 181° のように 180° の外へ続けて、1 本の線として繋げておく。
+  for (const t of valid) t.points = unwrapLngs(t.points);
+
+  valid.sort((a, b) => a.start - b.start);
+  visits.sort((a, b) => a.start - b.start);
+  // 地図上でクリックされた線から経路を引けるよう、安定した番号を振る
+  valid.forEach((t, i) => { t.id = i; });
+
+  moves.sort((a, b) => a.start - b.start);
+  return { tracks: valid, visits, moves, skipped, segments, unknownTypes: [...unknownTypes] };
+}
+
+/* ============================================================
+ * 日付索引 / 絞り込み
+ * ============================================================ */
+
+const pad2 = (n) => String(n).padStart(2, "0");
+const dayKey = (ms) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+};
+
+/*
+ * 期間の時刻は 30 分刻みの一覧から選ぶ。分単位まで刻めても、記録の側が
+ * 数十秒〜数分おきなので細かすぎて選びにくい。
+ *
+ * 一覧の最後は "24:00" (翌日の 0 時)。選んだ時刻はちょうどその瞬間を指す
+ * 決まりにしてあるので、終了に "23:30" しか選べないと 1 日の最後の 30 分が
+ * 落ちてしまう。
+ */
+const TIME_STEP_MIN = 30;
+const DAY_END_TIME = "24:00";
+
+function fillTimeOptions(select) {
+  const html = [];
+  for (let m = 0; m <= 24 * 60; m += TIME_STEP_MIN) {
+    const v = `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`;
+    html.push(`<option value="${v}">${v}</option>`);
+  }
+  select.innerHTML = html.join("");
+}
+
+/** 'YYYY-MM-DD' と 'HH:MM' を時刻へ。24:00 は翌日の 0 時になる */
+function stampMs(dayKeyStr, time) {
+  const [y, mo, d] = dayKeyStr.split("-").map(Number);
+  const [h, mi] = time.split(":").map(Number);
+  return new Date(y, mo - 1, d, h, mi).getTime();
+}
+
+/** startMs〜endMs が掛かる各日の 'YYYY-MM-DD' を順に渡す */
+function eachDay(startMs, endMs, cb) {
+  const DAY = 86400000;
+  let cursor = new Date(startMs);
+  cursor.setHours(0, 0, 0, 0);
+  let guard = 0;
+  while (cursor.getTime() <= endMs && guard++ < 400) {
+    cb(dayKey(cursor.getTime()));
+    cursor = new Date(cursor.getTime() + DAY);
+    cursor.setHours(0, 0, 0, 0);
+  }
+}
+
+/** 値を日付ごとのバケットに積む。日をまたぐものは該当する全ての日に入る。 */
+function bucketByDay(items, getStart, getEnd) {
+  const index = new Map();
+  items.forEach((item, i) => {
+    eachDay(getStart(item), getEnd(item), (key) => {
+      if (!index.has(key)) index.set(key, []);
+      index.get(key).push(i);
+    });
+  });
+  return index;
+}
+
+/** 'YYYY-MM-DD' がそのまま辞書順で比較できるので、範囲判定は文字列比較で足りる */
+function buildDayIndex(tracks) {
+  return bucketByDay(tracks, (t) => t.start, (t) => t.end);
+}
+
+/**
+ * 期間の外の点を落とす。期間は 30 分刻みで指定できて、経路は 2 時間ごとに
+ * 切られているので、経路まるごとではなく点の単位で切る。
+ *
+ * 期間内の点が 1 つ以下でも、前後に点があれば線として残す。記録が飛んでいる
+ * ところに窓が丸ごと収まったとき、「点が 1 つも無いので何も出ない」となる方が
+ * 困る。
+ */
+function clipTrack(t, fromMs, toMs) {
+  const pts = t.points;
+  let i = 0;
+  while (i < pts.length && pts[i].t < fromMs) i++;
+  let j = pts.length - 1;
+  while (j >= 0 && pts[j].t > toMs) j--;
+  if (i > j && (i === 0 || j === pts.length - 1)) return null; // 期間の外にある経路
+  if (j - i < 1) { i = Math.max(0, i - 1); j = Math.min(pts.length - 1, j + 1); }
+  if (j - i < 1) return null;
+  if (i === 0 && j === pts.length - 1) return t; // 丸ごと入るなら作り直さない
+  const points = pts.slice(i, j + 1);
+  return { ...t, points, start: points[0].t, end: points[points.length - 1].t };
+}
+
+/** 日単位の索引で粗く絞ってから、分単位で切り出す */
+function filterTracks(tracks, dayIndex, fromMs, toMs) {
+  const fromKey = dayKey(fromMs), toKey = dayKey(toMs);
+  const seen = new Set();
+  for (const [key, ids] of dayIndex) {
+    if (key < fromKey || key > toKey) continue;
+    for (const id of ids) seen.add(id);
+  }
+  const out = [];
+  for (const i of [...seen].sort((a, b) => a - b)) {
+    const clipped = clipTrack(tracks[i], fromMs, toMs);
+    if (clipped) out.push(clipped);
+  }
+  return out;
+}
+
+/* ============================================================
+ * 間引き / 幾何計算
+ * ============================================================ */
+
+const EARTH_R = 6371000; // 地球の半径(m)
+
+/** 角度の差を -180°〜180° に畳む。日付変更線をまたぐ計算はすべてここを通す */
+const wrap180 = (deg) => ((deg % 360) + 540) % 360 - 180;
+
+/** 2 点を結ぶ大円の中心角(ラジアン) */
+function centralAngle(a, b) {
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+  const la1 = a.lat * rad, la2 = b.lat * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin(dLng / 2) ** 2;
+  return 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+function haversine(a, b) {
+  return EARTH_R * centralAngle(a, b);
+}
+
+/* ------------------------------------------------------------
+ * 大圏航路(球面上の最短経路)
+ *
+ * 記録が途切れた区間は、地図の上の直線ではなく実際に通ったであろう
+ * 球面上の最短経路で結ぶ。メルカトル図法の直線は緯度が高いほど、また
+ * 距離が長いほど本当の経路から離れるので、飛行機で大洋を渡るような
+ * 区間ほどずれが目立つ。短い空白では折れ線が 1 本になり、直線と一致する。
+ * ------------------------------------------------------------ */
+
+const GC_STEP_DEG = 1;        // 折れ線に刻む間隔。1° ≒ 111km
+const GC_MAX_SEGMENTS = 128;
+
+/**
+ * 大圏航路上の、a から b へ割合 f だけ進んだ地点。経度は a から連続する
+ * 値で返す(日付変更線をまたぐ区間で、線が地球を逆回りしないように)。
+ */
+function gcPoint(a, b, angle, f) {
+  const rad = Math.PI / 180, deg = 180 / Math.PI;
+  const sin = Math.sin(angle);
+  // 同じ点、またはほぼ対蹠点。最短経路が定まらないので直線で扱う
+  if (!(sin > 1e-12)) return [a.lng + (b.lng - a.lng) * f, a.lat + (b.lat - a.lat) * f];
+
+  const A = Math.sin((1 - f) * angle) / sin, B = Math.sin(f * angle) / sin;
+  const la1 = a.lat * rad, lo1 = a.lng * rad, la2 = b.lat * rad, lo2 = b.lng * rad;
+  const x = A * Math.cos(la1) * Math.cos(lo1) + B * Math.cos(la2) * Math.cos(lo2);
+  const y = A * Math.cos(la1) * Math.sin(lo1) + B * Math.cos(la2) * Math.sin(lo2);
+  const z = A * Math.sin(la1) + B * Math.sin(la2);
+  const lat = Math.atan2(z, Math.hypot(x, y)) * deg;
+  const lng = Math.atan2(y, x) * deg;
+  return [a.lng + wrap180(lng - a.lng), lat];
+}
+
+/** 大圏航路の折れ線。f を渡すと、始点からその割合までの部分だけを返す */
+function greatCircle(a, b, angle, f = 1) {
+  const end = Math.min(1, Math.max(0, f));
+  const steps = Math.ceil(angle * (180 / Math.PI) / GC_STEP_DEG);
+  const n = Math.max(1, Math.min(GC_MAX_SEGMENTS, steps));
+  const coords = [[a.lng, a.lat]];
+  for (let i = 1; i < n; i++) {
+    const fi = i / n;
+    if (fi >= end) break;
+    coords.push(gcPoint(a, b, angle, fi));
+  }
+  coords.push(gcPoint(a, b, angle, end));
+  return coords;
+}
+
+/**
+ * 経路の経度を連続させる。日付変更線をまたぐ所で ±360° を足し、隣り合う点が
+ * 180° 以上離れないようにする。またいだ先の経度は 180° の外に出るが、地図は
+ * その先も同じ場所として描くので、線は途切れず正しい側を通る。
+ */
+function unwrapLngs(points) {
+  if (!points.length) return points;
+  let prev = points[0].lng;
+  return points.map((p, i) => {
+    if (i === 0) return p;
+    // 前の点から ±180° を超えない側へ、360° の倍数だけずらす
+    const turns = Math.round((prev + wrap180(p.lng - prev) - p.lng) / 360);
+    prev = p.lng + turns * 360;
+    return turns ? { ...p, lng: prev } : p;
+  });
+}
+
+/**
+ * 始点と終点しか無い activity を、点の並びに開く。長い区間は大圏航路に沿って
+ * 刻む。地図の上の直線は、大洋を渡るような区間では実際の経路から大きく離れる
+ * ため。時刻は道のりの割合で振る(一定の速さで移動したものとして扱う)。
+ */
+function straightPoints(from, to, start, end) {
+  const coords = greatCircle(from, to, centralAngle(from, to));
+  const last = coords.length - 1;
+  return coords.map(([lng, lat], i) => ({ lat, lng, t: start + (end - start) * (i / last) }));
+}
+
+/** 度単位の二乗距離。間引き判定にしか使わないので厳密でなくてよい */
+const roughSq = (a, b) => (a.lat - b.lat) ** 2 + ((a.lng - b.lng) * Math.cos(a.lat * Math.PI / 180)) ** 2;
+
+/**
+ * 直前に採用した点から一定距離未満の点を捨てる。閾値を段階的に上げ、
+ * MAX_POINTS を下回った時点で採用する。各経路の始点と終点は必ず残す。
+ */
+function thin(tracks) {
+  let total = 0;
+  for (const t of tracks) total += t.points.length;
+  if (total <= MAX_POINTS) return { tracks, total, thinned: false };
+
+  const METERS_PER_DEG = 111320;
+  for (const meters of [10, 25, 50, 100, 250, 500, 1000, 2500]) {
+    const minSq = (meters / METERS_PER_DEG) ** 2;
+    const out = [];
+    let count = 0;
+    for (const t of tracks) {
+      const pts = [t.points[0]];
+      for (let i = 1; i < t.points.length - 1; i++) {
+        if (roughSq(pts[pts.length - 1], t.points[i]) >= minSq) pts.push(t.points[i]);
+      }
+      pts.push(t.points[t.points.length - 1]);
+      count += pts.length;
+      out.push({ ...t, points: pts });
+    }
+    if (count <= MAX_POINTS) return { tracks: out, total: count, thinned: true, original: total };
+  }
+  return { tracks, total, thinned: false };
+}
+
+/* ============================================================
+ * なめらか化
+ *
+ * Chaikin のコーナーカット。各辺の 1/4 と 3/4 の点で角を落とす操作を
+ * 繰り返す。生成される点が必ず元の折れ線の凸包に収まるので、実際には
+ * 通っていない場所へ線が膨らむことがない(スプライン補間との違い)。
+ * ============================================================ */
+
+function chaikin(coords, iterations) {
+  let pts = coords;
+  for (let it = 0; it < iterations; it++) {
+    if (pts.length < 3) break;
+    const out = [pts[0]];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      out.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]);
+      out.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+    }
+    out.push(pts[pts.length - 1]);
+    pts = out;
+  }
+  return pts;
+}
+
+/**
+ * 反復ごとに点数が約2倍になるため、総点数から回数を決める。
+ * 0 を返したときはなめらか化しない。
+ */
+function smoothIterations(totalPoints) {
+  if (!smoothEl.checked) return 0;
+  if (totalPoints > 40000) return 1;
+  if (totalPoints > 8000) return 2;
+  return 3;
+}
+
+/* ============================================================
+ * 表示フォーマット
+ * ============================================================ */
+
+function fmtDistance(m) {
+  // 単位の "km" / "m" はそのまま両言語で通じるので、桁区切りだけ LOCALE に従う
+  if (m >= 1000) return (m / 1000).toLocaleString(LOCALE, { maximumFractionDigits: m >= 100000 ? 0 : 1 }) + " km";
+  return Math.round(m) + " m";
+}
+
+/* 時間の単位。i18n の辞書ではなくここに置くのは、日 / 時間 / 分 を
+   繋ぐ形が言語ごとに違い、キー 3 つでは表せないため。 */
+const DURATION_UNITS = {
+  ja: { d: "日 ", h: "時間 ", m: "分", sep: "" },
+  en: { d: "d ", h: "h ", m: "m", sep: "" },
+  ko: { d: "일 ", h: "시간 ", m: "분", sep: "" },
+  "zh-Hans": { d: "天", h: "小时", m: "分钟", sep: "" },
+  "zh-Hant": { d: "天", h: "小時", m: "分鐘", sep: "" },
+};
+
+function fmtDuration(ms) {
+  const h = Math.floor(ms / 3600000), m = Math.round((ms % 3600000) / 60000);
+  const u = DURATION_UNITS[LANG] || DURATION_UNITS.ja;
+  if (h >= 24) return Math.floor(h / 24) + u.d + (h % 24) + u.h.trimEnd();
+  if (h) return h + u.h + m + u.m;
+  return m + u.m;
+}
+
+/** 言語切り替えのたびに LOCALE で作り直す (applyLang から呼ぶ) */
+function buildClockFormat() {
+  return new Intl.DateTimeFormat(LOCALE, {
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit",
+  });
+}
+let fmtClock = buildClockFormat();
+
+/* ============================================================
+ * 地図
+ * ============================================================ */
+
+// MapLibre は WebGL を使う。利用できない環境でもスクリプトの初期化で全体を
+// 巻き込まず、説明・書き出し手順・言語切替・フッターは読める状態に保つ。
+function showMapUnavailable(messageKey) {
+  document.body.classList.add("map-unavailable");
+  const file = document.getElementById("file");
+  if (file) file.disabled = true;
+  const dropZone = document.getElementById("drop");
+  if (dropZone) dropZone.setAttribute("aria-disabled", "true");
+  const mapWrap = document.getElementById("map-wrap");
+  if (mapWrap) {
+    const message = document.createElement("p");
+    message.className = "map-unavailable-message";
+    message.setAttribute("role", "status");
+    message.setAttribute("data-i18n", messageKey);
+    mapWrap.appendChild(message);
+  }
+  const langSelect = document.getElementById("lang");
+  if (langSelect) langSelect.addEventListener("change", (e) => applyDocumentLang(e.target.value));
+  applyDocumentLang(LANG);
+}
+
+if (typeof maplibregl === "undefined") {
+  showMapUnavailable("map.loadFailed");
+  return;
+}
+
+let map;
+try {
+  map = new maplibregl.Map({
+  container: "map",
+  style: MAP_STYLE,
+  center: [139.7671, 35.6812],
+  zoom: 9,
+  attributionControl: { compact: false },
+  // 共有画像で canvas を読み出すため。これが無いと描いた直後以外は
+  // 中身が捨てられていて、真っ黒な画が取れる。
+  preserveDrawingBuffer: true,
+});
+} catch (error) {
+  const detail = error instanceof Error ? error.message : String(error);
+  const messageKey = /webgl|graphics context/i.test(detail) ? "map.unsupported" : "map.loadFailed";
+  console.error("Timeline Visualizer map initialisation failed.", error);
+  showMapUnavailable(messageKey);
+  return;
+}
+map.addControl(new maplibregl.NavigationControl(), "top-right");
+map.addControl(new maplibregl.ScaleControl(), "bottom-left");
+
+const EMPTY = { type: "FeatureCollection", features: [] };
+
+const mapReady = new Promise((resolve) => {
+  map.on("load", () => {
+    // 係争中の国境は描かない。
+    // OpenMapTiles では北方領土の線が z1〜4 でだけ disputed=1 の陸上国境として
+    // 入っていて、positron の boundary_disputed が破線で描く。z5 以上では同じ線が
+    // maritime=1 になり、どの層のフィルタからも外れて元から描かれない。
+    // つまり縮尺によって国境の扱いが変わっていた。ここで消すと全域で揃う。
+    if (map.getLayer("boundary_disputed")) map.removeLayer("boundary_disputed");
+
+    map.addSource("routes", { type: "geojson", data: EMPTY });
+    map.addSource("gaps", { type: "geojson", data: EMPTY });
+    map.addSource("traveled", { type: "geojson", data: EMPTY });
+    map.addSource("traveled-gaps", { type: "geojson", data: EMPTY });
+    map.addSource("head", { type: "geojson", data: EMPTY });
+
+    // 初期表示は従来の点線。実線は表示設定から選べる。
+    // 通った道は分からないが、その移動の一部であることは同じなので。
+    map.addLayer({
+      id: "gaps-line",
+      type: "line",
+      source: "gaps",
+      layout: { "line-cap": "butt", "line-join": "round" },
+      paint: {
+        "line-color": LINE_COLOR,
+        "line-width": ROUTE_WIDTH,
+        "line-dasharray": [2, 2],
+        "line-opacity": 0.85,
+      },
+    });
+
+    map.addLayer({
+      id: "routes-line",
+      type: "line",
+      source: "routes",
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: {
+        "line-color": LINE_COLOR,
+        "line-width": ROUTE_WIDTH,
+        "line-opacity": 0.85,
+      },
+    });
+
+    map.addLayer({
+      id: "traveled-gaps-line",
+      type: "line",
+      source: "traveled-gaps",
+      layout: { "line-cap": "butt", "line-join": "round" },
+      paint: {
+        "line-color": LINE_COLOR,
+        "line-width": TRAVELED_WIDTH,
+        "line-dasharray": [2, 2],
+        "line-opacity": 0,
+      },
+    });
+
+    map.addLayer({
+      id: "traveled-line",
+      type: "line",
+      source: "traveled",
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: {
+        "line-color": LINE_COLOR,
+        "line-width": TRAVELED_WIDTH,
+        "line-opacity": 0,
+      },
+    });
+
+    map.addLayer({
+      id: "head-circle",
+      type: "circle",
+      source: "head",
+      paint: {
+        "circle-radius": 7,
+        "circle-color": "#17191d",
+        "circle-stroke-width": 2.5,
+        "circle-stroke-color": "#ffffff",
+        "circle-opacity": 0,
+        "circle-stroke-opacity": 0,
+      },
+    });
+
+    applyGapStyle(); // 読み込み完了前に選ばれた線種も地図へ反映する
+    resolve();
+  });
+});
+
+/* ------------------------------------------------------------
+ * 途切れた区間の接続
+ *
+ * 経路と経路の間は記録が無い。GPS が切れていた区間では終点と次の始点が
+ * 離れ、線が途切れて見える。ここを大圏航路でつなぐが、記録された経路とは
+ * 区別できる線種で描く(実際にその道を通った証拠は無いため)。
+ * ------------------------------------------------------------ */
+
+const MIN_GAP_M = 50; // これ未満なら既に繋がって見える
+
+// 空白を挟んで良い最長の時間。飛行機は乗り継ぎで長く空くので広く取る。
+const HOUR = 3600 * 1000;
+const CATEGORY_MAX_GAP = {
+  walk: 6 * HOUR, bike: 6 * HOUR, car: 12 * HOUR,
+  transit: 12 * HOUR, air: 48 * HOUR, other: 12 * HOUR,
+};
+
+// その手段で出せる上限の速度 (m/s)。これを超える空白は移動では説明できない。
+const CATEGORY_MAX_SPEED = {
+  walk: 3, bike: 12, car: 45, transit: 100, air: 320, other: 45,
+};
+
+/** 空白の前後のうち、速い方の手段を返す */
+function fasterCategory(a, b) {
+  return (CATEGORY_SPEED[a] ?? 0) >= (CATEGORY_SPEED[b] ?? 0) ? a : b;
+}
+
+/**
+ * 経路と経路の間の空白を、つなげるものだけ経路番号の位置に入れて返す。
+ * 判定には距離と時間だけでなく前後の移動手段も使う。飛行機の前後が徒歩でも
+ * 空白を埋めたのは飛行機なので、徒歩の基準で切ってはいけない。
+ */
+function buildGaps(tracks) {
+  const bySpan = new Array(tracks.length).fill(null);
+  for (let i = 1; i < tracks.length; i++) {
+    const prev = tracks[i - 1], cur = tracks[i];
+    const a = prev.points[prev.points.length - 1];
+    const b = cur.points[0];
+
+    const idle = cur.start - prev.end;
+    if (idle < 0) continue;
+    const dist = haversine(a, b);
+    if (dist < MIN_GAP_M) continue;
+
+    const judge = fasterCategory(prev.category, cur.category);
+    if (idle > (CATEGORY_MAX_GAP[judge] ?? CATEGORY_MAX_GAP.other)) continue;
+
+    const seconds = idle / 1000;
+    // その手段でも届かない距離なら、移動ではなく記録の欠落として扱う
+    if (seconds > 0 && dist / seconds > (CATEGORY_MAX_SPEED[judge] ?? CATEGORY_MAX_SPEED.other)) continue;
+
+    // 色は直後の手段に合わせる(その空白はこれから始まる移動の一部として読める)
+    const angle = centralAngle(a, b);
+    bySpan[i] = {
+      category: cur.category,
+      from: { lat: a.lat, lng: a.lng },
+      to: { lat: b.lat, lng: b.lng },
+      angle,
+      coords: greatCircle(a, b, angle),
+    };
+  }
+  return bySpan;
+}
+
+/* ============================================================
+ * 旅行の抽出
+ *
+ * 1 年ぶんの記録から、日々の移動を抜いて旅行だけを残す。設定は画面に出さず、
+ * 基準はすべてここの定数で持つ。流れは次の 4 つ。
+ *
+ *   1. 夜を過ごした場所から自宅を割り出す (引っ越しがあれば時期ごとに)
+ *   2. 自宅を出てから戻るまでを 1 つの「外出」として区切る
+ *   3. 遠くへ行った外出だけを旅行として残す
+ *   4. 旅行先の街の中の動きを 1 点にまとめ、街から街への線だけにする
+ *
+ * 点ごとに「自宅から X km 以内を消す」としないのは、それだと旅行の始めと
+ * 終わりの線まで欠けるため。外出の単位で残すか捨てるかを決める。
+ *
+ * 自宅の場所は計算の途中で使うだけで、保存も送信もしない。
+ * ============================================================ */
+
+const TRIP_YEAR = 2026;
+
+const TRIP_HOME_R = 3000;          // 自宅からこの範囲は「家にいる」とみなす
+const TRIP_DAY_M = 80000;          // 日帰りは、これ以上離れたら旅行
+const TRIP_NIGHT_M = 30000;        // 泊まりなら、これ以上離れたら旅行
+const TRIP_ROUTINE = 24;           // 同じ場所へこれ以上通っていれば、通勤などの日常
+const TRIP_ROUTINE_MAX_NIGHTS = 2; // ただし、これより長い泊まりは旅行として残す
+const TRIP_CITY_R = 10000;         // 旅行先で、この範囲の動きは 1 つの街にまとめる
+const TRIP_CITY_MS = HOUR;         // これより短い立ち寄りは街とせず、道中として描く
+const TRIP_MOVE_NIGHTS = 30;       // 別の場所でこれ以上続けて夜を過ごしたら引っ越し
+const TRIP_LOST_MS = 14 * 24 * HOUR;   // 記録がこれ以上途切れたら、別の外出として扱う
+const TRIP_MARGIN_MS = 75 * 24 * HOUR; // 年の前後もこれだけ読む (自宅の判定と、年またぎの旅)
+const TRIP_LONG_M = 800000;        // これ以上の移動は長旅として、別の縮尺で映す
+
+const DAY_MS = 24 * HOUR;
+const NIGHT_MS = 5 * HOUR; // 0 時から 5 時を夜とする
+
+/**
+ * その場所の時刻 (経度から求めた太陽時)。UTC として読むと現地の日時になる。
+ *
+ * 端末の時計は使えない。旅行先でこのページを開くと、日本で過ごした夜が
+ * 昼間と読まれて、勤め先が自宅に選ばれてしまう。
+ */
+const solarMs = (t, lng) => t + (wrap180(lng) / 15) * HOUR;
+
+/** 経路・滞在・移動の端点を、時刻順の 1 本の点列にする。src は経路の番号 (無ければ -1) */
+function tripAnchors(from, to) {
+  const all = [];
+  const within = (a, b) => b >= from && a <= to;
+  state.tracks.forEach((track, src) => {
+    if (!within(track.start, track.end)) return;
+    const points = despikeEl.checked && !track.straight ? despike(track.points).points : track.points;
+    for (const p of points) all.push({ t: p.t, lat: p.lat, lng: wrap180(p.lng), src });
+  });
+  for (const v of state.visits) {
+    if (v.start === null || !(v.end >= v.start) || !within(v.start, v.end)) continue;
+    all.push({ t: v.start, lat: v.lat, lng: v.lng, src: -1 });
+    all.push({ t: v.end, lat: v.lat, lng: v.lng, src: -1 });
+  }
+  for (const m of state.moves) {
+    if (!(m.end > m.start) || !within(m.start, m.end)) continue;
+    all.push({ t: m.start, lat: m.from.lat, lng: m.from.lng, src: -1 });
+    all.push({ t: m.end, lat: m.to.lat, lng: m.to.lng, src: -1 });
+  }
+  all.sort((a, b) => a.t - b.t);
+
+  // 経路をまたぐ飛び値を落とす。経路の中のものは despike() が済ませている。
+  const out = [];
+  let dropped = 0;
+  for (const p of all) {
+    const prev = out[out.length - 1];
+    if (prev && dropped < 2) {
+      const d = haversine(prev, p);
+      // 時刻が分単位に丸められている書き出しがあるので、間隔は 1 分を下回らせない
+      if (d > 2000 && d / Math.max(60, (p.t - prev.t) / 1000) > MAX_SPEED_MPS) { dropped++; continue; }
+    }
+    dropped = 0;
+    out.push(p);
+  }
+  return out;
+}
+
+/** 1km の範囲に 30 分以上留まっていた所を拾う */
+function tripDwells(a, from, to) {
+  const out = [];
+  let i = from;
+  while (i < to) {
+    let j = i;
+    while (j + 1 <= to && haversine(a[i], a[j + 1]) < 1000) j++;
+    if (a[j].t - a[i].t >= HOUR / 2) {
+      let lat = 0, lng = 0;
+      for (let k = i; k <= j; k++) { lat += a[k].lat; lng += a[i].lng + wrap180(a[k].lng - a[i].lng); }
+      const n = j - i + 1;
+      out.push({ i, j, start: a[i].t, end: a[j].t, lat: lat / n, lng: wrap180(lng / n) });
+    }
+    i = j + 1;
+  }
+  return out;
+}
+
+/**
+ * 自宅を時期ごとに返す: [{ from, lat, lng }]
+ *
+ * 夜ごとに居場所を 1 つ決め、「自宅で過ごさなかった夜の数」と「引っ越しの回数
+ * × TRIP_MOVE_NIGHTS」の合計が最も小さくなる並びを選ぶ。長めの旅行は自宅を
+ * 動かさず、引っ越しは動かした方が安くなる。
+ */
+function findHomes(dwells) {
+  const labeled = state.visits.filter((v) => /HOME/i.test(v.semanticType || ""));
+  const nights = new Map(); // 何日目の夜か → { ms, lat, lng, at }
+  for (const d of dwells) {
+    const s = solarMs(d.start, d.lng), e = solarMs(d.end, d.lng);
+    for (let n = Math.floor(s / DAY_MS); n * DAY_MS < e; n++) {
+      const ms = Math.min(e, n * DAY_MS + NIGHT_MS) - Math.max(s, n * DAY_MS);
+      if (ms < 2 * HOUR) continue;
+      const best = nights.get(n);
+      if (!best || ms > best.ms) nights.set(n, { ms, lat: d.lat, lng: d.lng, at: d.start + n * DAY_MS - s });
+    }
+  }
+  const list = [...nights.keys()].sort((x, y) => x - y).map((n) => nights.get(n));
+
+  // 夜を過ごした場所をまとめる
+  const places = [];
+  for (const night of list) {
+    let p = places.find((q) => haversine(q, night) < 2000);
+    if (!p) places.push(p = { lat: night.lat, lng: night.lng, n: 0 });
+    p.n++;
+    night.place = p;
+  }
+  places.sort((x, y) => y.n - x.n);
+  const cand = places.slice(0, 12);
+
+  if (!cand.length) { // 夜の記録がまるで無ければ、Google が付けた印に頼る
+    return state.manualHomes.length ? [{ from: -Infinity, ...state.manualHomes[0] }] : labeled.length ? [{ from: -Infinity, lat: labeled[0].lat, lng: labeled[0].lng }] : [];
+  }
+  for (const p of cand) p.labeled = labeled.some((v) => haversine(v, p) < 1000);
+
+  // 動的計画法。cost[c] は、今の夜の自宅が c だとしたときの最小の合計
+  let cost = cand.map(() => 0);
+  const back = [];
+  for (const night of list) {
+    let low = 0;
+    for (let c = 1; c < cand.length; c++) if (cost[c] < cost[low]) low = c;
+    const from = [], next = [];
+    for (let c = 0; c < cand.length; c++) {
+      const moved = cost[low] + TRIP_MOVE_NIGHTS < cost[c];
+      from.push(moved ? low : c);
+      const away = haversine(cand[c], night.place) >= TRIP_HOME_R;
+      next.push((moved ? cost[low] + TRIP_MOVE_NIGHTS : cost[c]) +
+                (away ? (night.place.labeled ? 1.5 : 1) : 0));
+    }
+    back.push(from);
+    cost = next;
+  }
+  let c = cost.indexOf(Math.min(...cost));
+  const homes = [];
+  for (let i = list.length - 1; i >= 0; i--) {
+    const prev = back[i][c];
+    if (i === 0 || prev !== c) {
+      homes.unshift({ from: i === 0 ? -Infinity : list[i].at, lat: cand[c].lat, lng: cand[c].lng });
+    }
+    c = prev;
+  }
+  for (const pick of state.manualHomes) replaceHome(homes, pick, dwells);
+  return homes;
+}
+
+/**
+ * タップで直した場所を反映する。引っ越しをしていると自宅は複数あるので、全部を
+ * 置き換えず、その場所にいちばん長く居た時期の自宅だけを差し替える。
+ */
+function replaceHome(homes, pick, dwells) {
+  const spent = homes.map(() => 0);
+  for (const d of dwells) {
+    if (haversine(d, pick) < TRIP_HOME_R) spent[homes.indexOf(homeAt(homes, d.start))] += d.end - d.start;
+  }
+  let n = spent.indexOf(Math.max(...spent));
+  if (!spent[n]) { // 一度も居たことがない場所なら、近い方を直したものとみる
+    homes.forEach((h, i) => { if (haversine(h, pick) < haversine(homes[n], pick)) n = i; });
+  }
+  homes[n] = { from: homes[n].from, lat: pick.lat, lng: pick.lng };
+}
+
+function homeAt(homes, t) {
+  let h = homes[0];
+  for (const x of homes) if (x.from <= t) h = x;
+  return h;
+}
+
+/** a[i] が自宅にいる点なら、その自宅を返す。引っ越しの前後 1 日はどちらの家でもよい */
+function homeOf(homes, p) {
+  for (const dt of [0, DAY_MS, -DAY_MS]) {
+    const h = homeAt(homes, p.t + dt);
+    if (haversine(h, p) < TRIP_HOME_R) return h;
+    if (homes.length === 1) break;
+  }
+  return null;
+}
+
+/** 自宅を出てから戻るまで、に区切る。from / to は点の番号で、両端は自宅の点 */
+function splitOutings(a, homes) {
+  const out = [];
+  const push = (from, to, home, back) => {
+    // 記録が長く途切れ、しかも別の場所で再開していれば、そこで分ける
+    let s = from;
+    for (let i = from; i < to; i++) {
+      if (a[i + 1].t - a[i].t > TRIP_LOST_MS && haversine(a[i], a[i + 1]) > TRIP_CITY_R) {
+        if (i > s) out.push({ from: s, to: i, home: s === from ? home : null, back: null });
+        s = i + 1;
+      }
+    }
+    if (to > s) out.push({ from: s, to, home: s === from ? home : null, back });
+  };
+  let last = -1, lastHome = null;
+  for (let i = 0; i < a.length; i++) {
+    const h = homeOf(homes, a[i]);
+    if (!h) continue;
+    if (i > last + 1) push(Math.max(0, last), i, lastHome, h);
+    last = i;
+    lastHome = h;
+  }
+  if (last < a.length - 1) push(Math.max(0, last), a.length - 1, lastHome, null);
+  return out;
+}
+
+const tripCell = (p, dy, dx) => `${Math.round(p.lat / 0.05) + dy},${Math.round(p.lng / 0.06) + dx}`;
+
+/** 外出を測る: いちばん遠い所、泊まった夜の数、主な行き先 */
+function measureOuting(o, a, dwells, homes) {
+  const base = o.home || homeAt(homes, a[o.from].t);
+  let far = 0, farAt = a[o.from], beyondDay = 0, beyondNight = 0;
+  o.cells = new Set();
+  for (let i = o.from; i <= o.to; i++) {
+    const d = haversine(base, a[i]);
+    if (d > far) { far = d; farAt = a[i]; }
+    if (d >= TRIP_DAY_M) beyondDay++;
+    if (d >= TRIP_NIGHT_M) beyondNight++;
+    o.cells.add(tripCell(a[i], 0, 0));
+  }
+  // 0 時から 5 時をまるごと外で過ごした夜。夜行の移動も 1 泊に数える
+  const s = solarMs(a[o.from].t, base.lng), e = solarMs(a[o.to].t, base.lng);
+  o.nights = 0;
+  for (let n = Math.ceil(s / DAY_MS); n * DAY_MS + NIGHT_MS <= e; n++) o.nights++;
+
+  // 遠い側でいちばん長く居た所を、行き先とする
+  o.main = farAt;
+  let longest = 0;
+  for (const d of dwells) {
+    if (d.end < a[o.from].t || d.start > a[o.to].t) continue;
+    if (d.end - d.start > longest && haversine(base, d) > far * 0.5) { longest = d.end - d.start; o.main = d; }
+  }
+  // 1 点だけ飛んだ誤差を旅行にしないよう、遠い点が 2 つ以上あることを求める
+  o.away = beyondDay >= 2 || (o.nights > 0 && beyondNight >= 2);
+  // 引っ越しの当日。出た家と着いた家が違い、途中で泊まっていない
+  if (o.home && o.back && haversine(o.home, o.back) > TRIP_HOME_R && !o.nights) o.away = false;
+}
+
+/** 同じ場所へ何度も通っているなら、遠くても日常とみなす */
+function isRoutine(o, outings) {
+  if (o.nights > TRIP_ROUTINE_MAX_NIGHTS) return false;
+  const keys = [];
+  for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) keys.push(tripCell(o.main, dy, dx));
+  let n = 0;
+  for (const other of outings) if (keys.some((k) => other.cells.has(k)) && ++n >= TRIP_ROUTINE) return true;
+  return false;
+}
+
+/** 自宅にいた最後の点から出発まで、何日も空くことがある。出発の時刻を次の点から逆算する */
+function tightenEnd(home, next) {
+  const gap = Math.abs(next.t - home.t);
+  const d = haversine(home, next);
+  const need = Math.max(5 * 60000, (d / (d > TRIP_LONG_M ? 200 : 20)) * 1000);
+  if (gap <= HOUR || need >= gap) return home;
+  return { ...home, t: next.t + (home.t < next.t ? -need : need) };
+}
+
+/**
+ * 旅行の点列を、街での滞在と、その間の道中に分ける。
+ * 返すのは [{ lat, lng, t0, t1, i, j } (滞在) または { i, j } (道中の 1 点)] の並び。
+ */
+function collapseCities(a, hasStart, hasEnd) {
+  const lo = hasStart ? 1 : 0, hi = a.length - 1 - (hasEnd ? 1 : 0);
+  const city = new Array(a.length).fill(-1);
+  const cores = [];
+  // 長く居た所から順に、その周りの点をまとめて 1 つの街にする
+  for (const d of tripDwells(a, lo, hi).sort((x, y) => (y.end - y.start) - (x.end - x.start))) {
+    if (city[d.i] >= 0) continue;
+    if (hasStart && haversine(a[0], d) < TRIP_CITY_R) continue; // 自宅の近所は街にしない
+    if (hasEnd && haversine(a[a.length - 1], d) < TRIP_CITY_R) continue;
+    for (let i = lo; i <= hi; i++) {
+      if (city[i] < 0 && haversine(d, a[i]) < TRIP_CITY_R) city[i] = cores.length;
+    }
+    cores.push(d);
+  }
+  // 街の縁を少しはみ出して戻っただけの動きは、街の中とみなす
+  for (let i = lo; i <= hi; i++) {
+    if (city[i] >= 0 || i === lo || city[i - 1] < 0) continue;
+    const c = city[i - 1];
+    let j = i;
+    while (j <= hi && city[j] !== c && haversine(cores[c], a[j]) < TRIP_CITY_R * 1.5) j++;
+    if (j <= hi && city[j] === c) for (let k = i; k < j; k++) city[k] = c;
+  }
+  const nodes = [];
+  for (let i = 0; i < a.length;) {
+    let j = i;
+    if (city[i] >= 0) while (j + 1 < a.length && city[j + 1] === city[i]) j++;
+    if (city[i] >= 0 && a[j].t - a[i].t >= TRIP_CITY_MS) {
+      const c = cores[city[i]];
+      nodes.push({ stay: true, lat: c.lat, lng: c.lng, t0: a[i].t, t1: a[j].t, i, j });
+    } else {
+      for (let k = i; k <= j; k++) nodes.push({ i: k, j: k });
+    }
+    i = j + 1;
+  }
+  return nodes;
+}
+
+/** 2 点の間を移動していた activity。区間の半分以上を占めるものだけ */
+function moveBetween(p, q) {
+  const span = q.t - p.t;
+  if (span <= 0) return null;
+  const d = haversine(p, q);
+  // moves は開始時刻の順。長い移動でも 2 日には収まるとみて、その手前から見る
+  let lo = 0, hi = state.moves.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (state.moves[mid].start < p.t - 2 * DAY_MS) lo = mid + 1; else hi = mid;
+  }
+  let best = null, bestMs = 0;
+  for (let i = lo; i < state.moves.length && state.moves[i].start < q.t; i++) {
+    const m = state.moves[i];
+    const ms = Math.min(q.t, m.end) - Math.max(p.t, m.start);
+    if (ms <= bestMs) continue;
+    if (ms >= span / 2 || (ms >= (m.end - m.start) * 0.9 && haversine(m.from, m.to) > d / 2)) {
+      best = m;
+      bestMs = ms;
+    }
+  }
+  return best;
+}
+
+/**
+ * 旅行 1 回ぶんの経路を作る。以降の処理がそのまま使えるよう、ふつうの経路と
+ * 同じ形にして、何回目の旅の (trip) 何番目の区間か (leg) を添える。
+ *
+ * 記録が途切れている所では経路を分ける。つなぐ線は buildTripGaps() が引く。
+ */
+function buildTripTracks(a, nodes, trip, legBase) {
+  const out = [];
+  let leg = legBase;
+  let cur = null, tail = null; // tail は、直前に出した経路の終わりの点
+
+  const close = () => {
+    if (!cur) return;
+    cur.points = unwrapLngs(cur.points);
+    cur.start = cur.points[0].t;
+    cur.end = cur.points[cur.points.length - 1].t;
+    out.push(cur);
+    tail = cur.last;
+    cur = null;
+  };
+  // 前後とも途切れていて線にならない所には、つなぐ相手になる点だけを置く
+  const dot = (p) => {
+    if (tail === p) return;
+    const near = out[out.length - 1];
+    out.push({
+      dot: true, straight: true, trip, leg, start: p.t, end: p.t,
+      points: [{ ...p }, { ...p }], type: null, category: near ? near.category : "other",
+    });
+    tail = p;
+  };
+  const extend = (p, q) => {
+    if (haversine(p, q) > 300000) cur.points.push(...straightPoints(p, q, p.t, q.t).slice(1));
+    else cur.points.push(q);
+    cur.last = q;
+  };
+
+  // 同じ経路の点に挟まれた滞在の点は、線を折り返させるだけなので外す
+  nodes = nodes.filter((n, k) => {
+    if (n.stay || a[n.i].src >= 0) return true;
+    const p = nodes[k - 1], q = nodes[k + 1];
+    if (!p || !q || p.stay || q.stay) return true;
+    let l = k, r = k;
+    while (l >= 0 && !nodes[l].stay && a[nodes[l].i].src < 0) l--;
+    while (r < nodes.length && !nodes[r].stay && a[nodes[r].i].src < 0) r++;
+    return !(nodes[l] && nodes[r] && !nodes[l].stay && !nodes[r].stay &&
+             a[nodes[l].i].src === a[nodes[r].i].src);
+  });
+
+  const pointAt = (n, leaving) => n.stay
+    ? { lat: n.lat, lng: n.lng, t: leaving ? n.t1 : n.t0 }
+    : { lat: a[n.i].lat, lng: a[n.i].lng, t: a[n.i].t };
+
+  let p = pointAt(nodes[0], true);
+  for (let k = 1; k < nodes.length; k++) {
+    const x = a[nodes[k - 1].j], y = a[nodes[k].i]; // 実際に記録された両端
+    const q = pointAt(nodes[k], false);
+    let style = null;
+    if (x.src >= 0 && x.src === y.src) {
+      const s = state.tracks[x.src];
+      style = { key: x.src, id: s.id, type: s.type, category: s.category, straight: s.straight };
+    } else if (haversine(x, y) < 1000) {
+      const src = y.src >= 0 ? y.src : x.src;
+      const s = src >= 0 ? state.tracks[src] : null;
+      style = s ? { key: src, id: s.id, type: s.type, category: s.category, straight: s.straight }
+        : cur ? { key: cur.key } : { key: "near", type: null, category: "other" };
+    } else {
+      const m = moveBetween(x, y);
+      if (m) style = { key: "m" + m.start, type: m.type, category: m.category, straight: true };
+    }
+
+    if (!style) {
+      close();
+      dot(p);
+    } else {
+      if (cur && cur.key !== style.key) close();
+      if (!cur) cur = { ...style, trip, leg, points: [p] };
+      extend(p, q);
+    }
+    p = q;
+    if (nodes[k].stay || k === nodes.length - 1) {
+      close();
+      dot(q);
+      if (nodes[k].stay) { p = pointAt(nodes[k], true); leg++; }
+    }
+  }
+  return { tracks: out, legs: leg - legBase + 1 };
+}
+
+/**
+ * TRIP_YEAR の旅行を集める。
+ *
+ * 返す error は、画面に出す理由: "noYear" (その年の記録が無い)、
+ * "noHome" (自宅が分からない)、"none" (旅行が無い)。
+ * 年をまたぐ旅行は、途中で切らずに丸ごと入れる。
+ */
+function collectTrips() {
+  const empty = (error, homes) => ({ error, homes: homes || [], list: [], tracks: [] });
+  const from = new Date(TRIP_YEAR, 0, 1).getTime(), to = new Date(TRIP_YEAR + 1, 0, 1).getTime();
+  if (!state.tracks.some((t) => t.end >= from && t.start < to)) return empty("noYear");
+
+  const a = tripAnchors(from - TRIP_MARGIN_MS, to + TRIP_MARGIN_MS);
+  const dwells = tripDwells(a, 0, a.length - 1);
+  const homes = findHomes(dwells);
+  if (!homes.length) return empty("noHome");
+
+  const outings = splitOutings(a, homes);
+  for (const o of outings) measureOuting(o, a, dwells, homes);
+
+  const list = [], tracks = [];
+  let legs = 0;
+  for (const o of outings) {
+    if (!o.away || isRoutine(o, outings)) continue;
+    const pts = a.slice(o.from, o.to + 1);
+    if (o.home) pts[0] = tightenEnd(pts[0], pts[1]);
+    if (o.back) pts[pts.length - 1] = tightenEnd(pts[pts.length - 1], pts[pts.length - 2]);
+    const first = pts[0], last = pts[pts.length - 1];
+    if (last.t < from || first.t >= to) continue;
+
+    const nodes = collapseCities(pts, !!o.home, !!o.back);
+    const built = nodes.length > 1 ? buildTripTracks(pts, nodes, list.length, legs) : null;
+    if (!built || !built.tracks.length) continue;
+    legs += built.legs;
+    tracks.push(...built.tracks);
+    // 日付は、その場所の時刻で控える
+    list.push({ from: solarMs(first.t, first.lng), to: solarMs(last.t, last.lng) });
+  }
+  return { error: list.length ? null : "none", homes, list, tracks };
+}
+
+/** 同じ旅行の中の途切れは、時間や速さを問わずつなぐ。別の旅行とはつながない */
+function buildTripGaps(view) {
+  return view.map((cur, i) => {
+    const prev = view[i - 1];
+    if (!prev || prev.trip !== cur.trip) return null;
+    const a = prev.points[prev.points.length - 1], b = cur.points[0];
+    const dist = haversine(a, b);
+    if (dist < MIN_GAP_M) return null;
+    const mps = dist / Math.max(1, (b.t - a.t) / 1000);
+    let category = cur.dot ? prev.category : cur.category;
+    if (mps > CATEGORY_MAX_SPEED[category]) category = fasterCategory(prev.category, cur.category);
+    // 何で移動したかの記録は無い。地上では出せない速さか距離なら、空とみなす
+    if (mps > CATEGORY_MAX_SPEED.transit || dist > 1500000) category = "air";
+    else if (mps > CATEGORY_MAX_SPEED[category]) category = "transit";
+    const angle = centralAngle(a, b);
+    return {
+      category, angle, trip: cur.trip,
+      from: { lat: a.lat, lng: a.lng }, to: { lat: b.lat, lng: b.lng },
+      coords: greatCircle(a, b, angle),
+    };
+  });
+}
+
+/* ------------------------------------------------------------
+ * 旅行の再生の段取り
+ *
+ * 実際の時間に比例させて流すと、飛行機の 12 時間が延々と続き、日帰りの旅は
+ * 一瞬で終わる。そこで区間ごとに画面の上での長さを割り振り、全体を 1 分ほどに
+ * 収める。長い区間ほど長く映すが、距離の差ほどには開かせない。
+ *
+ * 映す範囲も旅行ごとに合わせる。1 年ぶんを 1 枚に入れたままだと、海外へ一度
+ * 行っただけで国内の旅が点になる。大陸をまたぐような移動と、その先での動きも
+ * 別の場面に分ける。
+ * ------------------------------------------------------------ */
+
+const SHOW_TARGET_MS = 60000;  // 全体の長さの目安
+const SHOW_SCENE_MS = 850;     // 場面の切り替えで地図が動く時間
+const SHOW_MAX_SCENE_MS = 8000;// 旅行が少ないときに、間延びさせない上限
+const SHOW_LOCAL_M = 150000;   // 長旅の前後のこれより狭い動きは、長旅と同じ場面に入れる
+
+function buildTripShow(view) {
+  const flat = state.flat;
+  if (flat.length < 2) return null;
+
+  // 移動手段を問わず、区間 (leg) と空白をひと続きの単位として並べる
+  const units = [];
+  view.forEach((track, s) => {
+    const add = (kind, dist) => {
+      const air = (kind === "gap" ? state.gaps[s].category : track.category) === "air";
+      const last = units[units.length - 1];
+      const parts = [{ kind, s }];
+      if (last && last.trip === track.trip && last.leg === track.leg && last.air === air) {
+        last.parts.push(...parts);
+        last.dist += dist;
+      } else {
+        units.push({ trip: track.trip, leg: track.leg, air, parts, dist });
+      }
+    };
+    if (state.gaps[s]) add("gap", state.gaps[s].angle * EARTH_R);
+    let d = 0;
+    for (let i = 1; i < track.points.length; i++) d += haversine(track.points[i - 1], track.points[i]);
+    add("track", d);
+  });
+
+  const partsBounds = (parts) => boundsOf(
+    parts.map((p) => (p.kind === "gap" ? { points: [] } : view[p.s])),
+    parts.map((p) => (p.kind === "gap" ? state.gaps[p.s] : null))
+  );
+  const extentOf = (parts) => {
+    const b = partsBounds(parts);
+    return b ? haversine({ lat: b.getSouth(), lng: b.getWest() }, { lat: b.getNorth(), lng: b.getEast() }) : 0;
+  };
+
+  let scenes = [];
+  const join = (list) => list.reduce((out, sc) => {
+    const last = out[out.length - 1];
+    if (last && last.trip === sc.trip && last.long === sc.long) last.parts.push(...sc.parts);
+    else out.push({ ...sc, parts: [...sc.parts] });
+    return out;
+  }, []);
+  scenes = join(units.map((u) => ({ trip: u.trip, long: u.dist >= TRIP_LONG_M, parts: u.parts })));
+  // 空港までの数十 km のような短い動きは、長旅の場面に含める
+  const hasLong = new Set(scenes.filter((sc) => sc.long).map((sc) => sc.trip));
+  for (const sc of scenes) {
+    if (!sc.long && hasLong.has(sc.trip) && extentOf(sc.parts) < SHOW_LOCAL_M) sc.long = true;
+  }
+  scenes = join(scenes);
+
+  const sceneOfTrack = new Array(view.length).fill(0), sceneOfGap = new Array(view.length).fill(-1);
+  scenes.forEach((sc, n) => {
+    sc.bounds = partsBounds(sc.parts);
+    for (const p of sc.parts) (p.kind === "gap" ? sceneOfGap : sceneOfTrack)[p.s] = n;
+  });
+
+  // flat の点から次の点までを、画面の上で何 ms かけて進むか
+  const edge = new Float64Array(flat.length); // edge[i] は i → i+1
+  const legKm = new Map();
+  const moving = new Uint8Array(flat.length);
+  let fixed = 0;
+  for (let i = 0; i + 1 < flat.length; i++) {
+    const s = state.spanOf[i], next = state.spanOf[i + 1];
+    if (s === next || state.gaps[next]) {
+      edge[i] = haversine(flat[i], flat[i + 1]) / 1000;
+      moving[i] = 1;
+      legKm.set(view[next].leg, (legKm.get(view[next].leg) || 0) + edge[i]);
+    } else {
+      // 次の旅行へ移る間と、街に着いたときのひと呼吸
+      edge[i] = view[s].trip !== view[next].trip ? 500 : view[s].leg !== view[next].leg ? 250 : 0;
+      fixed += edge[i];
+    }
+  }
+  const legWeight = (km) => (km > 0.1 ? Math.max(1, km ** 0.4) : 0);
+  let weights = 0;
+  for (const km of legKm.values()) weights += legWeight(km);
+  const budget = Math.max(
+    scenes.length * 1200,
+    Math.min(scenes.length * SHOW_MAX_SCENE_MS, SHOW_TARGET_MS - scenes.length * SHOW_SCENE_MS - fixed)
+  );
+  const playAt = new Float64Array(flat.length); // 点 i に着く時刻 (ms)
+  for (let i = 0; i + 1 < flat.length; i++) {
+    let ms = edge[i];
+    if (moving[i]) {
+      const km = legKm.get(view[state.spanOf[i + 1]].leg);
+      ms = km > 0.1 ? (Math.max(350, budget * legWeight(km) / weights) * edge[i]) / km : 0;
+    }
+    playAt[i + 1] = playAt[i] + ms;
+  }
+  return { playAt, total: Math.max(1, playAt[flat.length - 1]), scenes, sceneOfTrack, sceneOfGap };
+}
+
+/** 旅行の自動再生で流しているか。速度を自分で選んだときは、ふつうの再生に戻る */
+function tripAuto() {
+  return !!state.show && speedEl.value === "auto";
+}
+
+/** 再生を始めて ms 後に、実際の時刻でいつの所にいるか */
+function timeAtPlay(ms) {
+  const { playAt } = state.show, flat = state.flat;
+  let lo = 0, hi = playAt.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (playAt[mid] <= ms) lo = mid; else hi = mid - 1;
+  }
+  const len = lo + 1 < playAt.length ? playAt[lo + 1] - playAt[lo] : 0;
+  if (!(len > 0)) return flat[lo].t;
+  return flat[lo].t + (flat[lo + 1].t - flat[lo].t) * Math.min(1, (ms - playAt[lo]) / len);
+}
+
+/** timeAtPlay の逆 */
+function playAtTime(t) {
+  const { playAt } = state.show, flat = state.flat;
+  const i = indexAt(t);
+  if (i + 1 >= flat.length || !(flat[i + 1].t > flat[i].t)) return playAt[i];
+  return playAt[i] + (playAt[i + 1] - playAt[i]) * Math.min(1, Math.max(0, (t - flat[i].t) / (flat[i + 1].t - flat[i].t)));
+}
+
+function currentScene() {
+  const cross = crossingGapSpan();
+  return cross >= 0 ? state.show.sceneOfGap[cross] : state.show.sceneOfTrack[state.spanOf[headIndex()]];
+}
+
+const SCENE_FIT = { padding: { top: 56, bottom: 48, left: 40, right: 40 }, maxZoom: 11 };
+
+/** いま流している旅行だけを濃く描き、ほかの旅行は薄く沈める。null で全部を濃く戻す */
+function highlightTrip(trip) {
+  const pick = (on, off) => (trip === null ? on : ["case", ["==", ["get", "trip"], trip], on, off]);
+  for (const id of ["traveled-line", "traveled-gaps-line"]) map.setPaintProperty(id, "line-opacity", pick(0.95, 0.12));
+  for (const id of ["routes-line", "gaps-line"]) map.setPaintProperty(id, "line-opacity", pick(0.22, 0.06));
+}
+
+/** 旅行の場面が変わったら、地図をその範囲へ動かす。追尾中はカメラに任せる */
+function updateScene() {
+  if (!state.show) return;
+  const n = currentScene();
+  if (n === anim.scene) return;
+  anim.scene = n;
+  const { bounds, trip } = state.show.scenes[n];
+  highlightTrip(trip);
+  if (!bounds || followEl.checked) return;
+  map.fitBounds(bounds, { ...SCENE_FIT, duration: SHOW_SCENE_MS - 50 });
+  anim.holdUntil = performance.now() + SHOW_SCENE_MS;
+}
+
+/** 最後まで流し終えたら、1 年ぶんの旅行を 1 枚で見せる */
+function endTripShow() {
+  anim.scene = -1;
+  highlightTrip(null);
+  if (!followEl.checked) fitTrips(900);
+  updateTripCaption();
+}
+
+function fitTrips(duration) {
+  const bounds = boundsOf(state.view, state.gaps);
+  if (bounds) map.fitBounds(bounds, { ...SCENE_FIT, duration });
+}
+
+function gapsToGeoJSON(bySpan) {
+  const features = [];
+  for (const gap of bySpan) {
+    if (!gap) continue;
+    features.push({
+      type: "Feature",
+      properties: { category: gap.category, trip: gap.trip ?? 0 },
+      geometry: { type: "LineString", coordinates: gap.coords },
+    });
+  }
+  return { type: "FeatureCollection", features };
+}
+
+/**
+ * 再生で到達した空白。渡り終えたものは全体を、いま渡っている最中のものは
+ * 現在地までを描く。空白の上でも現在地は進むので、補完線もそれに合わせて伸ばす。
+ */
+function traveledGapsGeoJSON(t) {
+  const crossing = crossingGapSpan();
+  const features = [];
+  state.gaps.forEach((gap, span) => {
+    // 次の経路の点が 1 つでも積まれていれば、その空白は渡り終えている
+    const done = anim.coords[span] && anim.coords[span].length > 0;
+    if (!gap || (!done && span !== crossing)) return;
+    features.push({
+      type: "Feature",
+      properties: { category: gap.category, trip: gap.trip ?? 0 },
+      geometry: {
+        type: "LineString",
+        coordinates: done ? gap.coords
+          : greatCircle(gap.from, gap.to, gap.angle, gapProgress(t)),
+      },
+    });
+  });
+  return { type: "FeatureCollection", features };
+}
+
+function tracksToGeoJSON(tracks, iterations) {
+  return {
+    type: "FeatureCollection",
+    features: tracks.map((t) => {
+      let coords = t.points.map((p) => [p.lng, p.lat]);
+      // straight は activity から補完した大圏航路で、実際の経路ではない。
+      // 既になめらかなので、そのまま描く。
+      if (iterations && !t.straight) coords = chaikin(coords, iterations);
+      return {
+        type: "Feature",
+        properties: { category: t.category, type: t.type || "UNKNOWN", id: t.id, trip: t.trip ?? 0 },
+        geometry: { type: "LineString", coordinates: coords },
+      };
+    }),
+  };
+}
+
+/** 再生表示の切り替え。全体経路を薄くし、走破済みと現在地を出す。 */
+function setPlaybackView(on) {
+  map.setPaintProperty("routes-line", "line-opacity", on ? 0.22 : 0.85);
+  map.setPaintProperty("gaps-line", "line-opacity", on ? 0.22 : 0.85);
+  map.setPaintProperty("traveled-line", "line-opacity", on ? 0.95 : 0);
+  map.setPaintProperty("traveled-gaps-line", "line-opacity", on ? 0.95 : 0);
+  map.setPaintProperty("head-circle", "circle-opacity", on ? 1 : 0);
+  map.setPaintProperty("head-circle", "circle-stroke-opacity", on ? 1 : 0);
+}
+
+/**
+ * 経路と、つないだ空白を囲む矩形。
+ *
+ * 空白の大圏航路は前後の経路の外側へ膨らむので、折れ線ごと含める。含めないと
+ * 弧の頂点が画面の外へ出る。経度は時系列で連続させてから足す。太平洋を渡る旅を
+ * 素直に囲むと、東経と西経の間、つまりユーラシアを横切る矩形になってしまい、
+ * 地図が地球の裏側を向く。
+ */
+function boundsOf(tracks, gaps) {
+  const points = [];
+  for (let i = 0; i < tracks.length; i++) {
+    const gap = gaps && gaps[i];
+    if (gap) for (const c of gap.coords) points.push(c);
+    for (const p of tracks[i].points) points.push([p.lng, p.lat]);
+  }
+  if (!points.length) return null;
+
+  let lng = points[0][0];
+  let west = lng, east = lng, south = 90, north = -90;
+  for (const [x, y] of points) {
+    lng += wrap180(x - lng); // 直前の点から ±180° を超えない側へ
+    if (lng < west) west = lng;
+    if (lng > east) east = lng;
+    if (y < south) south = y;
+    if (y > north) north = y;
+  }
+  // 地球を何周もする記録。連続させた幅では収まらないので、そのまま全周を返す
+  if (east - west > 360) { west = -180; east = 180; }
+  return new maplibregl.LngLatBounds([west, south], [east, north]);
+}
+
+/* ============================================================
+ * 状態
+ * ============================================================ */
+
+const state = {
+  tracks: [],      // 全データ
+  dayIndex: null,
+  minDay: null,
+  maxDay: null,
+  view: [],        // 絞り込み + 間引き済み
+  gaps: [],        // 経路番号ごとの、直前の経路との空白をつなぐ大圏航路
+  segments: [],    // 読み込んだ元データ。書き出しのために保持する
+  visits: [],      // 滞在。自宅の判定と、旅行の抽出に使う
+  moves: [],       // activity の始点・終点。旅行の抽出に使う
+  tripMode: false, // 「2026年の旅」を表示している
+  trips: null,     // collectTrips() の結果。旅行の表示中だけ入る
+  show: null,      // 旅行の再生の時間割と場面 (buildTripShow)
+  manualHomes: [], // 地図をタップして直した自宅。端末にも保存しない
+  pickingHome: false,
+  unknownTypes: [],// 表に無かった移動手段の型名 (書式違いに気づくため)
+  edits: new Set(),// 移動手段を書き換えたセグメントの番号
+  removed: 0,      // 計測誤差として除去した地点数
+  summary: null,   // 今描いている期間と統計 (共有画像に載せる)
+  smooth: 0,       // なめらか化の反復回数
+  flat: [],        // 再生用に時刻順へ平坦化した地点列
+  spanOf: null,    // flat の index → 何番目の経路か (Uint32Array)
+  spanCount: 0,
+  spanCategory: [],
+  legs: [],        // 縮尺を決める単位(同じ移動手段が続くひと続き)
+  legOfSpan: [],   // 経路番号 → leg 番号
+  legOfGap: [],    // 空白(経路番号で引く) → leg 番号
+};
+
+const anim = {
+  playing: false,
+  t0: 0, t1: 0,     // 再生範囲(実時刻 ms)
+  t: 0,             // 現在の仮想時刻
+  raf: null,
+  lastFrame: 0,
+  lastTrailDraw: 0,
+  lastTraveledDraw: null, // 空白移動中に送信済みの、変わらない通常軌跡の状態
+  lastHeadDraw: 0,
+  lastUiDraw: 0,
+  lastCameraDraw: 0,
+  index: 0,         // flat 上の現在位置
+  coords: [],       // 走破済みの座標列(経路ごとの配列)
+  zoom: 12,         // 追尾中の現在のズーム
+  zoomFrom: 12,     // 遷移の開始値
+  zoomTo: 12,       // 遷移の目標値
+  zoomAt: 0,        // 遷移を始めた時刻(0 なら遷移していない)
+  zoomDirty: false, // 縮尺の決め方が変わった。次のカメラ更新で取り直す
+  leg: -1,          // 追尾中に見ている leg。変わったら縮尺を取り直す
+  play: 0,          // 旅行の自動再生で、始めから何 ms 流したか
+  scene: -1,        // 旅行の再生で映している場面
+  holdUntil: 0,     // 場面が切り替わるまで再生を待つ時刻
+};
+
+/* ============================================================
+ * DOM
+ * ============================================================ */
+
+const $ = (id) => document.getElementById(id);
+const drop = $("drop"), fileInput = $("file"), statusEl = $("status");
+const fromEl = $("from"), toEl = $("to");
+const fromTimeEl = $("from-time"), toTimeEl = $("to-time");
+fillTimeOptions(fromTimeEl);
+fillTimeOptions(toTimeEl);
+const playBtn = $("play"), seekEl = $("seek"), speedEl = $("speed"), clockEl = $("clock");
+const smoothEl = $("smooth"), despikeEl = $("despike"), followEl = $("follow"), connectEl = $("connect");
+const gapStyleEl = $("gap-style");
+const skipEl = $("skip"), holdEl = $("hold"), exportBtn = $("export"), shareBtn = $("share");
+const shareTextEl = $("share-text");
+const tripCaptionEl = $("trip-caption");
+const zoomAutoEl = $("zoom-auto"), zoomFixedEl = $("zoom-fixed"), scaleEl = $("scale");
+
+$("lang").addEventListener("change", (e) => applyLang(e.target.value));
+
+function setStatus(msg, isError) {
+  statusEl.textContent = msg || "";
+  statusEl.classList.toggle("error", !!isError);
+}
+
+function enable(id, on) { $(id).classList.toggle("disabled", !on); }
+
+/* ---- 読み込み ---- */
+
+drop.addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", (e) => {
+  if (e.target.files[0]) loadFile(e.target.files[0]);
+});
+["dragenter", "dragover"].forEach((ev) =>
+  drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); })
+);
+["dragleave", "drop"].forEach((ev) =>
+  drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); })
+);
+drop.addEventListener("drop", (e) => {
+  const f = e.dataTransfer.files[0];
+  if (f) loadFile(f);
+});
+
+function updateExportButton() {
+  const n = state.edits.size;
+  exportBtn.disabled = n === 0;
+  if (!n) { exportBtn.textContent = t("edit.exportNone"); return; }
+  const key = n === 1 ? "edit.exportCountOne" : "edit.exportCount";
+  exportBtn.textContent = t(key, { n: n.toLocaleString(LOCALE) });
+}
+
+/**
+ * 読み込んだセグメントをそのまま書き出す。rawSignals と
+ * userLocationProfile は読み込み時に読み飛ばしているので含まれない
+ * (このツールでは使わないため)。書き出したファイルは読み直せる。
+ */
+function exportJSON() {
+  const text = JSON.stringify({ semanticSegments: state.segments });
+  saveBlob(new Blob([text], { type: "application/json" }), "timeline-edited.json");
+}
+
+/** ブラウザに名前付きで保存させる */
+function saveBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  // 画像は JSON より大きく、click の直後だと保存が始まる前に消えることがある
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+/** 進捗を出し、ブラウザに描画の機会を渡してから次の処理へ進む */
+function tick(message) {
+  setStatus(message);
+  return new Promise((r) => setTimeout(r, 16));
+}
+
+async function loadFile(file) {
+  stopAnimation();
+  await tick(t("status.loading", { mb: (file.size / 1048576).toFixed(1) }));
+
+  let parsed;
+  try {
+    const text = await file.text();
+    await tick(t("status.parsing", { mb: (text.length / 1048576).toFixed(1) }));
+
+    // 使わない rawSignals を避けられれば、大きなファイルほど効く
+    const slice = sliceSemanticSegments(text);
+    await tick(t("status.building"));
+    parsed = parseTimeline(JSON.parse(slice ?? text));
+  } catch (err) {
+    setStatus(err instanceof SyntaxError ? t("err.badJson") : err.message, true);
+    return;
+  }
+
+  if (!parsed.tracks.length) {
+    setStatus(t("err.noTracks"), true);
+    return;
+  }
+
+  state.tracks = parsed.tracks;
+  state.segments = parsed.segments;
+  state.visits = parsed.visits;
+  state.moves = parsed.moves;
+  state.manualHomes = [];
+  leaveTrips();
+  state.unknownTypes = parsed.unknownTypes;
+  state.edits = new Set();
+  updateExportButton();
+  state.dayIndex = buildDayIndex(parsed.tracks);
+  const keys = [...state.dayIndex.keys()].sort();
+  state.minDay = keys[0];
+  state.maxDay = keys[keys.length - 1];
+
+  fromEl.min = toEl.min = state.minDay;
+  fromEl.max = toEl.max = state.maxDay;
+  // 初期表示は直近 30 日。全期間だと初回描画が重くなりがちなため。
+  const DAY = 86400000;
+  const start30 = dayKey(new Date(state.maxDay + "T00:00:00").getTime() - 29 * DAY);
+  fromEl.value = start30 > state.minDay ? start30 : state.minDay;
+  toEl.value = state.maxDay;
+  fromTimeEl.value = "00:00";
+  toTimeEl.value = DAY_END_TIME;
+
+  enable("range-section", true);
+  enable("options-section", true);
+  enable("edit-section", true);
+  enable("stats-section", true);
+  enable("player-section", true);
+
+  await tick(t("status.loaded", {
+    n: parsed.tracks.length.toLocaleString(LOCALE), from: state.minDay, to: state.maxDay,
+  }));
+  await mapReady;
+  render();
+}
+
+/* ---- 期間 ---- */
+
+for (const el of [fromEl, toEl, fromTimeEl, toTimeEl]) {
+  el.addEventListener("change", () => { leaveTrips(); render(); });
+}
+smoothEl.addEventListener("change", render);
+despikeEl.addEventListener("change", render);
+connectEl.addEventListener("change", () => {
+  gapStyleEl.disabled = !connectEl.checked;
+  render();
+});
+gapStyleEl.addEventListener("change", applyGapStyle);
+exportBtn.addEventListener("click", exportJSON);
+
+document.querySelectorAll(".presets button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (!state.maxDay) return;
+    leaveTrips();
+    const preset = btn.dataset.preset;
+    if (preset === "all") {
+      fromEl.value = state.minDay;
+    } else {
+      const end = new Date(state.maxDay + "T00:00:00").getTime();
+      const start = dayKey(end - (Number(preset) - 1) * 86400000);
+      fromEl.value = start > state.minDay ? start : state.minDay;
+    }
+    toEl.value = state.maxDay;
+    fromTimeEl.value = "00:00";
+    toTimeEl.value = DAY_END_TIME;
+    render();
+  });
+});
+
+/* ---- 2026年の旅 ----
+ * 押すだけで、旅行を抜き出して再生まで進む。決めることは何も無い。
+ * 自宅の判定が外れたときだけ、地図をタップして直せる。
+ */
+
+const tripsBtn = $("trips"), tripsNoteEl = $("trips-note");
+const tripsMsgEl = $("trips-msg"), tripsHomeBtn = $("trips-home");
+const TRIP_INTRO_MS = 1500; // 再生の前に、1 年ぶんの全体を見せておく時間
+let tripStartTimer = 0;
+let tripNote = null;        // ボタンの下に出している文の i18n キー
+let speedBeforeTrips = null;
+let homePins = [];
+
+function tripsTitle(n) {
+  return t(n === 1 ? "trips.titleOne" : "trips.title", { n: n.toLocaleString(LOCALE) });
+}
+
+async function showTrips() {
+  if (!state.tracks.length) return;
+  await mapReady;
+  stopPickingHome();
+  stopAnimation();
+  const found = collectTrips();
+  if (found.error) {
+    // 今見えている地図はそのままにして、理由だけを伝える
+    if (state.tripMode) { leaveTrips(); render(); }
+    tripNote = "trips." + found.error;
+    if (found.error === "noHome") startPickingHome();
+    updateTripUI();
+    return;
+  }
+
+  tripNote = null;
+  if (!state.tripMode) {
+    state.tripMode = true;
+    speedBeforeTrips = speedEl.value;
+    const auto = document.createElement("option");
+    auto.value = "auto";
+    auto.setAttribute("data-i18n", "trips.speedAuto");
+    auto.textContent = t("trips.speedAuto");
+    speedEl.prepend(auto);
+  }
+  speedEl.value = "auto";
+  const first = `${TRIP_YEAR}-01-01`, last = `${TRIP_YEAR}-12-31`;
+  fromEl.value = first > state.minDay ? first : state.minDay;
+  toEl.value = last < state.maxDay ? last : state.maxDay;
+  fromTimeEl.value = "00:00";
+  toTimeEl.value = DAY_END_TIME;
+  render();
+  fitTrips(600);
+  tripStartTimer = setTimeout(startAnimation, TRIP_INTRO_MS);
+}
+
+/** 期間を選び直したときなど、ふつうの表示へ戻る。描き直しは呼び出し側がする */
+function leaveTrips() {
+  stopPickingHome();
+  clearTimeout(tripStartTimer);
+  tripNote = null;
+  if (state.tripMode) {
+    state.tripMode = false;
+    const auto = speedEl.querySelector('option[value="auto"]');
+    const picked = speedEl.value;
+    if (auto) auto.remove();
+    speedEl.value = picked === "auto" ? speedBeforeTrips : picked;
+  }
+  state.trips = null;
+  state.show = null;
+  updateTripUI();
+}
+
+/** ボタンの下の一文と、地図の上の見出しを今の状態に合わせる */
+function updateTripUI() {
+  const showing = !!state.trips;
+  const canFix = showing || tripNote === "trips.none";
+  tripsNoteEl.hidden = !(tripNote || canFix || state.pickingHome);
+  tripsMsgEl.textContent = state.pickingHome && tripNote !== "trips.noHome" ? t("trips.pickHome")
+    : tripNote ? t(tripNote) : showing ? tripsTitle(state.trips.list.length) : "";
+  tripsHomeBtn.hidden = !(canFix || state.pickingHome);
+  tripsHomeBtn.textContent = t(state.pickingHome ? "trips.cancel" : "trips.fixHome");
+  updateTripCaption();
+}
+
+/** 旅行の日付。同じ日なら 1 つだけ、別の年が混じるときは年も書く */
+function tripDates(trip) {
+  const year = (ms) => new Date(ms).getUTCFullYear();
+  const opt = { timeZone: "UTC", month: "short", day: "numeric" };
+  if (year(trip.from) !== TRIP_YEAR || year(trip.to) !== TRIP_YEAR) opt.year = "numeric";
+  const f = new Intl.DateTimeFormat(LOCALE, opt);
+  const a = f.format(new Date(trip.from)), b = f.format(new Date(trip.to));
+  return a === b ? a : a + t("editor.whenSep") + b;
+}
+
+function updateTripCaption() {
+  const el = tripCaptionEl;
+  el.hidden = !(state.trips && state.trips.list.length) && !state.pickingHome;
+  el.disabled = state.pickingHome;
+  if (el.hidden) return;
+  let text;
+  if (state.pickingHome) text = t("trips.pickHome");
+  else if (anim.index > 0 && anim.t < anim.t1) {
+    const n = state.view[state.spanOf[headIndex()]].trip;
+    text = `${n + 1}/${state.trips.list.length}  ${tripDates(state.trips.list[n])}`;
+  } else text = tripsTitle(state.trips.list.length);
+  if (el.textContent !== text) el.textContent = text;
+}
+
+/* 自宅を直す。今どこを自宅と見ているかを地図に出し、次のタップをその場所とする。 */
+
+function startPickingHome() {
+  clearTimeout(tripStartTimer);
+  pauseAnimation();
+  state.pickingHome = true;
+  document.body.classList.add("picking-home");
+  const homes = state.trips ? state.trips.homes : collectTrips().homes;
+  homePins = homes.map((h) => {
+    const el = document.createElement("div");
+    el.className = "home-pin";
+    return new maplibregl.Marker({ element: el }).setLngLat([h.lng, h.lat]).addTo(map);
+  });
+  const last = homes[homes.length - 1];
+  if (last) map.easeTo({ center: [last.lng, last.lat], zoom: 11, duration: 700 });
+  updateTripUI();
+}
+
+function stopPickingHome() {
+  for (const pin of homePins) pin.remove();
+  homePins = [];
+  state.pickingHome = false;
+  document.body.classList.remove("picking-home");
+}
+
+tripsBtn.addEventListener("click", showTrips);
+
+tripsHomeBtn.addEventListener("click", () => {
+  if (!state.pickingHome) { startPickingHome(); return; }
+  stopPickingHome();
+  if (tripNote === "trips.noHome") tripNote = null;
+  if (state.trips) { anim.scene = -1; fitTrips(700); }
+  updateTripUI();
+});
+
+map.on("click", (e) => {
+  if (!state.pickingHome) return;
+  state.manualHomes.push({ lat: e.lngLat.lat, lng: wrap180(e.lngLat.lng) });
+  showTrips();
+});
+
+tripCaptionEl.addEventListener("click", () => {
+  clearTimeout(tripStartTimer);
+  anim.playing ? pauseAnimation() : startAnimation();
+});
+
+/* ============================================================
+ * 描画
+ * ============================================================ */
+
+function render() {
+  stopAnimation();
+  if (!state.tracks.length) return;
+
+  const fromDay = fromEl.value || state.minDay;
+  const toDay = toEl.value || state.maxDay;
+  let fromMs = stampMs(fromDay, fromTimeEl.value || "00:00");
+  let toMs = stampMs(toDay, toTimeEl.value || DAY_END_TIME);
+  if (fromMs > toMs) { // 逆に指定されたら入れ替える。日付と時刻は組で動かす
+    [fromEl.value, toEl.value] = [toDay, fromDay];
+    [fromTimeEl.value, toTimeEl.value] = [toTimeEl.value, fromTimeEl.value];
+    [fromMs, toMs] = [toMs, fromMs];
+  }
+
+  // 旅行の表示では、期間で切る代わりに抽出した旅行の経路を使う。以降の統計・
+  // 共有画像・再生は、どちらの経路でも同じ流れに乗る。
+  state.trips = state.tripMode ? collectTrips() : null;
+  const raw = state.trips ? state.trips.tracks
+    : filterTracks(state.tracks, state.dayIndex, fromMs, toMs);
+
+  // 飛び値の除去は絞り込んだ後にかける。全件に対してではないので軽く、
+  // チェックを外せば生データがそのまま見られる。
+  let selected = raw, removed = 0, rawPoints = 0;
+  for (const t of raw) rawPoints += t.points.length;
+  if (despikeEl.checked && !state.trips) { // 旅行の側は、抽出する前に除いてある
+    selected = raw.map((t) => {
+      if (t.straight) return t;
+      const c = despike(t.points);
+      removed += c.removed;
+      return c.removed ? { ...t, points: c.points } : t;
+    });
+  }
+  state.removed = removed;
+
+  const { tracks: view, total, thinned, original } = thin(selected);
+  state.view = view;
+  state.smooth = smoothIterations(total);
+
+  map.getSource("routes").setData(tracksToGeoJSON(view, state.smooth));
+
+  state.gaps = !connectEl.checked ? new Array(view.length).fill(null)
+    : state.trips ? buildTripGaps(view) : buildGaps(view);
+  const gaps = gapsToGeoJSON(state.gaps);
+  map.getSource("gaps").setData(gaps);
+  map.getSource("traveled-gaps").setData(EMPTY);
+  map.getSource("traveled").setData(EMPTY);
+  map.getSource("head").setData(EMPTY);
+  setPlaybackView(false);
+
+  const bounds = boundsOf(view, state.gaps);
+  if (bounds) map.fitBounds(bounds, { padding: 60, duration: 600, maxZoom: 15 });
+
+  // 統計 (距離は間引く前の selected から求める)
+  if (state.trips) selected = selected.filter((t) => !t.dot); // 線を繋ぐための点は数えない
+  let distance = 0, duration = 0;
+  const byCategory = {};
+  for (const c of CATEGORIES) byCategory[c] = 0;
+  for (const t of selected) {
+    let d = 0;
+    for (let i = 1; i < t.points.length; i++) d += haversine(t.points[i - 1], t.points[i]);
+    byCategory[t.category] += d;
+    distance += d;
+    duration += Math.max(0, t.end - t.start);
+  }
+
+  // 表示用の文字列は言語ごとに変わるので、元の数値を state に控えておき
+  // renderStats() / renderStatus() で組み立てる。言語を切り替えたときも
+  // ここへは戻らず、同じ数値から文字列だけ作り直す。
+  state.stats = { hasView: view.length > 0, distance, duration, byCategory,
+    tracksCount: selected.length, pointsCount: total };
+  renderStats();
+
+  // 共有画像は今この瞬間の地図に添える値なので、描いたときの値を控えておく
+  state.summary = view.length ? { fromMs, toMs, distance, duration, byCategory,
+    trips: state.trips ? state.trips.list.length : 0 } : null;
+  shareBtn.disabled = !state.summary;
+
+  state.statusInfo = view.length ? {
+    noResults: false,
+    tracksCount: selected.length, pointsCount: total,
+    gapsCount: (gaps.features && gaps.features.length) || 0,
+    thinned, original, removed, rawPoints,
+    unknownCount: (state.unknownTypes && state.unknownTypes.length) || 0,
+    unknownSample: state.unknownTypes ? state.unknownTypes.slice(0, 2).join(", ") : "",
+  } : { noResults: true };
+  renderStatus();
+
+  prepareAnimation(view);
+  state.show = state.trips ? buildTripShow(view) : null;
+  updateTripUI();
+}
+
+/** state.stats の数値から統計・凡例の距離を今の言語で書き直す */
+function renderStats() {
+  const s = state.stats;
+  if (!s) return;
+  for (const c of CATEGORIES) {
+    $("d-" + c).textContent = s.byCategory[c] > 0 ? fmtDistance(s.byCategory[c]) : "–";
+  }
+  $("s-dist").textContent = s.hasView ? fmtDistance(s.distance) : "–";
+  $("s-time").textContent = s.hasView ? fmtDuration(s.duration) : "–";
+  $("s-tracks").textContent = s.tracksCount.toLocaleString(LOCALE);
+  $("s-points").textContent = s.pointsCount.toLocaleString(LOCALE);
+}
+
+/** 選択中の補完線に凡例の見本と名前を合わせる。 */
+function updateGapStyleLabel() {
+  const solid = gapStyleEl.value === "solid";
+  const label = $("gap-legend-style");
+  const key = solid ? "options.gapSolid" : "options.gapDotted";
+  label.setAttribute("data-i18n", key);
+  label.textContent = t(key);
+  $("gap-swatch").classList.toggle("solid", solid);
+}
+
+/** 表示だけを切り替え、再生位置・一時停止状態は保つ。 */
+function applyGapStyle() {
+  const solid = gapStyleEl.value === "solid";
+  for (const [id, width, thinWidth] of [
+    ["gaps-line", ROUTE_WIDTH, GAP_WIDTH],
+    ["traveled-gaps-line", TRAVELED_WIDTH, TRAVELED_GAP_WIDTH],
+  ]) {
+    if (!map.getLayer(id)) continue;
+    map.setPaintProperty(id, "line-width", solid ? thinWidth : width);
+    map.setPaintProperty(id, "line-dasharray", solid ? null : [2, 2]);
+  }
+  anim.lastTraveledDraw = null;
+  updateGapStyleLabel();
+  renderStatus();
+  if (state.flat.length >= 2 && anim.index > 0) draw(true);
+}
+
+/** state.statusInfo から状態表示の文言を今の言語で組み立てる */
+function renderStatus() {
+  const info = state.statusInfo;
+  if (!info) return;
+  if (info.noResults) { setStatus(t("err.noTracksInRange")); return; }
+  const notes = [t("status.tracksPoints", {
+    tracks: info.tracksCount.toLocaleString(LOCALE), points: info.pointsCount.toLocaleString(LOCALE),
+  })];
+  if (state.trips) notes.unshift(tripsTitle(state.trips.list.length));
+  if (info.gapsCount) notes.push(t("status.gapsConnected", {
+    n: info.gapsCount.toLocaleString(LOCALE),
+    style: t(gapStyleEl.value === "solid" ? "options.gapSolid" : "options.gapDotted"),
+  }));
+  if (info.thinned) notes.push(t("status.thinned", { n: info.original.toLocaleString(LOCALE) }));
+  if (info.removed) {
+    notes.push(t("status.despiked", {
+      n: info.removed.toLocaleString(LOCALE), pct: (info.removed / info.rawPoints * 100).toFixed(1),
+    }));
+  }
+  if (info.unknownCount) {
+    notes.push(t("status.unknownTypes", { n: info.unknownCount, sample: info.unknownSample }));
+  }
+  setStatus(notes.join(" / "));
+}
+
+/* ============================================================
+ * 再生
+ * ============================================================ */
+
+function prepareAnimation(view) {
+  // 経路どうしは時間が重なりうる。indexAt() の二分探索が成立するよう、
+  // 平坦化しながら時刻を単調非減少にクランプする(元データは書き換えない)。
+  const flat = [];
+  const spanOf = [];
+  const spanStart = new Array(view.length).fill(-1); // 経路 → flat 上の最初/最後の index
+  const spanEnd = new Array(view.length).fill(-1);
+  let prev = -Infinity;
+  view.forEach((track, s) => {
+    for (const p of track.points) {
+      const t = p.t > prev ? p.t : prev;
+      prev = t;
+      if (spanStart[s] < 0) spanStart[s] = flat.length;
+      spanEnd[s] = flat.length;
+      flat.push({ lat: p.lat, lng: p.lng, t });
+      spanOf.push(s);
+    }
+  });
+  state.flat = flat;
+  state.spanOf = Uint32Array.from(spanOf);
+  state.spanCount = view.length;
+  state.spanCategory = view.map((t) => t.category);
+  buildLegs(view, spanStart, spanEnd);
+
+  anim.leg = -1; // leg は作り直したので、番号が同じでも縮尺を取り直す
+
+  const ok = flat.length >= 2;
+  playBtn.disabled = !ok;
+  seekEl.disabled = !ok;
+  seekEl.value = 0;
+  paintSeek();
+
+  if (!ok) { clockEl.textContent = ""; return; }
+
+  anim.t0 = flat[0].t;
+  anim.t1 = flat[flat.length - 1].t;
+  for (const track of view) if (track.end > anim.t1) anim.t1 = track.end;
+  if (!(anim.t1 > anim.t0)) anim.t1 = anim.t0 + 1000;
+  anim.t = anim.t0;
+  resetTraveled();
+  clockEl.textContent = fmtClock.format(new Date(anim.t0));
+}
+
+function resetTraveled() {
+  anim.lastTraveledDraw = null;
+  anim.index = 0;
+  anim.coords = Array.from({ length: state.spanCount }, () => []);
+}
+
+/** flat 上で t 以下の最後の地点の index を二分探索で求める */
+function indexAt(t) {
+  const a = state.flat;
+  let lo = 0, hi = a.length - 1, ans = 0;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (a[mid].t <= t) { ans = mid; lo = mid + 1; } else { hi = mid - 1; }
+  }
+  return ans;
+}
+
+function advanceTo(index) {
+  if (index < anim.index - 1) resetTraveled(); // 巻き戻しは作り直す
+  for (let i = anim.index; i <= index; i++) {
+    anim.coords[state.spanOf[i]].push([state.flat[i].lng, state.flat[i].lat]);
+  }
+  anim.index = index + 1;
+}
+
+function traveledGeoJSON(t) {
+  const features = [];
+  // 通常の移動中は頻繁に作り直すので、なめらか化は控えめに抑える
+  const iterations = Math.min(state.smooth, state.flat.length > 20000 ? 0 : 2);
+
+  // 現在地は記録された点と点の間にもいる。線をそこまで伸ばさないと、次の点に
+  // 届くまで軌跡が現在地に置いていかれる(速い再生ほど離れて見える)。
+  // 空白を渡っている間は補完線側が伸びるので、こちらは伸ばさない。
+  const live = crossingGapSpan() >= 0 ? -1 : state.spanOf[headIndex()];
+  const head = headPosition(t);
+
+  anim.coords.forEach((c, s) => {
+    let coords = c;
+    if (s === live && c.length) {
+      const last = c[c.length - 1];
+      if (last[0] !== head[0] || last[1] !== head[1]) coords = c.concat([head]);
+    }
+    if (coords.length < 2) return;
+    features.push({
+      type: "Feature",
+      properties: { category: state.spanCategory[s], trip: state.view[s].trip ?? 0 },
+      geometry: { type: "LineString", coordinates: iterations ? chaikin(coords, iterations) : coords },
+    });
+  });
+  return { type: "FeatureCollection", features };
+}
+
+/** flat 上の現在位置。次の点との間を時刻で補間する。 */
+function headIndex() {
+  return Math.min(Math.max(anim.index - 1, 0), state.flat.length - 1);
+}
+
+/**
+ * いま渡っている最中の空白の経路番号。渡っていなければ -1。
+ *
+ * 補完線でつないだ空白は「記録は無いが移動はしている」区間なので、現在地は
+ * その上を進む。つないでいない空白(移動では説明できない飛び方)では、
+ * 現在地は次の経路が始まるまでその場に留まる。
+ */
+function crossingGapSpan() {
+  const i = headIndex();
+  const next = i + 1;
+  if (i < 0 || next >= state.flat.length) return -1;
+  const span = state.spanOf[next];
+  if (span === state.spanOf[i]) return -1;
+  return state.gaps[span] ? span : -1;
+}
+
+function headPosition(t) {
+  const a = state.flat;
+  const i = headIndex();
+  const cur = a[i], next = a[i + 1];
+  if (!next || !(next.t > cur.t) || !(t > cur.t)) return [cur.lng, cur.lat];
+  // 経路の中は記録どうしの間を、空白は始点と終点の間を、どちらも経過時間の
+  // 比で進める(空白は開始から終了まで一定速度で移動したものとして扱う)。
+  const cross = crossingGapSpan();
+  if (state.spanOf[i] !== state.spanOf[i + 1] && cross < 0) return [cur.lng, cur.lat];
+  const k = Math.min(1, (t - cur.t) / (next.t - cur.t));
+  // 空白の上では補完線と同じ大圏航路をたどる。別の線の上を進んではいけない
+  if (cross >= 0) {
+    const gap = state.gaps[cross];
+    return gcPoint(gap.from, gap.to, gap.angle, k);
+  }
+  return [cur.lng + (next.lng - cur.lng) * k, cur.lat + (next.lat - cur.lat) * k];
+}
+
+/** いま渡っている空白を、どこまで進んだか(0〜1) */
+function gapProgress(t) {
+  const a = state.flat, i = headIndex(), cur = a[i], next = a[i + 1];
+  if (!next || !(next.t > cur.t) || !(t > cur.t)) return 0;
+  return Math.min(1, (t - cur.t) / (next.t - cur.t));
+}
+
+/** 現在地が乗っている移動手段。空白の上では、その空白の手段を使う。 */
+function currentCategory() {
+  const cross = crossingGapSpan();
+  if (cross >= 0) return state.gaps[cross].category;
+  return state.spanCategory[state.spanOf[headIndex()]] || "other";
+}
+
+function headGeoJSON(t) {
+  return {
+    type: "FeatureCollection",
+    features: [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: headPosition(t) } }],
+  };
+}
+
+/* ------------------------------------------------------------
+ * 速度連動の追尾
+ * ------------------------------------------------------------ */
+
+/*
+ * 縮尺を決める単位は「経路」ではなく leg — 同じ移動手段が続くひと続き。
+ *
+ * 移動手段の代表速度だけで決めていた頃は、高速道路を何時間も走るのと街中を
+ * 渋滞にはまりながら数キロ走るのが同じ縮尺になっていた。どちらも car なので
+ * 区別できない。そこで leg の実測平均速度を使う。
+ *
+ * 経路 (1〜2 時間ごとに切られた記録) ごとに実測値で決める方式は一度試して
+ * 差し戻している。数値としては正確でも、経路が変わるたびに縮尺が動いて
+ * 落ち着かなかった。leg は同じ手段が続く限り何本の経路をまたいでも 1 つなので、
+ * 縮尺が動くのは手段が変わったときだけ — 代表速度の頃より必ず減る。
+ *
+ * 速度は 3 つの制約で地面の幅 (画面幅に映す実距離) に変える:
+ *
+ *   1. 見かけの速度 × SECONDS_TO_CROSS_VIEW
+ *      再生倍率を掛けた速さで、画面幅を SECONDS_TO_CROSS_VIEW 秒かけて横切る
+ *      幅。手段と倍率をどう組み合わせても目で追える速さに揃う。
+ *   2. leg の広がり (外接矩形の対角) × EXTENT_MARGIN を上限にする
+ *      1km の街中の移動を 778km 幅で映さないための蓋。余裕を掛けるのは、
+ *      leg がぴったり画面に収まるだけだと周りの土地が見えないため。始点と
+ *      終点の距離ではなく矩形にするのは、往復する移動が距離ゼロになるため。
+ *   3. MIN_GROUND_M を下限にする
+ *      ほとんど動いていない leg で際限なく寄らないため。
+ *
+ * 全体を広く映したいときは、この 3 つと MAX_ZOOM を一緒に動かす。どれか 1 つ
+ * だけ緩めても、街中や高速のように別の制約が効いている場面では変わらない。
+ *
+ * 最後に ZOOM_STEP 刻みに丸める。速度が近い leg どうしが同じ目標値に落ちれば
+ * 遷移そのものが起きない (緯度の cos 補正による僅かな差も吸収される)。
+ */
+
+// 実測値が取れない leg のための、移動手段ごとの代表速度 (m/s)
+const CATEGORY_SPEED = {
+  walk: 1.4,      // 約 5 km/h
+  bike: 4.5,      // 約 16 km/h
+  car: 18,        // 約 65 km/h (市街地と高速の中間)
+  transit: 25,    // 約 90 km/h
+  air: 200,       // 約 720 km/h
+  other: 8,
+};
+const SECONDS_TO_CROSS_VIEW = 20;
+const EXTENT_MARGIN = 2.5;  // leg の広がりの何倍まで引いて、周りの土地を見せるか
+const MIN_GROUND_M = 600;   // 地面の幅がゼロに潰れないための下限
+const MIN_ZOOM = 2;
+const ZOOM_STEP = 0.5;      // 目標値の丸め幅。細かい差で遷移を起こさないため
+
+/*
+ * 徒歩やごく短距離の移動は、寄り側の限界で頭打ちになる (MIN_GROUND_M より先に
+ * こちらが効く)。既定の 13.5 は「福岡市の中心部から空港までが一画面に入る
+ * くらい」で、短い移動でも街のどこを動いたのかが分かる寄り具合。
+ *
+ * ただし限界は再生倍率で変える。6時間/秒 を超えると現在地は 1 秒で半日ぶん
+ * 進むので、街の細部まで寄っても線が一瞬で通り過ぎるだけで何も読み取れない。
+ * 速い再生ほど、どの街からどの街へ動いたのかが分かる引きで止める。
+ */
+const MAX_ZOOM = 13.5;
+const MAX_ZOOM_BY_RATE = [
+  [2592000, 5.5], // 1ヶ月/秒 … 画面幅 1,700km。国内の端から端までが一画面に入る
+  [604800, 7],    // 1週間/秒 … 画面幅 500km。地方どうしの行き来が見える
+  [86400, 8.5],   // 1日/秒   … 画面幅 180km。県をまたぐ移動が見える
+  [21600, 10],    // 6時間/秒 … 画面幅 60km。都市圏が丸ごと入る
+];
+
+function maxZoomFor(rate) {
+  for (const [from, z] of MAX_ZOOM_BY_RATE) if (rate >= from) return z;
+  return MAX_ZOOM;
+}
+
+/*
+ * ズーム 0 での 1px の地面距離 (赤道上)。MapLibre のズームは 512px タイル基準
+ * (ズーム 0 で世界一周が 512px) なので 40075017 / 512 = 78271.5。
+ * 256px タイルの 156543 を使うと、計算したズームが常に 1 段階ぶん寄り、
+ * 狙った画面幅の半分しか映らない。
+ */
+const EQUATOR_M_PER_PX = 78271.516964;
+
+/*
+ * 「10,000分の1」のような縮尺は、画面の 1px が地面の何 m を映すかで決まる。
+ * 1px が現実に何 mm かは画面ごとに違うが、地図の世界では OGC の標準に倣って
+ * 0.28mm として扱う慣習があるので、それに合わせる。紙の地図に定規を当てたのと
+ * 厳密に同じ長さになるわけではない、名目上の縮尺。
+ *
+ * メルカトル図法では北へ行くほど地面が引き伸ばされるので、同じ縮尺でもズームは
+ * 緯度で変わる。取り直すのは縮尺を選んだ瞬間だけにして、そのまま保つ。現在地の
+ * 緯度で毎フレーム取り直すと、南北に動く間ずっと僅かにズームし続けて画面が
+ * 落ち着かない ("固定" と言いながら動く)。
+ */
+const MM_PER_PX = 0.28;
+
+function zoomForScale(denominator, lat) {
+  const groundPerPx = (denominator * MM_PER_PX) / 1000; // 1px が映す地面の m
+  const z = Math.log2((EQUATOR_M_PER_PX * Math.cos((lat * Math.PI) / 180)) / groundPerPx);
+  return Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), z));
+}
+
+/**
+ * 再生順に並べた単位 (経路と、その直前の空白) を移動手段で束ねて leg を作る。
+ * 空白は前後どちらの手段とも違いうる (徒歩と徒歩の間を飛行機で埋めることも
+ * ある) ので、独立した単位として数えてから同じ手段のものと束ねる。
+ */
+function buildLegs(view, spanStart, spanEnd) {
+  const legs = [];
+  const legOfSpan = new Array(view.length).fill(-1);
+  const legOfGap = new Array(view.length).fill(-1);
+  let cur = null, curCategory = null;
+
+  const open = (category) => {
+    cur = { dist: 0, move: 0, minLat: 90, maxLat: -90, minLng: 180, maxLng: -180, extent: 0 };
+    curCategory = category;
+    legs.push(cur);
+  };
+
+  // flat の [i, j] を今の leg に足す。信号待ちや滞在で時間だけが流れた部分は
+  // 距離も時間も数えない。数えると街中の平均速度が実際の走りより遅く出て、
+  // 動き出した瞬間に現在地が画面外へ飛ぶ。
+  const add = (i, j) => {
+    for (let k = i; k <= j; k++) {
+      const p = state.flat[k];
+      if (p.lat < cur.minLat) cur.minLat = p.lat;
+      if (p.lat > cur.maxLat) cur.maxLat = p.lat;
+      if (p.lng < cur.minLng) cur.minLng = p.lng;
+      if (p.lng > cur.maxLng) cur.maxLng = p.lng;
+      if (k === i) continue;
+      const seconds = (p.t - state.flat[k - 1].t) / 1000;
+      if (seconds <= 0) continue;
+      const d = haversine(state.flat[k - 1], p);
+      if (d / seconds < IDLE_MPS) continue;
+      cur.dist += d;
+      cur.move += seconds;
+    }
+  };
+
+  for (let s = 0; s < view.length; s++) {
+    if (spanStart[s] < 0) continue; // 点のない経路は flat に現れない
+    const gap = state.gaps[s];
+    if (gap && s > 0 && spanEnd[s - 1] >= 0) {
+      if (!cur || curCategory !== gap.category) open(gap.category);
+      add(spanEnd[s - 1], spanStart[s]);
+      legOfGap[s] = legs.length - 1;
+    }
+    if (!cur || curCategory !== state.spanCategory[s]) open(state.spanCategory[s]);
+    add(spanStart[s], spanEnd[s]);
+    legOfSpan[s] = legs.length - 1;
+  }
+
+  for (const leg of legs) {
+    leg.extent = leg.maxLat < leg.minLat ? 0
+      : haversine({ lat: leg.minLat, lng: leg.minLng }, { lat: leg.maxLat, lng: leg.maxLng });
+  }
+  state.legs = legs;
+  state.legOfSpan = legOfSpan;
+  state.legOfGap = legOfGap;
+}
+
+/** 追尾中に縮尺を決めている leg。空白の上ではその空白が属する leg */
+function currentLeg() {
+  const cross = crossingGapSpan();
+  const leg = cross >= 0 ? state.legOfGap[cross] : state.legOfSpan[state.spanOf[headIndex()]];
+  return leg >= 0 ? leg : 0;
+}
+
+function targetZoom(legIndex) {
+  const leg = state.legs[legIndex];
+  const rate = Number(speedEl.value) || 3600;
+  const mps = leg && leg.move > 0
+    ? leg.dist / leg.move
+    : (CATEGORY_SPEED[currentCategory()] ?? CATEGORY_SPEED.other);
+
+  let ground = mps * rate * SECONDS_TO_CROSS_VIEW;
+  if (leg && leg.extent > 0) ground = Math.min(ground, leg.extent * EXTENT_MARGIN);
+  ground = Math.max(ground, MIN_GROUND_M);
+
+  const width = map.getCanvas().clientWidth || 1200;
+  const lat = state.flat[headIndex()].lat;
+  const z = Math.log2(EQUATOR_M_PER_PX * Math.cos(lat * Math.PI / 180) * width / ground);
+  // 引く側へ丸める。寄りすぎて現在地を見失うより、少し広い方が困らない。
+  const stepped = Math.floor(z / ZOOM_STEP) * ZOOM_STEP;
+  return Math.max(MIN_ZOOM, Math.min(maxZoomFor(rate), stepped));
+}
+
+/*
+ * 縮尺は leg ごとに一度だけ決めて、その leg を進んでいる間は目標値を変えない。
+ * 毎フレーム計算すると、緯度の cos 補正が現在地の移動につれて変わるため
+ * 僅かにズームし続けて画面が落ち着かない。
+ *
+ * 目標が変わったときは瞬時に飛ばさず、ZOOM_EASE_MS かけて寄せる。
+ */
+const ZOOM_EASE_MS = 900;
+
+function setZoomTarget(z, snap) {
+  if (snap) {
+    anim.zoom = anim.zoomFrom = anim.zoomTo = z;
+    anim.zoomAt = 0;
+    return;
+  }
+  if (Math.abs(z - anim.zoomTo) < 1e-6) return;
+  anim.zoomFrom = anim.zoom;   // 遷移の途中でも、今いる値から続きを繋ぐ
+  anim.zoomTo = z;
+  anim.zoomAt = performance.now();
+}
+
+function easedZoom() {
+  if (!anim.zoomAt) return anim.zoomTo;
+  const k = Math.min(1, (performance.now() - anim.zoomAt) / ZOOM_EASE_MS);
+  if (k >= 1) { anim.zoomAt = 0; return anim.zoomTo; }
+  const eased = k * k * (3 - 2 * k); // smoothstep: 始めと終わりが緩やか
+  return anim.zoomFrom + (anim.zoomTo - anim.zoomFrom) * eased;
+}
+
+/**
+ * 今この瞬間に合わせるべきズーム。固定なら選んだ縮尺、自動なら leg から決める。
+ *
+ * 固定の「自動」は、今の地図の縮尺をそのまま保つという意味。地図を操作して
+ * 決めた寄り具合のまま追わせたいときのための選択肢なので、こちらから値を
+ * 決めてはいけない。
+ */
+function desiredZoom(legIndex) {
+  if (!zoomFixedEl.checked) return targetZoom(legIndex);
+  const denominator = Number(scaleEl.value);
+  return denominator ? zoomForScale(denominator, state.flat[headIndex()].lat) : anim.zoom;
+}
+
+/** snap=true は再生開始時と再生倍率の変更時に、その場で取り直すための指定 */
+function updateCamera(snap) {
+  if (!followEl.checked || state.flat.length < 2) return;
+
+  const now = performance.now();
+  // Camera movement asks MapLibre to render the whole map. Keep following smooth,
+  // but do not issue more work than a 30 fps display can show.
+  if (!snap && now - anim.lastCameraDraw < 33) return;
+  anim.lastCameraDraw = now;
+
+  const leg = currentLeg();
+  // 固定のときは leg が変わっても縮尺は動かさない。取り直すのは、再生開始などの
+  // snap と、縮尺の決め方そのものを変えたとき (zoomDirty) だけ。
+  if (snap || anim.zoomDirty || (leg !== anim.leg && !zoomFixedEl.checked)) {
+    anim.zoomDirty = false;
+    setZoomTarget(desiredZoom(leg), snap);
+  }
+  anim.leg = leg; // 縮尺を変えなくても、速度の表示には今の leg を使う
+  anim.zoom = easedZoom();
+  map.jumpTo({ center: headPosition(anim.t), zoom: anim.zoom });
+}
+
+/** 空白の途中では記録済み軌跡が伸びない。内容が変わった時だけ作成・送信する。 */
+function updateTraveled(force) {
+  const source = map.getSource("traveled");
+  const gapSpan = crossingGapSpan();
+  const last = anim.lastTraveledDraw;
+  // force はシーク・言語/線種変更など。source の取り直しや表示データの再構築も
+  // 必ず再送する。通常区間では補間した現在地まで線が伸びるため省略しない。
+  const unchanged = gapSpan >= 0 && last &&
+    last.source === source && last.gapSpan === gapSpan && last.index === anim.index &&
+    last.coords === anim.coords && last.flat === state.flat && last.gaps === state.gaps &&
+    last.categories === state.spanCategory && last.smooth === state.smooth;
+  if (!force && unchanged) return;
+  source.setData(traveledGeoJSON(anim.t));
+  anim.lastTraveledDraw = gapSpan < 0 ? null : {
+    source, gapSpan, index: anim.index, coords: anim.coords, flat: state.flat,
+    gaps: state.gaps, categories: state.spanCategory, smooth: state.smooth,
+  };
+}
+
+function draw(force) {
+  const now = performance.now();
+  // The accumulated route can contain tens of thousands of points. Rebuilding
+  // and transferring it is deliberately slower than the lightweight moving head.
+  const trailInterval = state.flat.length > 20000 ? 100 : 33;
+  if (force || now - anim.lastTrailDraw >= trailInterval) {
+    anim.lastTrailDraw = now;
+    updateTraveled(force);
+    map.getSource("traveled-gaps").setData(traveledGapsGeoJSON(anim.t));
+  }
+
+  // Keep the visible position fluid even when the accumulated route is large.
+  if (force || now - anim.lastHeadDraw >= 33) {
+    anim.lastHeadDraw = now;
+    map.getSource("head").setData(headGeoJSON(anim.t));
+  }
+
+  // Text and range painting do not need to run at animation-frame frequency.
+  if (!force && now - anim.lastUiDraw < 100) return;
+  anim.lastUiDraw = now;
+
+  // 移動手段と、縮尺を決めている leg の実測速度を出す。なぜこの縮尺なのかを
+  // 画面で確かめられるようにしておく。
+  const category = currentCategory();
+  const leg = followEl.checked ? state.legs[anim.leg] : null;
+  const speed = leg && leg.move > 0 ? ` ${Math.round(leg.dist / leg.move * 3.6)}km/h` : "";
+  const zoom = followEl.checked ? ` · z${anim.zoom.toFixed(1)}` : "";
+  clockEl.textContent = `${fmtClock.format(new Date(anim.t))} · ${t("category." + category)}${speed}${zoom}`;
+  seekEl.value = Math.round((tripAuto() ? anim.play / state.show.total
+    : (anim.t - anim.t0) / (anim.t1 - anim.t0)) * 1000);
+  paintSeek();
+  if (state.show) updateTripCaption();
+}
+
+/** 言語を切り替えたときに、今の再生位置のまま時計表示だけ作り直す */
+function refreshClock() {
+  if (state.flat.length < 2) { clockEl.textContent = ""; return; }
+  if (anim.playing || anim.index > 0) { draw(true); return; }
+  clockEl.textContent = fmtClock.format(new Date(anim.t0));
+}
+
+/** つまみより左を再生済みの色で塗る。塗り方はブラウザ間で揃わないので自前で持つ。 */
+function paintSeek() {
+  seekEl.style.setProperty("--p", Number(seekEl.value) / 10 + "%");
+}
+
+const SKIP_AFTER_MS = 30 * 60 * 1000; // これ以上その場に留まるなら飛ばす
+const STILL_M = 150;                  // この範囲に収まっていれば「動いていない」
+
+// 補完線でつないだ空白のうち、この速さに届かないものは移動ではなく滞在とみなす。
+// 宿泊も、家の中での GPS の揺れで数十 m 離れた空白として残ることが多い。
+const IDLE_MPS = 0.5; // 1.8km/h。歩くより遅ければ、その場に留まっていたと読む
+
+/** 経路をまたぐ空白が、移動ではなく滞在か */
+function idleGap(i) {
+  const a = state.flat;
+  const gap = state.gaps[state.spanOf[i + 1]];
+  if (!gap) return true; // つないでいない空白では、現在地はそもそも動かない
+  const seconds = (a[i + 1].t - a[i].t) / 1000;
+  if (seconds <= 0) return true;
+  return haversine(a[i], a[i + 1]) / seconds < IDLE_MPS;
+}
+
+/**
+ * 次に現在地が動き出す時刻まで一気に進める。宿泊のように十数時間その場に
+ * 留まる区間を、再生倍率を上げずに飛ばすためのもの。
+ *
+ * 滞在は 1 つの長い空白として記録されるとは限らない。止まっている間も GPS は
+ * 数分おきに少しずつ違う場所を返し、記録は 2 時間ごとの経路に切られるため、
+ * 一晩の滞在が数十点に分かれる。直後の 1 点だけを見ていると、その一つ一つは
+ * 30 分に満たず、夜通しその場で時間だけが流れてしまう。同じ場所に留まって
+ * いる点をまとめて跨ぎ、実際に動き出す点まで進める。
+ */
+function skipIdle() {
+  const a = state.flat;
+  const from = indexAt(anim.t);
+  let anchor = a[from];
+  let i = from;
+
+  while (i + 1 < a.length) {
+    if (state.spanOf[i] !== state.spanOf[i + 1]) {
+      if (!idleGap(i)) break;   // 補完線の上を実際に移動している区間は飛ばさない
+      anchor = a[i + 1];        // 空白の向こう側を新しい基準にする
+    } else if (haversine(anchor, a[i + 1]) >= STILL_M) {
+      break;                    // 同じ経路の中で動き出した
+    }
+    i++;
+  }
+
+  if (i > from && a[i].t - anim.t > SKIP_AFTER_MS) anim.t = Math.min(a[i].t, anim.t1);
+}
+
+function frame(now) {
+  if (!anim.playing) return;
+  const dt = Math.min(now - anim.lastFrame, 100); // タブ復帰時に飛びすぎないよう上限
+  anim.lastFrame = now;
+
+  // 縮尺が動いている間は時間を止める。そうしないと、移動手段が変わって
+  // 縮尺が追いついた頃にはその区間の移動が終わっている。縮尺を固定して
+  // いるときは、そもそも勝手には動かないので待たない。
+  if (now < anim.holdUntil) {
+    // 旅行の場面を切り替えている間は、地図が動き終わるまで待つ
+  } else if (tripAuto()) {
+    anim.play += dt;
+    if (anim.play < state.show.total) anim.t = timeAtPlay(anim.play);
+    else anim.t = anim.t1;
+  } else if (!(holdEl.checked && zoomAutoEl.checked && anim.zoomAt)) {
+    anim.t += dt * (Number(speedEl.value) || 3600);
+    if (skipEl.checked) skipIdle();
+  }
+
+  if (anim.t >= anim.t1) {
+    anim.t = anim.t1;
+    advanceTo(state.flat.length - 1);
+    draw(true);
+    pauseAnimation();
+    if (state.show) endTripShow();
+    return;
+  }
+
+  advanceTo(indexAt(anim.t));
+  // カメラは毎フレーム動かす。draw() は重いので間引いているが、
+  // こちらを間引くと追尾がカクつく。
+  updateCamera();
+  updateScene();
+  draw(false);
+  anim.raf = requestAnimationFrame(frame);
+}
+
+/* ------------------------------------------------------------
+ * 再生中は画面を消させない
+ *
+ * 長い期間の再生は数分ぶん指を触れないので、スマホでは自動ロックで画面が
+ * 消える。Screen Wake Lock を再生の間だけ借りて、一時停止と終了で必ず返す。
+ * 眺めているだけの間まで点けたままにすると電池を減らすだけなので、再生と
+ * 寿命を揃える。
+ *
+ * 対応していない端末や省電力モードでは要求が失敗する。再生そのものはできる
+ * ので、黙って諦める (点かないことを知らせても打つ手がない)。
+ *
+ * タブを裏に回すと OS が勝手にロックを手放す。戻ったときに取り直さないと、
+ * 一度ホームに戻っただけで以後効かなくなる。
+ * ------------------------------------------------------------ */
+let wakeLock = null;
+
+async function keepScreenAwake(on) {
+  if (!navigator.wakeLock) return;
+
+  if (!on) {
+    const held = wakeLock;
+    wakeLock = null;
+    if (held) { try { await held.release(); } catch (e) { /* すでに失われている */ } }
+    return;
+  }
+
+  if (wakeLock) return;
+  try {
+    const lock = await navigator.wakeLock.request("screen");
+    lock.addEventListener("release", () => { if (wakeLock === lock) wakeLock = null; });
+    // 借りている間に再生が止まっていたら、そのまま返す
+    if (anim.playing) wakeLock = lock; else await lock.release();
+  } catch (e) {
+    wakeLock = null;
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && anim.playing) keepScreenAwake(true);
+});
+
+function startAnimation() {
+  if (state.flat.length < 2) return;
+  if (anim.t >= anim.t1) { anim.t = anim.t0; anim.play = 0; resetTraveled(); }
+  anim.playing = true;
+  keepScreenAwake(true);
+  setPlayIcon(true);
+  setPlaybackView(true);
+  // 開始時は目標へ即座に合わせる。寄った状態から徐々に引くと、その間に
+  // 現在地が画面外へ飛び出してしまうため。
+  anim.zoom = map.getZoom();
+  updateCamera(true);
+  anim.scene = -1; // 止めている間に地図を動かしていても、今の場面から映し直す
+  anim.lastFrame = performance.now();
+  anim.raf = requestAnimationFrame(frame);
+}
+
+/** 再生ボタンの見た目は CSS の擬似要素が描くので、状態だけ渡す */
+function setPlayIcon(playing) {
+  playBtn.classList.toggle("playing", playing);
+  playBtn.setAttribute("aria-label", playing ? t("player.pauseAria") : t("player.playAria"));
+  tripCaptionEl.classList.toggle("playing", playing);
+}
+
+function pauseAnimation() {
+  anim.playing = false;
+  keepScreenAwake(false);
+  setPlayIcon(false);
+  if (anim.raf) cancelAnimationFrame(anim.raf);
+  anim.raf = null;
+}
+
+/** 期間変更・ファイル再読込時に再生状態を完全に初期化する */
+function stopAnimation() {
+  pauseAnimation();
+  clearTimeout(tripStartTimer);
+  anim.t = anim.t0;
+  anim.play = 0;
+  anim.scene = -1;
+  anim.holdUntil = 0;
+  resetTraveled();
+  seekEl.value = 0;
+  paintSeek();
+  if (map.isStyleLoaded() && map.getSource("traveled")) {
+    map.getSource("traveled").setData(EMPTY);
+    map.getSource("traveled-gaps").setData(EMPTY);
+    map.getSource("head").setData(EMPTY);
+    setPlaybackView(false);
+  }
+}
+
+playBtn.addEventListener("click", () => {
+  anim.playing ? pauseAnimation() : startAnimation();
+});
+
+seekEl.addEventListener("input", () => {
+  paintSeek();
+  if (state.flat.length < 2) return;
+  clearTimeout(tripStartTimer);
+  if (tripAuto()) {
+    anim.play = (Number(seekEl.value) / 1000) * state.show.total;
+    anim.t = timeAtPlay(anim.play);
+  } else {
+    anim.t = anim.t0 + (Number(seekEl.value) / 1000) * (anim.t1 - anim.t0);
+  }
+  advanceTo(indexAt(anim.t));
+  if (!anim.playing) setPlaybackView(true);
+  updateCamera();
+  updateScene();
+  draw(true);
+});
+
+/* ---- 経路のポップアップ ---- */
+
+/* ------------------------------------------------------------
+ * 移動手段の修正
+ *
+ * 判定を間違えている経路をクリックして直せるようにする。書き換えは
+ * 読み込んだセグメントそのものに対して行うので、書き出せばそのまま
+ * 読み直せる。
+ * ------------------------------------------------------------ */
+
+// 書き戻す値は Google が使う型名。表示ラベルは i18n 辞書 (edittype.*) から
+// 都度引く (openEditor はクリックのたびに呼ばれるので、言語切り替え後の
+// クリックでも常に今の言語で出る)。
+const EDITABLE_TYPES = [
+  "WALKING", "RUNNING", "CYCLING", "IN_PASSENGER_VEHICLE", "MOTORCYCLING",
+  "IN_BUS", "IN_TRAIN", "IN_SUBWAY", "IN_TRAM", "FLYING", "IN_FERRY",
+  "UNKNOWN_ACTIVITY_TYPE",
+];
+
+function setTrackType(track, type) {
+  // 移動手段を持っているセグメントへ書く。timelinePath は 2 時間ごとに
+  // 切られていて自分では手段を持たないので、そこへ書くとその 2 時間が
+  // まるごと 1 つの手段になってしまう。
+  const target = track.actSeg ?? track.seg;
+
+  // 同じ activity から切り出した経路は 2 時間の塊をまたいで複数ありうる。
+  // 書き出して読み直したときと同じになるよう、まとめて塗り替える。
+  for (const t of state.tracks) {
+    if ((t.actSeg ?? t.seg) === target) { t.type = type; t.category = categoryOf(type); }
+  }
+
+  // 元のセグメントにも書く。activity を持たない経路もあるので、その場合は作る。
+  const seg = state.segments[target];
+  if (seg) {
+    if (!seg.activity) seg.activity = {};
+    if (!seg.activity.topCandidate) seg.activity.topCandidate = {};
+    seg.activity.topCandidate.type = type;
+    state.edits.add(target);
+  }
+  updateExportButton();
+  render();
+}
+
+function openEditor(track, lngLat) {
+  const box = document.createElement("div");
+  box.className = "editor";
+
+  const when = document.createElement("div");
+  when.className = "editor-when";
+  when.textContent = fmtClock.format(new Date(track.start)) + t("editor.whenSep") + fmtClock.format(new Date(track.end));
+
+  const select = document.createElement("select");
+  let matched = false;
+  for (const value of EDITABLE_TYPES) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = t("edittype." + value);
+    if (value === track.type) { option.selected = true; matched = true; }
+    select.appendChild(option);
+  }
+  if (!matched) select.value = "UNKNOWN_ACTIVITY_TYPE";
+
+  const popup = new maplibregl.Popup({ closeButton: true, maxWidth: "240px" })
+    .setLngLat(lngLat)
+    .setDOMContent(box)
+    .addTo(map);
+
+  select.addEventListener("change", () => {
+    setTrackType(track, select.value);
+    popup.remove();
+  });
+
+  box.append(when, select);
+}
+
+map.on("click", "routes-line", (e) => {
+  if (state.pickingHome) return; // 自宅を指しているので、経路の編集は開かない
+  const f = e.features && e.features[0];
+  if (!f) return;
+  const track = state.tracks[f.properties.id];
+  if (track) openEditor(track, e.lngLat);
+});
+map.on("mouseenter", "routes-line", () => { map.getCanvas().style.cursor = "pointer"; });
+map.on("mouseleave", "routes-line", () => { map.getCanvas().style.cursor = ""; });
+
+/*
+ * 再生中に地図を動かそうとしたら追尾を切る。カメラは毎フレーム現在地へ
+ * 飛ぶので、切らないと指と引っ張り合って地図が動かせない。自分の jumpTo でも
+ * 同じイベントは飛ぶので、originalEvent の有無で人の操作かを見分ける。
+ *
+ * 止まっている間は切らない。追尾を入れてから「この寄り具合で追わせたい」と
+ * 気づいて地図を広げる、という順番になるのが普通で、そのたびにチェックが
+ * 外れて付け直すことになる。止まっているカメラは指と引っ張り合わない。
+ */
+for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) {
+  map.on(ev, (e) => {
+    if (e.originalEvent && followEl.checked && anim.playing) {
+      followEl.checked = false;
+      syncFollowUI();
+    }
+  });
+}
+
+/*
+ * 止まっている間に変えた縮尺は、追尾のものとして引き継ぐ。ここで引き継がないと
+ * 指で広げた意味がなく、再生を押した瞬間に元の寄り具合へ戻ってしまう。
+ *
+ * 縮尺を明示的に選んでいるとき (10,000分の1 など) は選択が勝つので触らない。
+ */
+map.on("zoomend", () => {
+  if (!followEl.checked || anim.playing) return;
+  if (zoomFixedEl.checked && Number(scaleEl.value)) return;
+  setZoomTarget(map.getZoom(), true);
+});
+
+/** 追尾にぶら下がる選択の、出し入れと有効・無効 */
+function syncFollowUI() {
+  $("follow-sub").hidden = !followEl.checked;
+  $("zoom-auto-sub").classList.toggle("off", !zoomAutoEl.checked);
+  $("zoom-fixed-sub").classList.toggle("off", !zoomFixedEl.checked);
+  holdEl.disabled = !zoomAutoEl.checked;
+  scaleEl.disabled = !zoomFixedEl.checked;
+}
+syncFollowUI();
+
+// ここまでで i18n が参照する要素・関数がすべて揃ったので、起動時の言語を
+// 反映する。ファイル未読み込みなので renderStats/renderStatus/refreshClock は
+// 何もせず抜けるだけ (state.stats などが無いため) — data-i18n 系の書き換えと
+// タイトル・meta・トグルの状態だけが実際に効く。
+applyLang(LANG);
+
+followEl.addEventListener("change", () => {
+  syncFollowUI();
+  if (followEl.checked) { anim.zoom = map.getZoom(); updateCamera(true); }
+});
+
+// 縮尺の決め方を変えたら、次の leg を待たずに取り直す。止まっている間は
+// 遷移を進めるものが誰もいないので、その場で合わせる。
+for (const el of [zoomAutoEl, zoomFixedEl, scaleEl]) {
+  el.addEventListener("change", () => {
+    syncFollowUI();
+    anim.zoomDirty = true;
+    updateCamera(!anim.playing);
+  });
+}
+
+// 再生倍率を変えると見かけの速度が桁で変わる。徐々に追従させると、
+// その間に現在地が画面外へ出るので即座に合わせる。
+speedEl.addEventListener("change", () => {
+  if (tripAuto()) anim.play = playAtTime(anim.t);
+  updateCamera(true);
+});
+
+/* ============================================================
+ * 狭い画面での上下比率
+ *
+ * 境界をドラッグして地図と操作パネルの取り分を変える。比率は
+ * 保存しない。設定ひとつのために端末へ書き込むと、「データは
+ * 端末の中だけで処理し保存しない」という説明と食い違うため。
+ * ============================================================ */
+
+const splitEl = $("split");
+const mapEl = $("map");
+const MIN_MAP = 120;    // これ以下だと地図が地図として使えない
+const MIN_PANEL = 190;  // 見出しと最初の操作が見える高さ
+
+// 上のバナーの分だけ地図は画面の途中から始まる。高さの計算で使えるのは
+// 画面全体ではなく、そこから下の残りだけ。
+function areaTop() { return mapEl.getBoundingClientRect().top; }
+
+function setSplit(px) {
+  const avail = window.innerHeight - areaTop();
+  const limit = avail - MIN_PANEL - splitEl.offsetHeight;
+  const h = Math.max(MIN_MAP, Math.min(px, Math.max(MIN_MAP, limit)));
+  document.documentElement.style.setProperty("--split", h + "px");
+  splitEl.setAttribute("aria-valuenow", Math.round((h / avail) * 100));
+  // canvas の大きさは CSS の変更に自動では追いつかない
+  map.resize();
+}
+
+let dragRaf = null, dragY = 0, dragTop = 0;
+
+splitEl.addEventListener("pointerdown", (e) => {
+  splitEl.setPointerCapture(e.pointerId);
+  // ドラッグの間は動かないので、ここで一度だけ測る
+  dragTop = areaTop();
+  document.body.classList.add("resizing");
+  e.preventDefault();
+});
+
+splitEl.addEventListener("pointermove", (e) => {
+  if (!splitEl.hasPointerCapture(e.pointerId)) return;
+  // 指のあるところが境界の中心に来るようにする。clientY は画面の上からの
+  // 値なので、地図の上端 (= バナーの高さ) を引いて地図の高さに直す。
+  dragY = e.clientY - dragTop - splitEl.offsetHeight / 2;
+  // 1 フレームに 1 回へ間引く。resize は毎回描き直しが走るため。
+  if (dragRaf) return;
+  dragRaf = requestAnimationFrame(() => { dragRaf = null; setSplit(dragY); });
+});
+
+for (const ev of ["pointerup", "pointercancel"]) {
+  splitEl.addEventListener(ev, (e) => {
+    splitEl.releasePointerCapture(e.pointerId);
+    document.body.classList.remove("resizing");
+  });
+}
+
+// ドラッグできない環境でも動かせるように
+splitEl.addEventListener("keydown", (e) => {
+  const step = e.shiftKey ? 64 : 24;
+  if (e.key === "ArrowUp") setSplit(mapEl.offsetHeight - step);
+  else if (e.key === "ArrowDown") setSplit(mapEl.offsetHeight + step);
+  else return;
+  e.preventDefault();
+});
+
+// 画面の回転などで、決めた高さが収まらなくなることがある
+window.addEventListener("resize", () => {
+  if (document.documentElement.style.getPropertyValue("--split")) {
+    setSplit(mapEl.offsetHeight);
+  }
+});
+
+/* ============================================================
+ * 共有画像
+ *
+ * 今見えている地図をそのまま画に取り、その下に期間・統計・移動手段を
+ * 組んで 1 枚の PNG にする。地図の canvas は WebGL なので、読み出せる
+ * ように Map の preserveDrawingBuffer を立ててある。
+ *
+ * 組み立ては canvas の中だけで済ませる。画像を作るためにデータを外へ
+ * 出さない、という点は読み込みと同じ。
+ * ============================================================ */
+
+// これ以上大きくしても共有先では活かず、PNG が重くなるだけ
+const SHARE_MAX_WIDTH = 2048;
+
+/** 出典。タイル提供元を差し替えても付いてくるよう、地図の表示から読む */
+function attributionText() {
+  const el = document.querySelector(".maplibregl-ctrl-attrib-inner");
+  const text = el ? el.textContent.replace(/\s+/g, " ").trim() : "";
+  return text || "© OpenStreetMap contributors";
+}
+
+/** 1 フレーム描かせて、その中身を 2D の canvas に写し取る */
+function captureMap() {
+  return new Promise((resolve) => {
+    map.once("render", () => {
+      const src = map.getCanvas();
+      const shot = document.createElement("canvas");
+      shot.width = src.width;
+      shot.height = src.height;
+      shot.getContext("2d").drawImage(src, 0, 0);
+      resolve(shot);
+    });
+    map.triggerRepaint();
+  });
+}
+
+/**
+ * 地図の画に情報の帯を足して 1 枚にする。
+ *
+ * 帯の高さは中身で決まる (移動手段の数と、出典の長さ) ので、位置を先に
+ * 出してから描く。文字は CSS と同じ寸法で書き、出力の倍率 u() で掛ける。
+ */
+function composeShareImage(shot) {
+  const sum = state.summary;
+  const cssW = mapEl.clientWidth || shot.width;
+
+  // 端末の画素密度ぶん細かく描く。広い画面では上限で抑える。
+  const k = Math.min(shot.width / cssW, SHARE_MAX_WIDTH / cssW);
+  const W = Math.round(cssW * k);
+  const mapH = Math.round(shot.height * (W / shot.width));
+
+  // 狭い画面では文字と余白を少しだけ詰める
+  const dense = cssW < 420 ? 0.88 : 1;
+  const u = (v) => v * k * dense;
+  // 書体は CSS の --font だけが持つ。言語ごとに中身が変わるので、描くたびに読む。
+  // (改行のまま canvas の font へ渡すと解釈されないので、空白は 1 つに潰す)
+  const face = getComputedStyle(document.documentElement)
+    .getPropertyValue("--font").replace(/\s+/g, " ").trim() || "sans-serif";
+  const font = (size, weight) => `${weight || 400} ${u(size)}px ${face}`;
+
+  const css = getComputedStyle(document.documentElement);
+  const c = (name) => css.getPropertyValue("--" + name).trim();
+  const hair = Math.max(1, Math.round(u(1)));
+
+  const PAD = u(20);
+  const measure = document.createElement("canvas").getContext("2d");
+
+  // 使っていない手段と「その他・不明」は出さない
+  const DOT = u(7), DOT_GAP = u(6), CHIP_GAP = u(16), CHIP_LINE = u(19);
+  measure.font = font(11.5);
+  const chips = CATEGORIES
+    .filter((m) => m !== "other" && sum.byCategory[m] > 0)
+    .map((m) => {
+      const text = `${t("category." + m)} ${fmtDistance(sum.byCategory[m])}`;
+      return { m, text, w: DOT + DOT_GAP + measure.measureText(text).width };
+    });
+
+  // 幅は地図に合わせて決まるので、手段が多ければ折り返す
+  const rows = [[]];
+  let rowW = 0;
+  for (const chip of chips) {
+    const last = rows[rows.length - 1];
+    const need = (last.length ? CHIP_GAP : 0) + chip.w;
+    if (last.length && rowW + need > W - PAD * 2) {
+      rows.push([chip]);
+      rowW = chip.w;
+    } else {
+      last.push(chip);
+      rowW += need;
+    }
+  }
+
+  // 出典が長ければ、URL と同じ行に載せず下へ回す
+  measure.font = font(10);
+  const brand = "path-biz.com/timeline-visualizer";
+  const attrib = attributionText();
+  const footWrap =
+    measure.measureText(brand).width + measure.measureText(attrib).width + u(20) > W - PAD * 2;
+
+  // 帯が地図を圧迫しないよう、行はこれ以上詰められないところまで詰める。
+  // 期間だけは値が長いので、見出しを上ではなく同じ行の頭に置いて 1 行で済ます。
+  const yRange = u(18);
+  const yStatLabel = yRange + u(20) + u(14);
+  const yStatValue = yStatLabel + u(14);
+  const yChips = yStatValue + u(26) + (chips.length ? u(14) : 0);
+  const yRule = yChips + (chips.length ? CHIP_LINE * rows.length : 0) + u(14);
+  const panelH = yRule + (footWrap ? u(40) : u(26));
+
+  const out = document.createElement("canvas");
+  out.width = W;
+  out.height = mapH + panelH;
+  const g = out.getContext("2d");
+
+  g.imageSmoothingQuality = "high"; // 上限で縮めるときに線がざらつかないように
+  g.drawImage(shot, 0, 0, W, mapH);
+
+  const top = mapH;
+  g.fillStyle = c("bg");
+  g.fillRect(0, top, W, panelH);
+  g.fillStyle = c("line");
+  g.fillRect(0, top, W, hair);
+  g.textBaseline = "top";
+
+  // 期間
+  const periodLabel = t("share.periodLabel");
+  g.fillStyle = c("ink-3");
+  g.font = font(10.5);
+  g.fillText(periodLabel, PAD, top + yRange + u(3));
+  measure.font = font(10.5);
+  g.fillStyle = c("ink");
+  g.font = font(14.5);
+  g.fillText(
+    sum.trips ? tripsTitle(sum.trips)
+      : `${fmtClock.format(new Date(sum.fromMs))} → ${fmtClock.format(new Date(sum.toMs))}`,
+    PAD + measure.measureText(periodLabel).width + u(9), top + yRange
+  );
+
+  // 統計
+  [
+    { k: t("share.distLabel"), v: fmtDistance(sum.distance) },
+    { k: t("share.timeLabel"), v: fmtDuration(sum.duration) },
+  ].forEach((stat, i) => {
+    const x = i === 0 ? PAD : Math.round(W / 2);
+    g.fillStyle = c("ink-3");
+    g.font = font(10.5);
+    g.fillText(stat.k, x, top + yStatLabel);
+    g.fillStyle = c("ink");
+    g.font = font(19.5, 600);
+    g.fillText(stat.v, x, top + yStatValue);
+  });
+
+  // 移動手段
+  rows.forEach((row, i) => {
+    const y = top + yChips + i * CHIP_LINE;
+    let x = PAD;
+    for (const chip of row) {
+      g.fillStyle = CATEGORY_COLOR[chip.m];
+      g.beginPath();
+      g.arc(x + DOT / 2, y + u(8), DOT / 2, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = c("ink-2");
+      g.font = font(11.5);
+      g.fillText(chip.text, x + DOT + DOT_GAP, y + u(2));
+      x += chip.w + CHIP_GAP;
+    }
+  });
+
+  // ツール名と出典
+  g.fillStyle = c("line");
+  g.fillRect(PAD, top + yRule, W - PAD * 2, hair);
+  g.fillStyle = c("ink-3");
+  g.font = font(10);
+  g.fillText(brand, PAD, top + yRule + u(9));
+  if (footWrap) {
+    g.fillText(attrib, PAD, top + yRule + u(23));
+  } else {
+    g.textAlign = "right";
+    g.fillText(attrib, W - PAD, top + yRule + u(9));
+    g.textAlign = "left";
+  }
+
+  return out;
+}
+
+function shareFileName(sum) {
+  if (sum.trips) return `timeline-trips-${TRIP_YEAR}.png`;
+  const from = dayKey(sum.fromMs), to = dayKey(sum.toMs);
+  return `timeline-${from === to ? from : from + "_" + to}.png`;
+}
+
+/**
+ * 端末の見分け。iPadOS 13 以降は Macintosh を名乗るので、UA だけでは Mac と
+ * 区別がつかない。タッチできる Mac は無いので、その有無で見分ける。
+ */
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+               (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const IS_ANDROID = /Android/.test(navigator.userAgent);
+
+/**
+ * 画像の渡し方を端末で分ける。
+ *
+ * PC ではファイルとして保存する。共有シートが先に出ると、描けた画像を見る前に
+ * 送り先を選ばされ、閉じれば何も残らない。保存しておけば、開いて確かめてから
+ * いつもの手順で送れる。
+ *
+ * スマートフォンでは共有シートに渡す。iPhone はここを通らないと写真に入らず、
+ * 「ファイル」に落ちた画像を写真へ移すのは手間が多い。シートの「画像を保存」で
+ * 写真に入れておけば、あとから写真アプリで確かめられる。Android も同じ。
+ *
+ * 分け方は画面ではなく端末で決める。タッチできる PC は指で操作していても
+ * 保存の方が合っており、逆にマウスを繋いだスマートフォンでも写真は写真のまま。
+ */
+async function saveMapImage() {
+  if (!state.summary || shareBtn.classList.contains("busy")) return;
+  shareBtn.classList.add("busy");
+  shareBtn.disabled = true;
+  // 大きな地図だと PNG を書き出すまで一呼吸ある。押さったことを見せる。
+  shareTextEl.textContent = t("share.saving");
+  try {
+    const sum = state.summary;
+    const canvas = composeShareImage(await captureMap());
+    const blob = await new Promise((resolve, reject) => {
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(t("share.blobFailed")))), "image/png");
+    });
+    const name = shareFileName(sum);
+
+    if ((IS_IOS || IS_ANDROID) && navigator.canShare) {
+      const file = new File([blob], name, { type: "image/png" });
+      if (navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file] });
+          return; // 写真への保存も送信も、シートの側で終わる
+        } catch (err) {
+          if (err && err.name === "AbortError") return; // 閉じただけ
+          // シートが開けなかったときは、そのまま保存へ落とす
+        }
+      }
+    }
+
+    saveBlob(blob, name);
+    setStatus(t("share.saved", { name }));
+  } catch (err) {
+    setStatus(t("share.failed", { msg: err && err.message ? err.message : err }), true);
+  } finally {
+    shareBtn.classList.remove("busy");
+    shareTextEl.textContent = t("share.save");
+    shareBtn.disabled = !state.summary;
+  }
+}
+
+shareBtn.addEventListener("click", saveMapImage);
+
+/* ============================================================
+ * Passage のバナー
+ * ============================================================ */
+
+// 端末に合った行き先へ送る。PC には配布ページを見せる。
+(() => {
+  // どちらも流入元がストア側で見えるよう、計測用のパラメータ付き
+  if (IS_IOS) {
+    $("promo").href = "https://apps.apple.com/app/apple-store/id6761323054" +
+                      "?pt=128709782&ct=timeline-visualizer&mt=8";
+  } else if (IS_ANDROID) {
+    $("promo").href = "https://play.google.com/store/apps/details?id=com.flightphoto.passage" +
+                      "&referrer=utm_source%3Dpath-biz.com%26utm_campaign%3Dtimeline-visualizer";
+  }
+  // それ以外は HTML に書いてある path-biz.com のまま
+})();
+})();
+</script>
+</body>
+</html>
