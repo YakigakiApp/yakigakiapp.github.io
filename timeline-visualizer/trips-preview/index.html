@@ -19,7 +19,9 @@
 <meta name="twitter:title" content="Timeline Visualizer｜Google マップの移動履歴を地図で可視化" />
 <meta name="twitter:description" content="Google マップのタイムラインを色分けした地図の再生で振り返り、画像や動画で保存できる、端末内処理のWebツール。" />
 <!-- 上の title / description / og:* は JS 未実行時の初期表示 (ja)。
-     applyLang() が起動時に、選ばれた言語のものへ書き換える。 -->
+     applyLang() が起動時に、選ばれた言語のものへ書き換える。
+     英語ページ en/index.html は、このファイルから scripts/build-timeline-en.mjs で作る。
+     ここを直したら、必ず作り直して一緒にコミットする。 -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317191d'/%3E%3Cpath d='M4 10.5 12 7.5 20 10.5 28 7.5v14L20 24.5 12 21.5 4 24.5z' fill='%23fff'/%3E%3Cpath d='M12 7.5v14M20 10.5v14' stroke='%2317191d' stroke-width='1.4'/%3E%3C/svg%3E" />
 <!-- MapLibre は vendor/ に置いて自前で配信する。CDN から読むと、そこが落ちた
      日に地図が一切描けずツールごと死ぬ。ファイルは npm の配布物そのままで、
@@ -345,7 +347,6 @@
   }
   #trips:hover { opacity: .85; }
   #hide-hint { margin: 2px 0 0; }
-  #note.error { color: var(--danger); }
   #note { font-size: 11px; color: var(--ink-2); line-height: 1.6; margin: 4px 0 0; }
   .only { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 14px; margin-top: 6px; }
   .only .check { padding: 7px 0; }
@@ -590,6 +591,28 @@
     background: var(--field); color: var(--ink); font: 600 13px/1 var(--font); cursor: pointer;
   }
   .film-buttons #film-save { flex: 2; border-color: var(--ink); background: var(--ink); color: var(--field); }
+
+  /* 保存できないときの案内。地図の上に出して、見落とさないようにする */
+  #away {
+    width: min(360px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 18px 16px 16px;
+    border: 0; border-radius: 12px; background: var(--bg); color: var(--ink);
+    box-shadow: 0 12px 40px rgba(23, 25, 29, .3);
+  }
+  #away::backdrop { background: rgba(23, 25, 29, .55); }
+  #away h2 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.5; color: var(--ink); text-transform: none; letter-spacing: 0; }
+  #away p { margin: 8px 0 0; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+  #away .hint { font-size: 12px; color: var(--ink-2); }
+  #away [hidden], #away-early[hidden] { display: none; }
+  #away button, #away-early button {
+    display: block; width: 100%; min-height: 44px; margin-top: 10px; padding: 8px 12px;
+    border: 1px solid var(--line-2); border-radius: 8px; background: var(--field); color: var(--ink);
+    font: 600 14px/1.3 var(--font); cursor: pointer;
+  }
+  #away .main { margin-top: 14px; border-color: var(--ink); background: var(--ink); color: var(--field); }
+  #away-url { user-select: all; -webkit-user-select: all; font-size: 12px; }
+  #away-early { margin: 0 0 14px; padding: 12px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--sunken); }
+  #away-early p { margin: 0; font-size: 12px; line-height: 1.7; }
+
   /* 作っている間の地図は、動画の形にして画面の外で描く */
   body.filming #map { position: fixed; left: -2000px; top: 0; width: 400px; height: 500px; }
   /* 今流している日付 (旅行なら何回目か)。押すと一時停止・再開もできる。 */
@@ -760,6 +783,11 @@
   <section id="start">
     <h2 data-i18n="file.h">別のファイルを開く</h2>
     <p class="lead" data-i18n="start.lead">Google マップのタイムラインを選ぶだけ。移動の記録が、地図の上を 30 秒から 1 分ほどで流れます。</p>
+    <!-- ほかのアプリの中で開いていて、保存ができないときだけ出す -->
+    <div id="away-early" hidden>
+      <p id="away-early-text"></p>
+      <button id="away-early-go" type="button"></button>
+    </div>
     <button id="drop" type="button">
       <strong data-i18n="drop.title">ファイルを選ぶ</strong>
       <span data-i18n="drop.sub">location-history.json（ドロップもできます）</span>
@@ -982,6 +1010,17 @@
   </div>
 </dialog>
 
+<!-- 保存できないときの、理由と次の操作 -->
+<dialog id="away" aria-labelledby="away-title" aria-describedby="away-text">
+  <h2 id="away-title"></h2>
+  <p id="away-text"></p>
+  <button id="away-open" type="button" class="main"></button>
+  <p id="away-hint" class="hint"></p>
+  <button id="away-copy" type="button"></button>
+  <p id="away-url" hidden></p>
+  <button id="away-close" type="button" data-i18n="video.close">閉じる</button>
+</dialog>
+
 <!-- 狭い画面でだけ現れる、地図と操作パネルの境界。上下にドラッグして比率を変える。 -->
 <div id="split" role="separator" aria-orientation="horizontal" tabindex="0"
      data-i18n-aria="split.aria" aria-label="地図と操作パネルの高さの比率" aria-valuemin="0" aria-valuemax="100"></div>
@@ -1120,8 +1159,8 @@ const I18N = {
     "share.saving": "保存中…",
     "share.saved": "{name} をダウンロードしました。",
     "share.savedFiles": "{name} をダウンロードしました。「ファイル」アプリの「ダウンロード」に入ります。",
-    "share.inApp": "このアプリの中では保存できません。Chrome や Safari で開き直してください。",
-    "share.failed": "画像を保存できませんでした: {msg}",
+    "share.inApp": "このアプリの中では保存できません",
+    "share.failed": "画像を保存できませんでした",
     "share.blobFailed": "画像を作れませんでした",
     "share.periodLabel": "期間",
     "share.distLabel": "移動距離",
@@ -1145,8 +1184,20 @@ const I18N = {
     "video.done": "できました（{sec}秒・{mb} MB）",
     "video.download": "ダウンロード",
     "video.close": "閉じる",
-    "video.unsupported": "このブラウザでは動画を作れません。新しい Chrome か Safari で開いてください。",
-    "video.failed": "動画を保存できませんでした: {msg}",
+    "video.unsupported": "このブラウザでは動画を作れません",
+    "video.failed": "動画を保存できませんでした",
+    "away.browser": "ブラウザ",
+    "away.text": "{browser} で開くと、動画も画像も保存できます。タイムラインのファイルは、開いた先でもう一度選んでください。",
+    "away.textFilm": "動画を作るときは {browser} で開いてください。タイムラインのファイルは、開いた先でもう一度選んでください。画像は、このままでも保存できます。",
+    "away.old": "この端末やブラウザが、動画の作成に対応していないようです。ブラウザを最新にするか、別の端末やパソコンでお試しください。画像は、このままでも保存できます。",
+    "away.retry": "もう一度お試しください。（{msg}）",
+    "away.open": "{browser} で開く",
+    "away.copy": "リンクをコピー",
+    "away.copied": "リンクをコピーしました",
+    "away.hint": "開かないときは、リンクをコピーして {browser} に貼り付けてください。",
+    "away.steps": "画面の「…」や「︙」のメニューから「ブラウザで開く」を選びます。見当たらないときは、リンクをコピーして {browser} に貼り付けてください。",
+    "away.paste": "リンクをコピーして、{browser} に貼り付けてください。",
+    "away.early": "このアプリの中では、動画や画像を保存できません。保存したいときは、ファイルを選ぶ前に {browser} で開いてください。",
 
     "split.aria": "地図と操作パネルの高さの比率",
     "footer.privacy": "プライバシーポリシー",
@@ -1191,17 +1242,17 @@ const I18N = {
 
   en: {
     "about.title": "What Timeline Visualizer does",
-    "about.description": "Load a Timeline JSON file exported from Google Maps to visualize your location history on a map. Pick a period and your routes play back, colour-coded by walking, train, car, plane and other transport modes. You can hide everyday travel and look back on your trips alone. Review travel distance and time, and save the result as an image or a video. This tool does not record new locations.",
-    "meta.title": "Timeline Visualizer — Draw your Google Maps Timeline on a map",
-    "meta.description": "Relive the Timeline JSON exported from Google Maps as an animated map colour-coded by transport mode. Look back on just your trips, and save an image or a video. The file you select is processed entirely on your device and never sent anywhere.",
+    "about.description": "Load a Timeline JSON file exported from Google Maps to visualize your location history on a map. Pick a period and your routes play back, color-coded by walking, train, car, plane and other transport modes. You can hide everyday travel and look back on your trips alone. Review travel distance and time, and save the result as an image or a video. This tool does not record new locations.",
+    "meta.title": "Timeline Visualizer — Replay your Google Maps Timeline on a map",
+    "meta.description": "Turn the Timeline file you exported from Google Maps into an animated map, color-coded by transport mode. Look back on just your trips, and save an image or a video. The file you select is processed entirely on your device and never sent anywhere.",
     "meta.ogTitle": "Timeline Visualizer",
-    "meta.ogDescription": "Relive your Google Maps Timeline as a map colour-coded by transport mode. The file you select never leaves your device.",
+    "meta.ogDescription": "Relive your Google Maps Timeline as a map color-coded by transport mode. The file you select never leaves your device.",
     "map.unsupported": "This browser cannot use the WebGL required to display the map. You can still read the instructions and export steps.",
-    "map.loadFailed": "The map could not be initialised. Please reload the page and try again. You can still read the instructions and export steps.",
+    "map.loadFailed": "The map could not be initialized. Please reload the page and try again. You can still read the instructions and export steps.",
 
     "promo.alt": "Passage: Mapping Your Moments — Capture Every Move, Memory",
 
-    "masthead.sub": "Draw your Google Maps Timeline on a map",
+    "masthead.sub": "Replay your Google Maps Timeline on a map",
     "lang.toggleAria": "Display language",
 
     "start.lead": "Just choose your Google Maps Timeline file. Your journeys play across the map in about 30 seconds to a minute.",
@@ -1290,7 +1341,7 @@ const I18N = {
     "player.scale.500000": "1:500,000",
     "player.scale.1000000": "1:1,000,000",
     "player.scale.5000000": "1:5,000,000",
-    "player.hint": "With Auto speed, the map moves in a little and keeps the current position centred. If you choose a speed, the zoom adapts to how fast and how far each stretch goes. With fixed zoom, it stays the same throughout. Moving the map during playback always stops following.",
+    "player.hint": "With Auto speed, the map moves in a little and keeps the current position centered. If you choose a speed, the zoom adapts to how fast and how far each stretch goes. With fixed zoom, it stays the same throughout. Moving the map during playback always stops following.",
 
     "settings.h": "Playback and display settings",
     "options.smooth": "Smooth the line between points",
@@ -1310,8 +1361,8 @@ const I18N = {
     "share.saving": "Saving…",
     "share.saved": "Downloaded {name}.",
     "share.savedFiles": "Downloaded {name}. Look in Downloads in the Files app.",
-    "share.inApp": "Saving doesn't work inside this app. Open this page in Chrome or Safari.",
-    "share.failed": "Couldn't save the image: {msg}",
+    "share.inApp": "Saving doesn't work inside this app",
+    "share.failed": "Couldn't save the image",
     "share.blobFailed": "Couldn't create the image",
     "share.periodLabel": "Period",
     "share.distLabel": "Distance",
@@ -1323,7 +1374,7 @@ const I18N = {
     "demo.own": "Choose your own file",
     "demo.stats": "Made-up demo data",
     "hide.label": "Hide the area around home",
-    "hide.hint": "No lines are drawn inside a circle, about 5 km in radius, that contains your current home. The same goes for saved images and videos. Your home is not necessarily at its centre. Former homes are not hidden.",
+    "hide.hint": "No lines are drawn inside a circle, about 5 km in radius, that contains your current home. The same goes for saved images and videos. Your home is not necessarily at its center. Former homes are not hidden.",
     "hide.none": "We couldn't tell where your home is, so nothing is hidden yet. Use the underlined button to pick it.",
     "map.night": "Dark map",
     "video.save": "Save video",
@@ -1335,8 +1386,20 @@ const I18N = {
     "video.done": "Your video is ready ({sec} s, {mb} MB)",
     "video.download": "Download",
     "video.close": "Close",
-    "video.unsupported": "This browser can't make videos. Open this page in a recent version of Chrome or Safari.",
-    "video.failed": "Couldn't save the video: {msg}",
+    "video.unsupported": "This browser can't make videos",
+    "video.failed": "Couldn't save the video",
+    "away.browser": "your browser",
+    "away.text": "Open this page in {browser} to save videos and images. You'll need to choose your Timeline file again there.",
+    "away.textFilm": "To make a video, open this page in {browser}. You'll need to choose your Timeline file again there. You can still save images here.",
+    "away.old": "This device or browser doesn't seem to support making videos. Update your browser, or try another device or a computer. You can still save images here.",
+    "away.retry": "Please try again. ({msg})",
+    "away.open": "Open in {browser}",
+    "away.copy": "Copy link",
+    "away.copied": "Link copied",
+    "away.hint": "If it doesn't open, copy the link and paste it into {browser}.",
+    "away.steps": "Open this app's “…” or “⋮” menu and choose “Open in browser”. If you can't find it, copy the link and paste it into {browser}.",
+    "away.paste": "Copy the link and paste it into {browser}.",
+    "away.early": "Videos and images can't be saved inside this app. To save them, open this page in {browser} before choosing your file.",
 
     "split.aria": "Height ratio between map and panel",
     "footer.privacy": "Privacy Policy",
@@ -1502,8 +1565,8 @@ const I18N = {
     "share.saving": "저장 중…",
     "share.saved": "{name} 파일을 다운로드했습니다.",
     "share.savedFiles": "{name} 파일을 다운로드했습니다. '파일' 앱의 '다운로드'에 저장됩니다.",
-    "share.inApp": "이 앱 안에서는 저장할 수 없습니다. Chrome이나 Safari에서 다시 열어 주세요.",
-    "share.failed": "이미지를 저장하지 못했습니다: {msg}",
+    "share.inApp": "이 앱 안에서는 저장할 수 없습니다",
+    "share.failed": "이미지를 저장하지 못했습니다",
     "share.blobFailed": "이미지를 만들지 못했습니다",
     "share.periodLabel": "기간",
     "share.distLabel": "이동 거리",
@@ -1527,8 +1590,20 @@ const I18N = {
     "video.done": "동영상이 완성되었습니다 ({sec}초, {mb} MB)",
     "video.download": "다운로드",
     "video.close": "닫기",
-    "video.unsupported": "이 브라우저에서는 동영상을 만들 수 없습니다. 최신 Chrome이나 Safari에서 열어 주세요.",
-    "video.failed": "동영상을 저장하지 못했습니다: {msg}",
+    "video.unsupported": "이 브라우저에서는 동영상을 만들 수 없습니다",
+    "video.failed": "동영상을 저장하지 못했습니다",
+    "away.browser": "브라우저",
+    "away.text": "{browser}에서 열면 동영상과 이미지를 저장할 수 있습니다. 타임라인 파일은 그곳에서 다시 선택해 주세요.",
+    "away.textFilm": "동영상을 만들려면 {browser}에서 열어 주세요. 타임라인 파일은 그곳에서 다시 선택해 주세요. 이미지는 여기에서도 저장할 수 있습니다.",
+    "away.old": "이 기기나 브라우저는 동영상 만들기를 지원하지 않는 것 같습니다. 브라우저를 업데이트하거나 다른 기기나 PC에서 시도해 주세요. 이미지는 여기에서도 저장할 수 있습니다.",
+    "away.retry": "다시 시도해 주세요. ({msg})",
+    "away.open": "{browser}에서 열기",
+    "away.copy": "링크 복사",
+    "away.copied": "링크를 복사했습니다",
+    "away.hint": "열리지 않으면 링크를 복사해 {browser}에 붙여 넣어 주세요.",
+    "away.steps": "화면의 “…” 또는 “⋮” 메뉴에서 “브라우저에서 열기”를 선택하세요. 보이지 않으면 링크를 복사해 {browser}에 붙여 넣어 주세요.",
+    "away.paste": "링크를 복사해 {browser}에 붙여 넣어 주세요.",
+    "away.early": "이 앱 안에서는 동영상이나 이미지를 저장할 수 없습니다. 저장하려면 파일을 선택하기 전에 {browser}에서 열어 주세요.",
 
     "split.aria": "지도와 조작 패널의 높이 비율",
     "footer.privacy": "개인정보처리방침",
@@ -1693,8 +1768,8 @@ const I18N = {
     "share.saving": "保存中…",
     "share.saved": "已下载 {name}。",
     "share.savedFiles": "已下载 {name}，可在“文件”App 的“下载项”中找到。",
-    "share.inApp": "在此应用内无法保存。请用 Chrome 或 Safari 重新打开。",
-    "share.failed": "无法保存图片：{msg}",
+    "share.inApp": "在此应用内无法保存",
+    "share.failed": "图片保存失败",
     "share.blobFailed": "无法生成图片",
     "share.periodLabel": "时间范围",
     "share.distLabel": "移动距离",
@@ -1718,8 +1793,20 @@ const I18N = {
     "video.done": "视频已完成（{sec} 秒，{mb} MB）",
     "video.download": "下载",
     "video.close": "关闭",
-    "video.unsupported": "此浏览器无法制作视频。请用新版 Chrome 或 Safari 打开。",
-    "video.failed": "无法保存视频：{msg}",
+    "video.unsupported": "此浏览器无法制作视频",
+    "video.failed": "视频保存失败",
+    "away.browser": "浏览器",
+    "away.text": "用 {browser} 打开后，视频和图片都可以保存。时间轴文件需要在那边重新选择。",
+    "away.textFilm": "要制作视频，请用 {browser} 打开。时间轴文件需要在那边重新选择。图片在这里也可以保存。",
+    "away.old": "此设备或浏览器似乎不支持制作视频。请更新浏览器，或换用其他设备或电脑。图片在这里也可以保存。",
+    "away.retry": "请再试一次。（{msg}）",
+    "away.open": "用 {browser} 打开",
+    "away.copy": "复制链接",
+    "away.copied": "已复制链接",
+    "away.hint": "如果没有打开，请复制链接并粘贴到 {browser}。",
+    "away.steps": "在画面的“…”或“⋮”菜单中选择“在浏览器中打开”。如果找不到，请复制链接并粘贴到 {browser}。",
+    "away.paste": "请复制链接并粘贴到 {browser}。",
+    "away.early": "在此应用内无法保存视频和图片。如需保存，请在选择文件之前用 {browser} 打开。",
 
     "split.aria": "地图与操作面板的高度比例",
     "footer.privacy": "隐私政策",
@@ -1882,8 +1969,8 @@ const I18N = {
     "share.saving": "儲存中…",
     "share.saved": "已下載 {name}。",
     "share.savedFiles": "已下載 {name}，可在「檔案」App 的「下載項目」中找到。",
-    "share.inApp": "在此應用程式內無法儲存。請用 Chrome 或 Safari 重新開啟。",
-    "share.failed": "無法儲存圖片：{msg}",
+    "share.inApp": "在此應用程式內無法儲存",
+    "share.failed": "圖片儲存失敗",
     "share.blobFailed": "無法產生圖片",
     "share.periodLabel": "時間範圍",
     "share.distLabel": "移動距離",
@@ -1907,8 +1994,20 @@ const I18N = {
     "video.done": "影片已完成（{sec} 秒，{mb} MB）",
     "video.download": "下載",
     "video.close": "關閉",
-    "video.unsupported": "此瀏覽器無法製作影片。請用新版 Chrome 或 Safari 開啟。",
-    "video.failed": "無法儲存影片：{msg}",
+    "video.unsupported": "此瀏覽器無法製作影片",
+    "video.failed": "影片儲存失敗",
+    "away.browser": "瀏覽器",
+    "away.text": "用 {browser} 開啟後，影片和圖片都可以儲存。時間軸檔案需要在那邊重新選擇。",
+    "away.textFilm": "要製作影片，請用 {browser} 開啟。時間軸檔案需要在那邊重新選擇。圖片在這裡也可以儲存。",
+    "away.old": "此裝置或瀏覽器似乎不支援製作影片。請更新瀏覽器，或改用其他裝置或電腦。圖片在這裡也可以儲存。",
+    "away.retry": "請再試一次。（{msg}）",
+    "away.open": "用 {browser} 開啟",
+    "away.copy": "複製連結",
+    "away.copied": "已複製連結",
+    "away.hint": "如果沒有開啟，請複製連結並貼到 {browser}。",
+    "away.steps": "在畫面的「…」或「⋮」選單中選擇「在瀏覽器中開啟」。如果找不到，請複製連結並貼到 {browser}。",
+    "away.paste": "請複製連結並貼到 {browser}。",
+    "away.early": "在此應用程式內無法儲存影片和圖片。如需儲存，請在選擇檔案之前用 {browser} 開啟。",
 
     "split.aria": "地圖與操作面板的高度比例",
     "footer.privacy": "隱私權政策",
@@ -1976,6 +2075,9 @@ const LOCALES = {
 };
 /** どれとも判定できなかったときの言語 (日本語圏向けに作った道具なので ja) */
 const FALLBACK_LANG = "ja";
+/** このファイル自体が書かれている言語。en/index.html だけが "en" で、ほかの言語はすべて
+ *  日本語のページが受け持つ。applyDocumentLang() が lang を書き換える前に読んでおく。 */
+const PAGE_LANG = document.documentElement.lang === "en" ? "en" : FALLBACK_LANG;
 
 /**
  * 言語タグ ("ko-KR", "zh-TW", "ja-JP-u-ca-japanese" など) を、対応している
@@ -2015,17 +2117,18 @@ function detectLangFromDevice() {
   return "en";
 }
 
-/** ?lang= → localStorage (前回の手動選択) → ja（正規URLの初期言語） */
+/** ?lang= → (英語ページなら en) → localStorage (前回の手動選択) → ja（正規URLの初期言語） */
 function resolveInitialLang() {
   try {
     // ?lang=zh-hant のような大文字小文字の違いも matchLang が吸収する
     const qp = matchLang(new URLSearchParams(location.search).get("lang"));
     if (qp) return qp;
+    if (PAGE_LANG === "en") return "en"; // 日本語のページで覚えた言語に引きずられない
     const stored = matchLang(localStorage.getItem(LANG_STORAGE_KEY));
     if (stored) return stored;
     return FALLBACK_LANG; // Keep the canonical URL consistent with the Japanese source HTML.
   } catch (e) {
-    return FALLBACK_LANG; // localStorage / URL が使えない環境向けの最後の砦
+    return PAGE_LANG; // localStorage / URL が使えない環境向けの最後の砦
   }
 }
 
@@ -2050,6 +2153,27 @@ function t(key, params) {
   return str;
 }
 
+/** 英語ページは、開いただけでは言語を覚えない (日本語のページまで英語に変わってしまう) */
+let rememberLang = PAGE_LANG !== "en";
+function saveLang(lang) {
+  try { localStorage.setItem(LANG_STORAGE_KEY, lang); return true; } catch (e) { return false; /* 保存できない環境もある */ }
+}
+
+/**
+ * 一覧で言語が選ばれたとき。英語は en/、ほかの言語は日本語のページと、受け持ちの
+ * ページへ移る。ただしファイルや見本を開いている間 (keep) は、読み込んだものが
+ * 消えないように、移らずその場で切り替える。移るときだけ true を返す。
+ */
+function moveToLangPage(lang, keep) {
+  rememberLang = true;
+  return false;
+  const saved = saveLang(lang);
+  const langSelect = document.getElementById("lang");
+  if (langSelect) langSelect.value = LANG; // 「戻る」で帰ってきたとき、表示と食い違わせない
+  location.href = (PAGE_LANG === "en" ? "../" : "en/") + (saved ? "" : "?lang=" + lang);
+  return true;
+}
+
 /**
  * 言語を切り替え、既に描画済みの内容もすべて今の言語で再描画する。
  * data-i18n 系の一括書き換えに加えて、状態表示・統計・凡例・書き出し
@@ -2061,7 +2185,7 @@ function applyDocumentLang(lang) {
   if (!LANGS.includes(lang)) lang = FALLBACK_LANG;
   LANG = lang;
   LOCALE = LOCALES[lang];
-  try { localStorage.setItem(LANG_STORAGE_KEY, lang); } catch (e) { /* 保存できない環境もある */ }
+  if (rememberLang) saveLang(lang);
 
   document.documentElement.lang = lang;
   document.title = t("meta.title");
@@ -2843,7 +2967,10 @@ function showMapUnavailable(messageKey) {
     mapWrap.appendChild(message);
   }
   const langSelect = document.getElementById("lang");
-  if (langSelect) langSelect.addEventListener("change", (e) => applyDocumentLang(e.target.value));
+  if (langSelect) langSelect.addEventListener("change", (e) => {
+    const lang = e.target.value;
+    if (!moveToLangPage(lang, false)) applyDocumentLang(lang);
+  });
   applyDocumentLang(LANG);
 }
 
@@ -3901,7 +4028,10 @@ const noteEl = $("note"), onlyEl = $("only-trips"), fixHomeBtn = $("fix-home");
 const mainEl = $("main"), startEl = $("start"), viewInfoEl = $("view-info");
 const zoomAutoEl = $("zoom-auto"), zoomFixedEl = $("zoom-fixed"), scaleEl = $("scale");
 
-$("lang").addEventListener("change", (e) => applyLang(e.target.value));
+$("lang").addEventListener("change", (e) => {
+  const lang = e.target.value;
+  if (!moveToLangPage(lang, state.tracks.length > 0)) applyLang(lang);
+});
 
 function setStatus(msg, isError) {
   statusEl.textContent = msg || "";
@@ -4294,13 +4424,13 @@ function updateUI() {
   }
   noteEl.textContent = state.pickingHome && state.noteKey !== "trips.noHome" ? t("trips.pickHome")
     : state.noteKey ? t(state.noteKey, state.noteParams) : "";
-  noteEl.classList.toggle("error", /\.(failed|unsupported|inApp)$/.test(state.noteKey || ""));
   noteEl.hidden = !noteEl.textContent;
   fixHomeBtn.hidden = !onlyEl.checked && !hideEl.checked;
   hideHintEl.hidden = !hideEl.checked || !state.summary;
   hideHintEl.textContent = t(state.zone ? "hide.hint" : "hide.none");
   fixHomeBtn.textContent = t(state.pickingHome ? "common.cancel" : "trips.fixHome");
   updateCaption();
+  updateAwayEarly();
 }
 
 function setNote(key, params) {
@@ -6311,6 +6441,134 @@ function syncFollowUI() {
 }
 syncFollowUI();
 
+/* ============================================================
+ * 端末と、保存できないときの案内
+ * ============================================================ */
+
+/**
+ * 端末の見分け。iPadOS 13 以降は Macintosh を名乗るので、UA だけでは Mac と
+ * 区別がつかない。タッチできる Mac は無いので、その有無で見分ける。
+ */
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+               (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const IS_ANDROID = /Android/.test(navigator.userAgent);
+
+/**
+ * ほかのアプリの中で開いているか (LINE や Instagram でリンクを押したときなど)。
+ * そうした画面にはダウンロードの仕組みが無く、保存を押しても何も起きない。
+ */
+const IN_APP = /; wv\)|FBAN|FBAV|Instagram|Barcelona|\bLine\/|MicroMessenger/.test(navigator.userAgent) || // Barcelona は Threads
+               (IS_IOS && !/Safari\//.test(navigator.userAgent));
+
+/** そのまま画面に出せる理由を持つ失敗。key は i18n キー */
+const refusal = (key) => Object.assign(new Error(t(key)), { key });
+const canShareFile = (file) => !!navigator.canShare && navigator.canShare({ files: [file] });
+/** 何をしても保存できない画面か。iPhone のアプリ内は、共有の画面を通せば保存できることが多い */
+const CANNOT_SAVE = IN_APP && !canShareFile(new File([""], "a.mp4", { type: "video/mp4" }));
+
+/*
+ * 理由と次の操作を、地図の上に出す。操作パネルの中の文は、スマホでは画面の外に
+ * あって気づかれない。
+ *
+ * ほかのブラウザへ移ると、読み込んだファイルは引き継げない (この端末の外に出さ
+ * ないので、渡す手段も無い)。選び直しになることも、ここで伝える。 */
+const awayEl = $("away"), awayEarlyEl = $("away-early");
+
+/** 移った先でも同じ言語で開くリンク。SNS が付けた ?fbclid= などは落とす */
+function pageLink() {
+  const url = new URL(location.pathname, location.href);
+  if (LANG !== PAGE_LANG) url.searchParams.set("lang", LANG);
+  return url;
+}
+
+/**
+ * 今のページを外のブラウザで開くリンク。確かな手段が無ければ null。
+ *
+ * intent: は Android の Chrome を名指しで開く書き方。受け付けないアプリの中で使うと、
+ * ページごとエラー画面に置き換わって読み込んだ記録まで消えるので、通ると分かって
+ * いるアプリ (Threads・Instagram・Facebook) と、ふつうのブラウザだけで使う。
+ */
+function outsideLink() {
+  const url = pageLink(), ua = navigator.userAgent;
+  if (/\bLine\//.test(ua)) { // LINE が用意している、外のブラウザで開く指定
+    url.searchParams.set("openExternalBrowser", "1");
+    return url.href;
+  }
+  if (!IS_ANDROID || (IN_APP && !/Barcelona|Instagram|FBAN|FBAV/.test(ua))) return null;
+  return `intent://${url.host}${url.pathname}${url.search}#Intent;scheme=${url.protocol.slice(0, -1)};action=android.intent.action.VIEW;package=com.android.chrome;end`;
+}
+const goOutside = () => { location.href = outsideLink(); };
+
+/** 開く先のブラウザの名前を入れた文。LINE から開くのは、端末で決めてあるブラウザになる */
+function awayText(key) {
+  if (!/\bLine\//.test(navigator.userAgent)) return t(key, { browser: IS_IOS ? "Safari" : "Chrome" });
+  const browser = t("away.browser"), text = t(key, { browser });
+  return /[a-z\uac00-\ud7a3]/.test(browser) ? text : text.replace(new RegExp(` ?${browser} ?`, "g"), browser); // 英字の名前のための空きを詰める
+}
+
+/** ほかのブラウザで開き直しても、動画を作れるようにならないか。iPhone のブラウザは、どれも中身が Safari と同じ */
+const IS_BEST = IS_IOS || (!IN_APP && /Chrome\/|Version\/[\d.]+ Safari\//.test(navigator.userAgent) &&
+                           !/SamsungBrowser|OPR\/|EdgA?\//.test(navigator.userAgent));
+
+async function copyLink(button) {
+  const link = pageLink().href;
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(link);
+    ok = true;
+  } catch (e) { // アプリ内の画面では、新しい書き方が使えないことがある
+    const box = document.createElement("textarea");
+    box.value = link;
+    box.readOnly = true;
+    box.style.cssText = "position:fixed;opacity:0";
+    button.after(box); // 開いている案内の外に置くと、選べない
+    box.select();
+    try { ok = document.execCommand("copy"); } catch (e2) { /* 下でリンクそのものを見せる */ }
+    box.remove();
+    button.focus();
+  }
+  return ok;
+}
+
+function showFailure(err, key) {
+  const { key: known = key } = err || {};
+  const elsewhere = known === "share.inApp" || (known === "video.unsupported" && !IS_BEST);
+  const link = elsewhere ? outsideLink() : null;
+  $("away-title").textContent = t(known);
+  $("away-text").textContent = known === "share.inApp" ? awayText("away.text")
+    : known === "video.unsupported" ? awayText(elsewhere ? "away.textFilm" : "away.old")
+    : t("away.retry", { msg: (err && err.message) || String(err) });
+  $("away-open").hidden = !link;
+  $("away-open").textContent = awayText("away.open");
+  $("away-hint").hidden = $("away-copy").hidden = !elsewhere;
+  $("away-hint").textContent = awayText(link ? "away.hint" : IN_APP ? "away.steps" : "away.paste");
+  $("away-copy").textContent = t("away.copy");
+  $("away-copy").classList.toggle("main", !link);
+  $("away-url").hidden = true;
+  if (!awayEl.open) awayEl.showModal();
+}
+$("away-open").addEventListener("click", goOutside);
+$("away-close").addEventListener("click", () => awayEl.close());
+$("away-copy").addEventListener("click", async (e) => {
+  const button = e.currentTarget;
+  if (await copyLink(button)) { button.textContent = t("away.copied"); return; }
+  $("away-url").textContent = pageLink().href; // 長押しで写してもらう
+  $("away-url").hidden = false;
+});
+
+/** ファイルを選ぶ前の知らせ。選んでから移ると、二度選ぶことになる */
+function updateAwayEarly() {
+  awayEarlyEl.hidden = !CANNOT_SAVE || !!state.summary;
+  if (awayEarlyEl.hidden) return;
+  $("away-early-text").textContent = awayText("away.early");
+  $("away-early-go").textContent = outsideLink() ? awayText("away.open") : t("away.copy");
+}
+$("away-early-go").addEventListener("click", async (e) => {
+  if (outsideLink()) goOutside();
+  else if (await copyLink(e.currentTarget)) $("away-early-go").textContent = t("away.copied");
+  else showFailure(refusal("share.inApp"));
+});
+
 // ここまでで i18n が参照する要素・関数がすべて揃ったので、起動時の言語を
 // 反映する。ファイル未読み込みなので renderStats/renderStatus/drawClock は
 // 何もせず抜けるだけ (state.stats などが無いため) — data-i18n 系の書き換えと
@@ -6598,27 +6856,6 @@ function shareFileName(sum, ext = "png") {
 }
 
 /**
- * 端末の見分け。iPadOS 13 以降は Macintosh を名乗るので、UA だけでは Mac と
- * 区別がつかない。タッチできる Mac は無いので、その有無で見分ける。
- */
-const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-               (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-const IS_ANDROID = /Android/.test(navigator.userAgent);
-
-/**
- * ほかのアプリの中で開いているか (LINE や Instagram でリンクを押したときなど)。
- * そうした画面にはダウンロードの仕組みが無く、保存を押しても何も起きない。
- */
-const IN_APP = /; wv\)|FBAN|FBAV|Instagram|\bLine\/|MicroMessenger/.test(navigator.userAgent) ||
-               (IS_IOS && !/Safari\//.test(navigator.userAgent));
-
-/** そのまま画面に出せる理由を持つ失敗。key は i18n キー */
-const refusal = (key) => Object.assign(new Error(t(key)), { key });
-const showFailure = (err, key) => (err && err.key ? setNote(err.key) : setNote(key, { msg: (err && err.message) || String(err) }));
-
-const canShareFile = (file) => !!navigator.canShare && navigator.canShare({ files: [file] });
-
-/**
  * 画像や動画を端末に保存する。画面の下に出す文の i18n キーを返す。
  *
  * どの端末でも、押したらそのままダウンロードする。ダウンロードできない
@@ -6641,6 +6878,7 @@ async function saveMedia(blob, name) {
 
 async function saveMapImage() {
   if (!state.summary || shareBtn.classList.contains("busy")) return;
+  if (CANNOT_SAVE) { showFailure(refusal("share.inApp")); return; }
   shareBtn.classList.add("busy");
   shareBtn.disabled = true;
   // 大きな地図だと PNG を書き出すまで一呼吸ある。押さったことを見せる。
@@ -6978,7 +7216,7 @@ async function makeFilm() {
   pauseAnimation();
   updateUI();
   // 何十秒も待ってもらってから保存できないと分かる、ということが無いようにする
-  if (IN_APP && !canShareFile(new File([""], "a.mp4", { type: "video/mp4" }))) { setNote("share.inApp"); return; }
+  if (CANNOT_SAVE) { showFailure(refusal("share.inApp")); return; }
 
   film = { stopped: false, pct: -1, patience: FILM_TILE_MS, name: shareFileName(state.summary, "mp4") };
   const back = { play: anim.play, t: anim.t, resting: anim.resting, finished: anim.finished,
@@ -7060,7 +7298,7 @@ filmSave.addEventListener("click", async () => {
     const key = await saveMedia(blob, name);
     if (key) filmMsg.textContent = t(key, { name });
   } catch (err) {
-    filmMsg.textContent = err.key ? err.message : t("video.failed", { msg: err.message });
+    showFailure(err, "video.failed");
   }
 });
 
