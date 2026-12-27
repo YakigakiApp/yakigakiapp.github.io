@@ -58,9 +58,10 @@ body.lang-ja .lang-en { display: none !important; }
 .header-actions { grid-column: 3; display: flex; align-items: center; justify-content: flex-end; gap: 24px; }
 .lang-switch { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 14px; font-weight: 500; }
 .lang-switch > span { color: #b4c0ca; }
-.lang-switch button { border: 0; padding: 11px 5px; min-height: 44px; background: transparent; font-size: 14px; }
-.lang-switch button.active { color: var(--ink); text-decoration: underline; text-underline-offset: 6px; }
-.lang-switch button:hover { color: var(--blue); }
+.lang-switch button, .lang-switch a { border: 0; padding: 11px 5px; min-height: 44px; background: transparent; font-size: 14px; }
+.lang-switch a { text-decoration: none; }
+.lang-switch button.active, .lang-switch a.active { color: var(--ink); text-decoration: underline; text-underline-offset: 6px; }
+.lang-switch button:hover, .lang-switch a:hover { color: var(--blue); }
 .header-download { display: inline-flex; gap: 14px; align-items: center; min-height: 44px; padding: 9px 15px; background: var(--ink); color: white; border: 1px solid var(--ink); border-radius: 7px; font-size: 14px; text-decoration: none; white-space: nowrap; }
 .header-download:hover { background: var(--blue); border-color: var(--blue); }
 .product-nav { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 14px; list-style: none; padding: 0; }

@@ -6,6 +6,7 @@ Public product websites and compatibility redirects for PATH.
 
 - [PATH hub](https://path-biz.com/)
 - [Passage](https://path-biz.com/passage/)
+- [Passage, English](https://path-biz.com/passage/en/)
 - [RatioFit](https://path-biz.com/ratiofit/)
 - [Timeline Visualizer](https://path-biz.com/timeline-visualizer/)
 - [Timeline Visualizer, English](https://path-biz.com/timeline-visualizer/en/)
@@ -42,6 +43,7 @@ GitHub Pages has no custom domain. Do not add a `CNAME` file or reconnect `path-
 2. Check desktop and mobile layouts, product links and legal navigation before committing. Keep `ads.txt` and `app-ads.txt` at the domain root; change their contents only when the advertising configuration requires it.
 3. Push the reviewed changes to `main`, then confirm the Cloudflare build succeeds and verify the affected production pages. A new top-level public file or directory must also be added to the Cloudflare build allowlist.
 4. After any change to `timeline-visualizer/index.html`, run `node scripts/build-timeline-en.mjs` and commit the regenerated `timeline-visualizer/en/index.html` with it. Never edit the English file by hand; its wording comes from the `en` dictionary in `timeline-visualizer/index.html`. `node scripts/build-timeline-en.mjs --check` reports whether it is up to date.
-5. Update the legacy redirect only on `legacy-pages`. Confirm its GitHub Actions deployment and the full old-app redirect path after changes.
+5. After any change to `passage/index.html`, or to the English title or description in `script.js`, run `node scripts/build-passage-en.mjs` and commit the regenerated `passage/en/index.html` with it. Never edit the English file by hand; its wording comes from the `lang-en` elements and `data-en` / `data-alt-en` attributes in `passage/index.html`. `node scripts/build-passage-en.mjs --check` reports whether it is up to date.
+6. Update the legacy redirect only on `legacy-pages`. Confirm its GitHub Actions deployment and the full old-app redirect path after changes.
 
 DNS and domain email settings are managed separately. Routine website updates must not change MX, SPF, other mail records or unrelated DNS settings.

@@ -102,7 +102,7 @@ setAttr('<img src="../promo-en.jpg"', "alt", t("promo.alt"));
 /* ---- 行き先。英語のページがあるものは、そちらへ ---- */
 swap('<a id="promo" href="https://path-biz.com"', '<a id="promo" href="https://path-biz.com/?lang=en"');
 swap('<a href="/">PATH</a>', '<a href="/?lang=en">PATH</a>');
-swap('<a href="/passage/">Passage</a>', '<a href="/passage/?lang=en">Passage</a>');
+swap('<a href="/passage/">Passage</a>', '<a href="/passage/en/">Passage</a>');
 swap('<a href="/ratiofit/">RatioFit</a>', '<a href="/ratiofit/en/">RatioFit</a>');
 swap('    <a href="en/" lang="en" hreflang="en">English</a>\n', "");
 swap('<a href="/privacy/">プライバシー情報 / Privacy</a>', '<a href="/privacy/">Privacy information</a>');

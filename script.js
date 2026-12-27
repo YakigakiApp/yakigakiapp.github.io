@@ -3,6 +3,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const buttons = { ja: document.getElementById('btn-ja'), en: document.getElementById('btn-en') };
     let currentLang = 'ja';
+    // /passage/en/ holds English only. It ignores ?lang= and the saved choice, and leaves that choice alone.
+    const fixedLang = document.documentElement.dataset.fixedLang;
+    const remember = (lang) => {
+        try { localStorage.setItem('preferred-lang', lang); } catch (_) { /* The page does not require browser storage. */ }
+    };
 
     // This script is shared with the legal page.
     document.querySelectorAll('.secure-email').forEach((element) => {
@@ -63,8 +68,11 @@ document.addEventListener('DOMContentLoaded', () => {
         document.documentElement.lang = currentLang;
         Object.entries(buttons).forEach(([lang, button]) => {
             if (!button) return;
-            button.classList.toggle('active', lang === currentLang);
-            button.setAttribute('aria-pressed', String(lang === currentLang));
+            const active = lang === currentLang;
+            button.classList.toggle('active', active);
+            if (button.tagName !== 'A') button.setAttribute('aria-pressed', String(active));
+            else if (active) button.setAttribute('aria-current', 'true');
+            else button.removeAttribute('aria-current');
         });
         const legal = /^\/legal(?:\/|\.html$)/.test(window.location.pathname);
         const title = legal
@@ -84,7 +92,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.querySelectorAll('[data-lang-link]').forEach((link) => {
             if (routes[link.dataset.langLink]) link.setAttribute('href', routes[link.dataset.langLink]);
         });
-        try { localStorage.setItem('preferred-lang', currentLang); } catch (_) { /* The page does not require browser storage. */ }
+        if (!fixedLang) remember(currentLang);
         if (updateUrl) {
             const url = new URL(window.location.href);
             url.searchParams.set('lang', currentLang);
@@ -92,16 +100,18 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         updateGallery();
     }
-    buttons.ja?.addEventListener('click', () => setLanguage('ja', true));
-    buttons.en?.addEventListener('click', () => setLanguage('en', true));
+    Object.entries(buttons).forEach(([lang, button]) => {
+        // Passage links to a page per language; the legal page switches in place.
+        button?.addEventListener('click', () => button.tagName === 'A' ? remember(lang) : setLanguage(lang, true));
+    });
     let savedLang;
     try { savedLang = localStorage.getItem('preferred-lang'); } catch (_) { /* Fall back to the canonical Japanese content. */ }
     const urlLang = new URLSearchParams(window.location.search).get('lang');
-    const initialLang = ['ja', 'en'].includes(urlLang) ? urlLang : ['ja', 'en'].includes(savedLang) ? savedLang : 'ja';
+    const initialLang = fixedLang || (['ja', 'en'].includes(urlLang) ? urlLang : ['ja', 'en'].includes(savedLang) ? savedLang : 'ja');
     setLanguage(initialLang);
     window.addEventListener('popstate', () => {
         const lang = new URLSearchParams(window.location.search).get('lang');
-        setLanguage(['ja', 'en'].includes(lang) ? lang : currentLang);
+        setLanguage(fixedLang || (['ja', 'en'].includes(lang) ? lang : currentLang));
     });
 
     // Native lazy loading also keeps the gallery available without JavaScript.
