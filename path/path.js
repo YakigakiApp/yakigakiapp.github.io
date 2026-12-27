@@ -15,7 +15,7 @@
     const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const destinations = {
         passage: { name: 'Passage', code: 'PSG', direction: -1, ja: '/passage/', en: '/passage/?lang=en' },
-        timeline: { name: 'Timeline Visualizer', code: 'TLV', direction: 0, ja: '/timeline-visualizer/', en: '/timeline-visualizer/?lang=en' },
+        timeline: { name: 'Timeline Visualizer', code: 'TLV', direction: 0, ja: '/timeline-visualizer/', en: '/timeline-visualizer/en/' },
         ratiofit: { name: 'RatioFit', code: 'RTF', direction: 1, ja: '/ratiofit/', en: '/ratiofit/en/' }
     };
     const phases = {

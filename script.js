@@ -80,7 +80,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (meta) meta.content = content;
         });
         document.querySelectorAll('.lang-img').forEach((img) => showImage(img, currentLang));
-        const routes = { hub: english ? '/?lang=en' : '/', timeline: english ? '/timeline-visualizer/?lang=en' : '/timeline-visualizer/', ratiofit: english ? '/ratiofit/en/' : '/ratiofit/', legal: english ? '/legal/?lang=en' : '/legal/?lang=ja' };
+        const routes = { hub: english ? '/?lang=en' : '/', timeline: english ? '/timeline-visualizer/en/' : '/timeline-visualizer/', ratiofit: english ? '/ratiofit/en/' : '/ratiofit/', legal: english ? '/legal/?lang=en' : '/legal/?lang=ja' };
         document.querySelectorAll('[data-lang-link]').forEach((link) => {
             if (routes[link.dataset.langLink]) link.setAttribute('href', routes[link.dataset.langLink]);
         });

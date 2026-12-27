@@ -8,6 +8,7 @@ Public product websites and compatibility redirects for PATH.
 - [Passage](https://path-biz.com/passage/)
 - [RatioFit](https://path-biz.com/ratiofit/)
 - [Timeline Visualizer](https://path-biz.com/timeline-visualizer/)
+- [Timeline Visualizer, English](https://path-biz.com/timeline-visualizer/en/)
 - [Commercial transaction disclosure](https://path-biz.com/legal/)
 - [Website privacy policy](https://path-biz.com/privacy/)
 - [Passage privacy policy](https://path-biz.com/passage/privacy/)
@@ -40,6 +41,7 @@ GitHub Pages has no custom domain. Do not add a `CNAME` file or reconnect `path-
 1. Make website changes from the latest `main` checkout. Keep app-facing URLs compatible, particularly `/ratiofit/privacy/` and `/legal.html#ratiofit`.
 2. Check desktop and mobile layouts, product links and legal navigation before committing. Keep `ads.txt` and `app-ads.txt` at the domain root; change their contents only when the advertising configuration requires it.
 3. Push the reviewed changes to `main`, then confirm the Cloudflare build succeeds and verify the affected production pages. A new top-level public file or directory must also be added to the Cloudflare build allowlist.
-4. Update the legacy redirect only on `legacy-pages`. Confirm its GitHub Actions deployment and the full old-app redirect path after changes.
+4. After any change to `timeline-visualizer/index.html`, run `node scripts/build-timeline-en.mjs` and commit the regenerated `timeline-visualizer/en/index.html` with it. Never edit the English file by hand; its wording comes from the `en` dictionary in `timeline-visualizer/index.html`. `node scripts/build-timeline-en.mjs --check` reports whether it is up to date.
+5. Update the legacy redirect only on `legacy-pages`. Confirm its GitHub Actions deployment and the full old-app redirect path after changes.
 
 DNS and domain email settings are managed separately. Routine website updates must not change MX, SPF, other mail records or unrelated DNS settings.

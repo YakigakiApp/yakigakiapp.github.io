@@ -9,6 +9,9 @@
 <meta name="description" content="Google マップから書き出したタイムライン JSON を、移動手段ごとに色分けした地図の再生アニメーションで振り返るツール。旅行だけを抜き出して見たり、画像や動画で保存したりできます。選んだファイルの中身は端末の中だけで処理され、外部に送信されません。" />
 <meta name="theme-color" content="#fbfaf8" />
 <link rel="canonical" href="https://path-biz.com/timeline-visualizer/" />
+<link rel="alternate" hreflang="ja" href="https://path-biz.com/timeline-visualizer/" />
+<link rel="alternate" hreflang="en" href="https://path-biz.com/timeline-visualizer/en/" />
+<link rel="alternate" hreflang="x-default" href="https://path-biz.com/timeline-visualizer/en/" />
 <meta property="og:url" content="https://path-biz.com/timeline-visualizer/" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="PATH" />
@@ -19,7 +22,9 @@
 <meta name="twitter:title" content="Timeline Visualizer｜Google マップの移動履歴を地図で可視化" />
 <meta name="twitter:description" content="Google マップのタイムラインを色分けした地図の再生で振り返り、画像や動画で保存できる、端末内処理のWebツール。" />
 <!-- 上の title / description / og:* は JS 未実行時の初期表示 (ja)。
-     applyLang() が起動時に、選ばれた言語のものへ書き換える。 -->
+     applyLang() が起動時に、選ばれた言語のものへ書き換える。
+     英語ページ en/index.html は、このファイルから scripts/build-timeline-en.mjs で作る。
+     ここを直したら、必ず作り直して一緒にコミットする。 -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317191d'/%3E%3Cpath d='M4 10.5 12 7.5 20 10.5 28 7.5v14L20 24.5 12 21.5 4 24.5z' fill='%23fff'/%3E%3Cpath d='M12 7.5v14M20 10.5v14' stroke='%2317191d' stroke-width='1.4'/%3E%3C/svg%3E" />
 <!-- MapLibre は vendor/ に置いて自前で配信する。CDN から読むと、そこが落ちた
      日に地図が一切描けずツールごと死ぬ。ファイルは npm の配布物そのままで、
@@ -1035,6 +1040,7 @@
     <a href="/">PATH</a>
     <a href="/passage/">Passage</a>
     <a href="/ratiofit/">RatioFit</a>
+    <a href="en/" lang="en" hreflang="en">English</a>
     <a href="https://sites.google.com/view/passage-app-privacypolicy" target="_blank" rel="noopener" data-i18n="footer.privacy">プライバシーポリシー</a>
   <nav class="policy-links" aria-label="Privacy and legal"><a href="/privacy/">プライバシー情報 / Privacy</a><a href="/legal/">特定商取引法に基づく表記 / Legal</a></nav></footer>
 </div>
@@ -1288,17 +1294,17 @@ const I18N = {
 
   en: {
     "about.title": "What Timeline Visualizer does",
-    "about.description": "Load a Timeline JSON file exported from Google Maps to visualize your location history on a map. Pick a period and your routes play back, colour-coded by walking, train, car, plane and other transport modes. You can hide everyday travel and look back on your trips alone. Review travel distance and time, and save the result as an image or a video. This tool does not record new locations.",
-    "meta.title": "Timeline Visualizer — Draw your Google Maps Timeline on a map",
-    "meta.description": "Relive the Timeline JSON exported from Google Maps as an animated map colour-coded by transport mode. Look back on just your trips, and save an image or a video. The file you select is processed entirely on your device and never sent anywhere.",
+    "about.description": "Load a Timeline JSON file exported from Google Maps to visualize your location history on a map. Pick a period and your routes play back, color-coded by walking, train, car, plane and other transport modes. You can hide everyday travel and look back on your trips alone. Review travel distance and time, and save the result as an image or a video. This tool does not record new locations.",
+    "meta.title": "Timeline Visualizer — Replay your Google Maps Timeline on a map",
+    "meta.description": "Turn the Timeline file you exported from Google Maps into an animated map, color-coded by transport mode. Look back on just your trips, and save an image or a video. The file you select is processed entirely on your device and never sent anywhere.",
     "meta.ogTitle": "Timeline Visualizer",
-    "meta.ogDescription": "Relive your Google Maps Timeline as a map colour-coded by transport mode. The file you select never leaves your device.",
+    "meta.ogDescription": "Relive your Google Maps Timeline as a map color-coded by transport mode. The file you select never leaves your device.",
     "map.unsupported": "This browser cannot use the WebGL required to display the map. You can still read the instructions and export steps.",
-    "map.loadFailed": "The map could not be initialised. Please reload the page and try again. You can still read the instructions and export steps.",
+    "map.loadFailed": "The map could not be initialized. Please reload the page and try again. You can still read the instructions and export steps.",
 
     "promo.alt": "Passage: Mapping Your Moments — Capture Every Move, Memory",
 
-    "masthead.sub": "Draw your Google Maps Timeline on a map",
+    "masthead.sub": "Replay your Google Maps Timeline on a map",
     "lang.toggleAria": "Display language",
 
     "start.lead": "Just choose your Google Maps Timeline file. Your journeys play across the map in about 30 seconds to a minute.",
@@ -1387,7 +1393,7 @@ const I18N = {
     "player.scale.500000": "1:500,000",
     "player.scale.1000000": "1:1,000,000",
     "player.scale.5000000": "1:5,000,000",
-    "player.hint": "With Auto speed, the map moves in a little and keeps the current position centred. If you choose a speed, the zoom adapts to how fast and how far each stretch goes. With fixed zoom, it stays the same throughout. Moving the map during playback always stops following.",
+    "player.hint": "With Auto speed, the map moves in a little and keeps the current position centered. If you choose a speed, the zoom adapts to how fast and how far each stretch goes. With fixed zoom, it stays the same throughout. Moving the map during playback always stops following.",
 
     "settings.h": "Playback and display settings",
     "options.smooth": "Smooth the line between points",
@@ -1420,7 +1426,7 @@ const I18N = {
     "demo.own": "Choose your own file",
     "demo.stats": "Made-up demo data",
     "hide.label": "Hide the area around home",
-    "hide.hint": "No lines are drawn inside a circle, about 5 km in radius, that contains your current home. The same goes for saved images and videos. Your home is not necessarily at its centre. Former homes are not hidden.",
+    "hide.hint": "No lines are drawn inside a circle, about 5 km in radius, that contains your current home. The same goes for saved images and videos. Your home is not necessarily at its center. Former homes are not hidden.",
     "hide.none": "We couldn't tell where your home is, so nothing is hidden yet. Use the underlined button to pick it.",
     "map.night": "Dark map",
     "video.save": "Save video",
@@ -2073,6 +2079,9 @@ const LOCALES = {
 };
 /** どれとも判定できなかったときの言語 (日本語圏向けに作った道具なので ja) */
 const FALLBACK_LANG = "ja";
+/** このファイル自体が書かれている言語。en/index.html だけが "en" で、ほかの言語はすべて
+ *  日本語のページが受け持つ。applyDocumentLang() が lang を書き換える前に読んでおく。 */
+const PAGE_LANG = document.documentElement.lang === "en" ? "en" : FALLBACK_LANG;
 
 /**
  * 言語タグ ("ko-KR", "zh-TW", "ja-JP-u-ca-japanese" など) を、対応している
@@ -2112,17 +2121,18 @@ function detectLangFromDevice() {
   return "en";
 }
 
-/** ?lang= → localStorage (前回の手動選択) → ja（正規URLの初期言語） */
+/** ?lang= → (英語ページなら en) → localStorage (前回の手動選択) → ja（正規URLの初期言語） */
 function resolveInitialLang() {
   try {
     // ?lang=zh-hant のような大文字小文字の違いも matchLang が吸収する
     const qp = matchLang(new URLSearchParams(location.search).get("lang"));
     if (qp) return qp;
+    if (PAGE_LANG === "en") return "en"; // 日本語のページで覚えた言語に引きずられない
     const stored = matchLang(localStorage.getItem(LANG_STORAGE_KEY));
     if (stored) return stored;
     return FALLBACK_LANG; // Keep the canonical URL consistent with the Japanese source HTML.
   } catch (e) {
-    return FALLBACK_LANG; // localStorage / URL が使えない環境向けの最後の砦
+    return PAGE_LANG; // localStorage / URL が使えない環境向けの最後の砦
   }
 }
 
@@ -2147,6 +2157,27 @@ function t(key, params) {
   return str;
 }
 
+/** 英語ページは、開いただけでは言語を覚えない (日本語のページまで英語に変わってしまう) */
+let rememberLang = PAGE_LANG !== "en";
+function saveLang(lang) {
+  try { localStorage.setItem(LANG_STORAGE_KEY, lang); return true; } catch (e) { return false; /* 保存できない環境もある */ }
+}
+
+/**
+ * 一覧で言語が選ばれたとき。英語は en/、ほかの言語は日本語のページと、受け持ちの
+ * ページへ移る。ただしファイルや見本を開いている間 (keep) は、読み込んだものが
+ * 消えないように、移らずその場で切り替える。移るときだけ true を返す。
+ */
+function moveToLangPage(lang, keep) {
+  rememberLang = true;
+  if (keep || (lang === "en") === (PAGE_LANG === "en")) return false;
+  const saved = saveLang(lang);
+  const langSelect = document.getElementById("lang");
+  if (langSelect) langSelect.value = LANG; // 「戻る」で帰ってきたとき、表示と食い違わせない
+  location.href = (PAGE_LANG === "en" ? "../" : "en/") + (saved ? "" : "?lang=" + lang);
+  return true;
+}
+
 /**
  * 言語を切り替え、既に描画済みの内容もすべて今の言語で再描画する。
  * data-i18n 系の一括書き換えに加えて、状態表示・統計・凡例・書き出し
@@ -2158,7 +2189,7 @@ function applyDocumentLang(lang) {
   if (!LANGS.includes(lang)) lang = FALLBACK_LANG;
   LANG = lang;
   LOCALE = LOCALES[lang];
-  try { localStorage.setItem(LANG_STORAGE_KEY, lang); } catch (e) { /* 保存できない環境もある */ }
+  if (rememberLang) saveLang(lang);
 
   document.documentElement.lang = lang;
   document.title = t("meta.title");
@@ -2940,7 +2971,10 @@ function showMapUnavailable(messageKey) {
     mapWrap.appendChild(message);
   }
   const langSelect = document.getElementById("lang");
-  if (langSelect) langSelect.addEventListener("change", (e) => applyDocumentLang(e.target.value));
+  if (langSelect) langSelect.addEventListener("change", (e) => {
+    const lang = e.target.value;
+    if (!moveToLangPage(lang, false)) applyDocumentLang(lang);
+  });
   applyDocumentLang(LANG);
 }
 
@@ -3998,7 +4032,10 @@ const noteEl = $("note"), onlyEl = $("only-trips"), fixHomeBtn = $("fix-home");
 const mainEl = $("main"), startEl = $("start"), viewInfoEl = $("view-info");
 const zoomAutoEl = $("zoom-auto"), zoomFixedEl = $("zoom-fixed"), scaleEl = $("scale");
 
-$("lang").addEventListener("change", (e) => applyLang(e.target.value));
+$("lang").addEventListener("change", (e) => {
+  const lang = e.target.value;
+  if (!moveToLangPage(lang, state.tracks.length > 0)) applyLang(lang);
+});
 
 function setStatus(msg, isError) {
   statusEl.textContent = msg || "";
