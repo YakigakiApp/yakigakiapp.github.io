@@ -7,17 +7,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="stylesheet" href="/path/flight-transition.css" />
 <script src="/path/flight-transition.js"></script>
-<title>Flight Log Visualizer｜myFlightradar24 のフライト記録を地図の動画に</title>
-<meta name="description" content="myFlightradar24 から書き出した CSV を選ぶだけで、これまでのフライトが地図の上に流れるツール。発着空港と飛行距離つきで、画像や動画で保存できます。選んだファイルの中身は端末の中だけで処理され、外部に送信されません。" />
+<title>Flight Log Visualizer｜フライト記録を地図の動画に</title>
+<meta name="description" content="myFlightradar24、Flighty、OpenFlights から書き出した CSV を選ぶだけで、これまでのフライトが地図の上に流れるツール。発着空港と飛行距離つきで、画像や動画で保存できます。選んだファイルの中身は端末の中だけで処理され、外部に送信されません。" />
 <meta name="theme-color" content="#fbfaf8" />
 <meta property="og:url" content="https://path-biz.com/flight-log-visualizer/" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="PATH" />
-<meta property="og:title" content="Flight Log Visualizer｜myFlightradar24 のフライト記録を地図の動画に" />
+<meta property="og:title" content="Flight Log Visualizer｜フライト記録を地図の動画に" />
 <meta property="og:description" content="フライト記録の CSV を選ぶだけで、空の旅が地図の動画に。選んだファイルの中身は端末の外に出ません。" />
 <meta property="og:locale" content="ja_JP" />
 <meta name="twitter:card" content="summary" />
-<meta name="twitter:title" content="Flight Log Visualizer｜myFlightradar24 のフライト記録を地図の動画に" />
+<meta name="twitter:title" content="Flight Log Visualizer｜フライト記録を地図の動画に" />
 <meta name="twitter:description" content="フライト記録の CSV を選ぶだけで、空の旅が地図の動画に。選んだファイルの中身は端末の外に出ません。" />
 <!-- 上の title / description / og:* は JS 未実行時の初期表示 (ja)。
      applyLang() が起動時に、選ばれた言語のものへ書き換える。
@@ -694,6 +694,7 @@
   .editor-when { font-size: 11px; color: var(--ink-2); margin-bottom: 8px; }
   .editor select { font-size: 12px; }
   .airport-tags { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  [data-i18n-html^="howto."] + [data-i18n-html^="howto."] { margin-top: 6px; }
   /* フライトには自宅も日常の移動も無く、手段は飛行機だけ。関係のない操作は出さない */
   .only, #hide-hint, #legend-section, #edit-fold, [data-pick="7"], [data-pick="30"], .check:has(#despike) { display: none !important; }
 
@@ -785,7 +786,7 @@
 
   <section id="start">
     <h2 data-i18n="file.h">別のファイルを開く</h2>
-    <p class="lead" data-i18n="start.lead">myFlightradar24 の CSV を選ぶだけ。これまでのフライトが、地図の上を 30 秒から 1 分ほどで流れます。</p>
+    <p class="lead" data-i18n="start.lead">フライト記録の CSV を選ぶだけ。これまでのフライトが、地図の上を 30 秒から 1 分ほどで流れます。</p>
     <!-- ほかのアプリの中で開いていて、保存ができないときだけ出す -->
     <div id="away-early" hidden>
       <p id="away-early-text"></p>
@@ -793,13 +794,15 @@
     </div>
     <button id="drop" type="button">
       <strong data-i18n="drop.title">ファイルを選ぶ</strong>
-      <span data-i18n="drop.sub">myFlightradar24 の CSV（ドロップもできます）</span>
+      <span data-i18n="drop.sub">myFlightradar24・Flighty・OpenFlights の CSV</span>
     </button>
     <input type="file" id="file" accept=".csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain,application/octet-stream" />
     <div id="status" role="status"></div>
     <details class="howto" id="howto" open>
       <summary data-i18n="howto.summary">CSV の書き出し方</summary>
-      <p data-i18n-html="howto.flights.html">アプリではなく、ブラウザで <b>myFlightradar24 のサイト</b>にログイン →&nbsp;Settings →&nbsp;Export →&nbsp;<b>Download CSV</b></p>
+      <p data-i18n-html="howto.fr24.html"><b>myFlightradar24</b>：アプリではなく、ブラウザでサイトにログイン →&nbsp;Settings →&nbsp;Export →&nbsp;<b>Download CSV</b></p>
+      <p data-i18n-html="howto.flighty.html"><b>Flighty</b>：アプリの Settings にある <b>Export Your Flights</b>（または Export →&nbsp;Export Flights）</p>
+      <p data-i18n-html="howto.openflights.html"><b>OpenFlights</b>：ブラウザでサイトにログイン →&nbsp;Settings →&nbsp;<b>Backup to CSV</b></p>
       <p class="note" data-i18n="howto.note">メニューの名前は、時期によって少し違うことがあります。</p>
     </details>
     <div class="privacy">
@@ -807,7 +810,7 @@
     </div>
     <details class="howto">
       <summary data-i18n="about.title">Flight Log Visualizerでできること</summary>
-      <p data-i18n="about.description">myFlightradar24 から書き出したフライト記録 (CSV) を読み込み、空の旅を地図で振り返るWebツールです。飛んだ順に線が延び、発着空港と飛行距離が増えていきます。画像や動画で保存できます。Flightradar24 とは関係のない、個人が作った非公式のツールです。</p>
+      <p data-i18n="about.description">フライト記録のアプリから書き出した CSV を読み込み、空の旅を地図で振り返るWebツールです。myFlightradar24、Flighty、OpenFlights に対応しています。飛んだ順に線が延び、発着空港と飛行距離が増えていきます。画像や動画で保存できます。どのアプリとも関係のない、個人が作った非公式のツールです。</p>
     </details>
   </section>
 
@@ -1038,19 +1041,22 @@
 
 const I18N = {
   ja: {
-    "howto.flights.html": "アプリではなく、ブラウザで <b>myFlightradar24 のサイト</b>にログイン →&nbsp;Settings →&nbsp;Export →&nbsp;<b>Download CSV</b>",
+    "howto.fr24.html": "<b>myFlightradar24</b>：アプリではなく、ブラウザでサイトにログイン →&nbsp;Settings →&nbsp;Export →&nbsp;<b>Download CSV</b>",
+    "howto.flighty.html": "<b>Flighty</b>：アプリの Settings にある <b>Export Your Flights</b>（または Export →&nbsp;Export Flights）",
+    "howto.openflights.html": "<b>OpenFlights</b>：ブラウザでサイトにログイン →&nbsp;Settings →&nbsp;<b>Backup to CSV</b>",
     "flights.n": "{n}便",
     "flights.nOne": "{n}便",
     "flights.airports": "{n}空港",
     "flights.airportsOne": "{n}空港",
     "flights.skipped": "読めなかった {n} 行は除いています",
     "flights.unknown": "位置が分からない空港があるため、{n}便は除いています（{codes}）",
-    "err.timeline": "これは Google マップのタイムラインのようです（{size}）。このページでは myFlightradar24 の CSV を選んでください。",
+    "flights.canceled": "欠航した {n}便は除いています",
+    "err.timeline": "これは Google マップのタイムラインのようです（{size}）。このページでは、myFlightradar24、Flighty、OpenFlights の CSV を選んでください。",
 
     "about.title": "Flight Log Visualizerでできること",
-    "about.description": "myFlightradar24 から書き出したフライト記録 (CSV) を読み込み、空の旅を地図で振り返るWebツールです。飛んだ順に線が延び、発着空港と飛行距離が増えていきます。画像や動画で保存できます。Flightradar24 とは関係のない、個人が作った非公式のツールです。",
-    "meta.title": "Flight Log Visualizer｜myFlightradar24 のフライト記録を地図の動画に",
-    "meta.description": "myFlightradar24 から書き出した CSV を選ぶだけで、これまでのフライトが地図の上に流れるツール。発着空港と飛行距離つきで、画像や動画で保存できます。選んだファイルの中身は端末の中だけで処理され、外部に送信されません。",
+    "about.description": "フライト記録のアプリから書き出した CSV を読み込み、空の旅を地図で振り返るWebツールです。myFlightradar24、Flighty、OpenFlights に対応しています。飛んだ順に線が延び、発着空港と飛行距離が増えていきます。画像や動画で保存できます。どのアプリとも関係のない、個人が作った非公式のツールです。",
+    "meta.title": "Flight Log Visualizer｜フライト記録を地図の動画に",
+    "meta.description": "myFlightradar24、Flighty、OpenFlights から書き出した CSV を選ぶだけで、これまでのフライトが地図の上に流れるツール。発着空港と飛行距離つきで、画像や動画で保存できます。選んだファイルの中身は端末の中だけで処理され、外部に送信されません。",
     "meta.ogTitle": "Flight Log Visualizer",
     "meta.ogDescription": "フライト記録の CSV を選ぶだけで、空の旅が地図の動画に。選んだファイルの中身は端末の外に出ません。",
     "map.unsupported": "このブラウザでは地図の表示に必要なWebGLを利用できません。説明と書き出し手順は引き続きご覧いただけます。",
@@ -1061,10 +1067,10 @@ const I18N = {
     "masthead.sub": "フライトの記録を地図で描く",
     "lang.toggleAria": "表示言語",
 
-    "start.lead": "myFlightradar24 の CSV を選ぶだけ。これまでのフライトが、地図の上を 30 秒から 1 分ほどで流れます。",
+    "start.lead": "フライト記録の CSV を選ぶだけ。これまでのフライトが、地図の上を 30 秒から 1 分ほどで流れます。",
     "file.h": "別のファイルを開く",
     "drop.title": "ファイルを選ぶ",
-    "drop.sub": "myFlightradar24 の CSV（ドロップもできます）",
+    "drop.sub": "myFlightradar24・Flighty・OpenFlights の CSV",
 
     "privacy.html": "選んだファイルの中身は、読み込みから地図への描画、画像や動画の作成まで、<b>すべてお使いの端末の中だけ</b>で処理されます。外部に送信されることも、保存されることもありません。",
 
@@ -1217,7 +1223,7 @@ const I18N = {
     "status.despiked": "飛び値 {n} 点を除去 ({pct}%)",
     "status.unknownTypes": "判別できない移動手段 {n} 種 ({sample})",
 
-    "err.badJson": "このファイルは読めませんでした（{size}）。myFlightradar24 から書き出した CSV を選んでください。",
+    "err.badJson": "このファイルは読めませんでした（{size}）。myFlightradar24、Flighty、OpenFlights のどれかから書き出した CSV を、そのまま選んでください。",
     "err.empty": "ファイルの中身が空です（{size}）。CSV をもう一度書き出してください。",
     "err.cut": "ファイルが途中で切れています（{size}）。保存やコピーが終わってから選び直すか、もう一度書き出してください。",
     "err.notOpened": "ファイルを開けませんでした（{size}）。端末の中に保存し直してから、もう一度選んでください。",
@@ -1250,19 +1256,22 @@ const I18N = {
   },
 
   en: {
-    "howto.flights.html": "In a browser, not the app: sign in to the <b>myFlightradar24 website</b> →&nbsp;Settings →&nbsp;Export →&nbsp;<b>Download CSV</b>",
+    "howto.fr24.html": "<b>myFlightradar24</b>: in a browser, not the app, sign in to the website →&nbsp;Settings →&nbsp;Export →&nbsp;<b>Download CSV</b>",
+    "howto.flighty.html": "<b>Flighty</b>: in the app, Settings →&nbsp;<b>Export Your Flights</b> (or Export →&nbsp;Export Flights)",
+    "howto.openflights.html": "<b>OpenFlights</b>: in a browser, sign in to the website →&nbsp;Settings →&nbsp;<b>Backup to CSV</b>",
     "flights.n": "{n} flights",
     "flights.nOne": "{n} flight",
     "flights.airports": "{n} airports",
     "flights.airportsOne": "{n} airport",
     "flights.skipped": "Unreadable rows left out: {n}",
     "flights.unknown": "Flights left out because the airport location is unknown: {n} ({codes})",
-    "err.timeline": "This looks like a Google Maps Timeline file ({size}). On this page, choose a CSV from myFlightradar24.",
+    "flights.canceled": "Canceled flights left out: {n}",
+    "err.timeline": "This looks like a Google Maps Timeline file ({size}). On this page, choose a CSV from myFlightradar24, Flighty or OpenFlights.",
 
     "about.title": "What Flight Log Visualizer does",
-    "about.description": "Load the flight log (CSV) you exported from myFlightradar24 and look back on your flights on a map. Lines grow in the order you flew, with departure and arrival airports and a running distance. Save the result as an image or a video. This is an unofficial tool made by an individual and is not affiliated with Flightradar24.",
-    "meta.title": "Flight Log Visualizer — Turn your myFlightradar24 log into a map video",
-    "meta.description": "Choose the CSV you exported from myFlightradar24 and watch your flights play across the map, with airports and distance flown. Save an image or a video. The file you select is processed entirely on your device and never uploaded.",
+    "about.description": "Load the CSV you exported from your flight log app and look back on your flights on a map. Works with myFlightradar24, Flighty and OpenFlights. Lines grow in the order you flew, with departure and arrival airports and a running distance. Save the result as an image or a video. This is an unofficial tool made by an individual and is not affiliated with any of these services.",
+    "meta.title": "Flight Log Visualizer — Turn your flight log into a map video",
+    "meta.description": "Choose the CSV you exported from myFlightradar24, Flighty or OpenFlights and watch your flights play across the map, with airports and distance flown. Save an image or a video. The file you select is processed entirely on your device and never uploaded.",
     "meta.ogTitle": "Flight Log Visualizer",
     "meta.ogDescription": "Choose your flight log CSV and turn your flights into a map video. The file you select never leaves your device.",
     "map.unsupported": "This browser cannot use the WebGL required to display the map. You can still read the instructions and export steps.",
@@ -1273,10 +1282,10 @@ const I18N = {
     "masthead.sub": "Replay your flight log on a map",
     "lang.toggleAria": "Display language",
 
-    "start.lead": "Just choose your myFlightradar24 CSV. Your flights play across the map in about 30 seconds to a minute.",
+    "start.lead": "Just choose your flight log CSV. Your flights play across the map in about 30 seconds to a minute.",
     "file.h": "Open another file",
     "drop.title": "Choose a file",
-    "drop.sub": "A CSV from myFlightradar24 (you can also drop it here)",
+    "drop.sub": "A CSV from myFlightradar24, Flighty or OpenFlights",
 
     "privacy.html": "Loading the file, drawing the map, making images and videos: the contents of your file are processed <b>entirely on your own device</b>. They are never sent out or stored elsewhere.",
 
@@ -1431,7 +1440,7 @@ const I18N = {
     "status.despiked": "Removed {n} outlier point(s) ({pct}%)",
     "status.unknownTypes": "{n} unrecognized transport type(s) ({sample})",
 
-    "err.badJson": "Couldn't read this file ({size}). Choose the CSV you exported from myFlightradar24.",
+    "err.badJson": "Couldn't read this file ({size}). Choose a CSV exported from myFlightradar24, Flighty or OpenFlights, without changing it.",
     "err.empty": "This file is empty ({size}). Export your CSV again.",
     "err.cut": "This file is cut off partway ({size}). Wait until it has finished saving or copying and choose it again, or export it again.",
     "err.notOpened": "Couldn't open this file ({size}). Save it to your device, then choose it again.",
@@ -1464,19 +1473,22 @@ const I18N = {
   },
 
   ko: {
-    "howto.flights.html": "앱이 아니라 브라우저에서 <b>myFlightradar24 사이트</b>에 로그인 →&nbsp;Settings →&nbsp;Export →&nbsp;<b>Download CSV</b>",
+    "howto.fr24.html": "<b>myFlightradar24</b>: 앱이 아니라 브라우저에서 사이트에 로그인 →&nbsp;Settings →&nbsp;Export →&nbsp;<b>Download CSV</b>",
+    "howto.flighty.html": "<b>Flighty</b>: 앱의 Settings →&nbsp;<b>Export Your Flights</b> (또는 Export →&nbsp;Export Flights)",
+    "howto.openflights.html": "<b>OpenFlights</b>: 브라우저에서 사이트에 로그인 →&nbsp;Settings →&nbsp;<b>Backup to CSV</b>",
     "flights.n": "비행 {n}편",
     "flights.nOne": "비행 {n}편",
     "flights.airports": "공항 {n}곳",
     "flights.airportsOne": "공항 {n}곳",
     "flights.skipped": "읽을 수 없는 {n}행은 제외했습니다",
     "flights.unknown": "위치를 알 수 없는 공항이 있어 {n}편을 제외했습니다 ({codes})",
-    "err.timeline": "Google 지도 타임라인 파일인 것 같습니다({size}). 이 페이지에서는 myFlightradar24의 CSV를 선택해 주세요.",
+    "flights.canceled": "결항된 {n}편은 제외했습니다",
+    "err.timeline": "Google 지도 타임라인 파일인 것 같습니다({size}). 이 페이지에서는 myFlightradar24, Flighty, OpenFlights의 CSV를 선택해 주세요.",
 
     "about.title": "Flight Log Visualizer로 할 수 있는 일",
-    "about.description": "myFlightradar24에서 내보낸 비행 기록(CSV)을 불러와 하늘 여행을 지도에서 돌아보는 웹 도구입니다. 비행한 순서대로 선이 이어지고, 출발·도착 공항과 비행 거리가 표시됩니다. 이미지나 동영상으로 저장할 수 있습니다. Flightradar24와 관계없는, 개인이 만든 비공식 도구입니다.",
-    "meta.title": "Flight Log Visualizer — myFlightradar24 비행 기록을 지도 동영상으로",
-    "meta.description": "myFlightradar24에서 내보낸 CSV를 선택하면 지금까지의 비행이 지도 위에 펼쳐집니다. 공항과 비행 거리도 함께 표시되며, 이미지나 동영상으로 저장할 수 있습니다. 선택한 파일은 기기 안에서만 처리되며 외부로 전송되지 않습니다.",
+    "about.description": "비행 기록 앱에서 내보낸 CSV를 불러와 하늘 여행을 지도에서 돌아보는 웹 도구입니다. myFlightradar24, Flighty, OpenFlights를 지원합니다. 비행한 순서대로 선이 이어지고, 출발·도착 공항과 비행 거리가 표시됩니다. 이미지나 동영상으로 저장할 수 있습니다. 어떤 서비스와도 관계없는, 개인이 만든 비공식 도구입니다.",
+    "meta.title": "Flight Log Visualizer — 비행 기록을 지도 동영상으로",
+    "meta.description": "myFlightradar24, Flighty, OpenFlights에서 내보낸 CSV를 선택하면 지금까지의 비행이 지도 위에 펼쳐집니다. 공항과 비행 거리도 함께 표시되며, 이미지나 동영상으로 저장할 수 있습니다. 선택한 파일은 기기 안에서만 처리되며 외부로 전송되지 않습니다.",
     "meta.ogTitle": "Flight Log Visualizer",
     "meta.ogDescription": "비행 기록 CSV만 선택하면 하늘 여행이 지도 동영상이 됩니다. 선택한 파일은 기기 밖으로 나가지 않습니다.",
     "map.unsupported": "이 브라우저에서는 지도 표시에 필요한 WebGL을 사용할 수 없습니다. 안내와 내보내기 방법은 계속 확인할 수 있습니다.",
@@ -1487,10 +1499,10 @@ const I18N = {
     "masthead.sub": "비행 기록을 지도에 그립니다",
     "lang.toggleAria": "표시 언어",
 
-    "start.lead": "myFlightradar24의 CSV만 선택하세요. 지금까지의 비행이 30초에서 1분 정도로 지도 위에 펼쳐집니다.",
+    "start.lead": "비행 기록 CSV만 선택하세요. 지금까지의 비행이 30초에서 1분 정도로 지도 위에 펼쳐집니다.",
     "file.h": "다른 파일 열기",
     "drop.title": "파일 선택",
-    "drop.sub": "myFlightradar24 CSV (여기에 놓아도 됩니다)",
+    "drop.sub": "myFlightradar24·Flighty·OpenFlights CSV",
 
     "privacy.html": "선택한 파일의 내용은 불러오기부터 지도에 그리기, 이미지와 동영상 만들기까지 <b>모두 사용 중인 기기 안에서만</b> 처리됩니다. 외부로 전송되거나 저장되는 일은 없습니다.",
 
@@ -1647,7 +1659,7 @@ const I18N = {
     "status.despiked": "튀는 값 {n}점 제거 ({pct}%)",
     "status.unknownTypes": "알 수 없는 이동 수단 {n}종 ({sample})",
 
-    "err.badJson": "이 파일을 읽을 수 없습니다({size}). myFlightradar24에서 내보낸 CSV를 선택해 주세요.",
+    "err.badJson": "이 파일을 읽을 수 없습니다({size}). myFlightradar24, Flighty, OpenFlights 중 하나에서 내보낸 CSV를 그대로 선택해 주세요.",
     "err.empty": "파일이 비어 있습니다({size}). CSV를 다시 내보내 주세요.",
     "err.cut": "파일이 중간에 끊겨 있습니다({size}). 저장이나 복사가 끝난 뒤 다시 선택하거나, 다시 내보내 주세요.",
     "err.notOpened": "파일을 열 수 없습니다({size}). 기기에 저장한 뒤 다시 선택해 주세요.",
@@ -1683,19 +1695,22 @@ const I18N = {
   // Google へアクセスできないため)。項目そのものは日英で実機確認した
   // 「位置情報とプライバシー / Location & Privacy」に合わせてある。
   "zh-Hans": {
-    "howto.flights.html": "请使用浏览器而不是应用：登录 <b>myFlightradar24 网站</b> →&nbsp;Settings →&nbsp;Export →&nbsp;<b>Download CSV</b>",
+    "howto.fr24.html": "<b>myFlightradar24</b>：请使用浏览器而不是应用，登录网站 →&nbsp;Settings →&nbsp;Export →&nbsp;<b>Download CSV</b>",
+    "howto.flighty.html": "<b>Flighty</b>：在应用的 Settings 中选择 <b>Export Your Flights</b>（或 Export →&nbsp;Export Flights）",
+    "howto.openflights.html": "<b>OpenFlights</b>：用浏览器登录网站 →&nbsp;Settings →&nbsp;<b>Backup to CSV</b>",
     "flights.n": "{n}次航班",
     "flights.nOne": "{n}次航班",
     "flights.airports": "{n}个机场",
     "flights.airportsOne": "{n}个机场",
     "flights.skipped": "已排除无法读取的 {n} 行",
     "flights.unknown": "因机场位置未知，已排除 {n} 次航班（{codes}）",
-    "err.timeline": "这似乎是 Google 地图的时间轴文件（{size}）。在本页面请选择 myFlightradar24 的 CSV。",
+    "flights.canceled": "已排除取消的 {n} 次航班",
+    "err.timeline": "这似乎是 Google 地图的时间轴文件（{size}）。在本页面请选择 myFlightradar24、Flighty 或 OpenFlights 的 CSV。",
 
     "about.title": "Flight Log Visualizer 的功能",
-    "about.description": "导入从 myFlightradar24 导出的飞行记录（CSV），在地图上回顾你的飞行。航线会按飞行顺序依次延伸，并显示出发和到达机场以及累计飞行距离。可保存为图片或视频。这是个人制作的非官方工具，与 Flightradar24 无关。",
-    "meta.title": "Flight Log Visualizer — 把 myFlightradar24 的飞行记录变成地图视频",
-    "meta.description": "只需选择从 myFlightradar24 导出的 CSV，你的飞行就会在地图上依次播放，并显示机场和飞行距离。可保存为图片或视频。所选文件仅在你的设备上处理，不会上传。",
+    "about.description": "导入从飞行记录应用导出的 CSV，在地图上回顾你的飞行。支持 myFlightradar24、Flighty 和 OpenFlights。航线会按飞行顺序依次延伸，并显示出发和到达机场以及累计飞行距离。可保存为图片或视频。这是个人制作的非官方工具，与上述服务均无关联。",
+    "meta.title": "Flight Log Visualizer — 把飞行记录变成地图视频",
+    "meta.description": "只需选择从 myFlightradar24、Flighty 或 OpenFlights 导出的 CSV，你的飞行就会在地图上依次播放，并显示机场和飞行距离。可保存为图片或视频。所选文件仅在你的设备上处理，不会上传。",
     "meta.ogTitle": "Flight Log Visualizer",
     "meta.ogDescription": "只需选择飞行记录 CSV，就能把空中旅程变成地图视频。所选文件不会离开你的设备。",
     "map.unsupported": "此浏览器无法使用显示地图所需的 WebGL。你仍可查看说明和导出步骤。",
@@ -1706,10 +1721,10 @@ const I18N = {
     "masthead.sub": "在地图上绘制你的飞行记录",
     "lang.toggleAria": "显示语言",
 
-    "start.lead": "只需选择 myFlightradar24 的 CSV，你的飞行就会在地图上用 30 秒到 1 分钟左右播放一遍。",
+    "start.lead": "只需选择飞行记录的 CSV，你的飞行就会在地图上用 30 秒到 1 分钟左右播放一遍。",
     "file.h": "打开其他文件",
     "drop.title": "选择文件",
-    "drop.sub": "myFlightradar24 的 CSV（也可以拖放到这里）",
+    "drop.sub": "myFlightradar24、Flighty、OpenFlights 的 CSV",
 
     "privacy.html": "从读取、绘制地图到制作图片和视频，所选文件的内容<b>全部只在你的设备上</b>处理。不会发送到外部，也不会被保存。",
 
@@ -1862,7 +1877,7 @@ const I18N = {
     "status.despiked": "已移除 {n} 个跳变点（{pct}%）",
     "status.unknownTypes": "无法识别的交通方式 {n} 种（{sample}）",
 
-    "err.badJson": "无法读取此文件（{size}）。请选择从 myFlightradar24 导出的 CSV。",
+    "err.badJson": "无法读取此文件（{size}）。请直接选择从 myFlightradar24、Flighty 或 OpenFlights 导出的 CSV。",
     "err.empty": "文件是空的（{size}）。请重新导出 CSV。",
     "err.cut": "文件不完整，中途被截断（{size}）。请等保存或复制完成后重新选择，或重新导出。",
     "err.notOpened": "无法打开文件（{size}）。请先将文件保存到设备中，再重新选择。",
@@ -1896,19 +1911,22 @@ const I18N = {
 
   // 繁体字 (台湾の言い回しに寄せた)。メニュー名は簡体字と同じく未確認。
   "zh-Hant": {
-    "howto.flights.html": "請使用瀏覽器而不是應用程式：登入 <b>myFlightradar24 網站</b> →&nbsp;Settings →&nbsp;Export →&nbsp;<b>Download CSV</b>",
+    "howto.fr24.html": "<b>myFlightradar24</b>：請使用瀏覽器而不是應用程式，登入網站 →&nbsp;Settings →&nbsp;Export →&nbsp;<b>Download CSV</b>",
+    "howto.flighty.html": "<b>Flighty</b>：在應用程式的 Settings 中選擇 <b>Export Your Flights</b>（或 Export →&nbsp;Export Flights）",
+    "howto.openflights.html": "<b>OpenFlights</b>：用瀏覽器登入網站 →&nbsp;Settings →&nbsp;<b>Backup to CSV</b>",
     "flights.n": "{n}次航班",
     "flights.nOne": "{n}次航班",
     "flights.airports": "{n}個機場",
     "flights.airportsOne": "{n}個機場",
     "flights.skipped": "已排除無法讀取的 {n} 列",
     "flights.unknown": "因機場位置不明，已排除 {n} 次航班（{codes}）",
-    "err.timeline": "這似乎是 Google 地圖的時間軸檔案（{size}）。在本頁面請選擇 myFlightradar24 的 CSV。",
+    "flights.canceled": "已排除取消的 {n} 次航班",
+    "err.timeline": "這似乎是 Google 地圖的時間軸檔案（{size}）。在本頁面請選擇 myFlightradar24、Flighty 或 OpenFlights 的 CSV。",
 
     "about.title": "Flight Log Visualizer 的功能",
-    "about.description": "匯入從 myFlightradar24 匯出的飛行紀錄（CSV），在地圖上回顧你的飛行。航線會依飛行順序延伸，並顯示出發與抵達機場以及累計飛行距離。可儲存為圖片或影片。這是個人製作的非官方工具，與 Flightradar24 無關。",
-    "meta.title": "Flight Log Visualizer — 把 myFlightradar24 的飛行紀錄變成地圖影片",
-    "meta.description": "只要選擇從 myFlightradar24 匯出的 CSV，你的飛行就會在地圖上依序播放，並顯示機場與飛行距離。可儲存為圖片或影片。所選檔案僅在你的裝置上處理，不會上傳。",
+    "about.description": "匯入從飛行紀錄應用程式匯出的 CSV，在地圖上回顧你的飛行。支援 myFlightradar24、Flighty 和 OpenFlights。航線會依飛行順序延伸，並顯示出發與抵達機場以及累計飛行距離。可儲存為圖片或影片。這是個人製作的非官方工具，與上述服務均無關聯。",
+    "meta.title": "Flight Log Visualizer — 把飛行紀錄變成地圖影片",
+    "meta.description": "只要選擇從 myFlightradar24、Flighty 或 OpenFlights 匯出的 CSV，你的飛行就會在地圖上依序播放，並顯示機場與飛行距離。可儲存為圖片或影片。所選檔案僅在你的裝置上處理，不會上傳。",
     "meta.ogTitle": "Flight Log Visualizer",
     "meta.ogDescription": "只要選擇飛行紀錄 CSV，就能把空中旅程變成地圖影片。所選檔案不會離開你的裝置。",
     "map.unsupported": "此瀏覽器無法使用顯示地圖所需的 WebGL。你仍可查看說明和匯出步驟。",
@@ -1919,10 +1937,10 @@ const I18N = {
     "masthead.sub": "在地圖上描繪你的飛行紀錄",
     "lang.toggleAria": "顯示語言",
 
-    "start.lead": "只要選擇 myFlightradar24 的 CSV，你的飛行就會在地圖上用 30 秒到 1 分鐘左右播放一遍。",
+    "start.lead": "只要選擇飛行紀錄的 CSV，你的飛行就會在地圖上用 30 秒到 1 分鐘左右播放一遍。",
     "file.h": "開啟其他檔案",
     "drop.title": "選擇檔案",
-    "drop.sub": "myFlightradar24 的 CSV（也可以拖放到這裡）",
+    "drop.sub": "myFlightradar24、Flighty、OpenFlights 的 CSV",
 
     "privacy.html": "從讀取、繪製地圖到製作圖片和影片，所選檔案的內容<b>全部只在你的裝置上</b>處理。不會傳送到外部，也不會被儲存。",
 
@@ -2075,7 +2093,7 @@ const I18N = {
     "status.despiked": "已移除 {n} 個跳動點（{pct}%）",
     "status.unknownTypes": "無法辨識的交通方式 {n} 種（{sample}）",
 
-    "err.badJson": "無法讀取此檔案（{size}）。請選擇從 myFlightradar24 匯出的 CSV。",
+    "err.badJson": "無法讀取此檔案（{size}）。請直接選擇從 myFlightradar24、Flighty 或 OpenFlights 匯出的 CSV。",
     "err.empty": "檔案是空的（{size}）。請重新匯出 CSV。",
     "err.cut": "檔案不完整，中途被截斷（{size}）。請等儲存或複製完成後重新選擇，或重新匯出。",
     "err.notOpened": "無法開啟檔案（{size}）。請先將檔案儲存到裝置中，再重新選擇。",
@@ -2425,7 +2443,10 @@ class UnreadableFile extends Error {
 }
 
 /* ============================================================
- * フライトの記録 (myFlightradar24 の CSV) → 同じ内部モデル
+ * フライトの記録 (CSV) → 同じ内部モデル
+ *
+ * myFlightradar24、Flighty、OpenFlights の書き出しを読む。どれのものかは、1 行目の
+ * 列の名前で見分ける。列の意味の違いは FLIGHT_LOGS が吸収し、その先は共通。
  *
  * 1 便を、空港から空港への大圏航路 1 本にする。CSV には空港の位置が無いので、
  * コードから表で引く。どこにも問い合わせないので、どの空港へ行ったかは
@@ -2434,27 +2455,48 @@ class UnreadableFile extends Error {
  * 時刻は、出発も到着もその空港の時計で書いてある。時差を直して世界時にすると、画面の
  * 日付が CSV と 1 日ずれることがあるので、書いてある数字のまま端末の時刻として扱う。
  * こうして作る start と end は、並べる順と日付のためだけのもの。飛んでいた時間は、
- * CSV の Duration を ms に持つ。
+ * ms に持つ。CSV に所要時間があればそれを、無ければ発着の時刻と空港の時差から出す。
  * ============================================================ */
 
-/** 空港の位置。表は airports.js にある (scripts/build-airports.mjs が作る) */
+/** 空港の位置と時差の地域。表は airports.js にある (scripts/build-airports.mjs が作る) */
 let airportSpots = null;
 function airportAt(code) {
   if (!airportSpots) {
     const DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     airportSpots = new Map();
-    // 1 空港は、コード、緯度 3 文字、経度 3 文字 (0.002° 刻みの 64 進数)
+    // 1 空港は、コード、緯度 3 文字、経度 3 文字 (0.002° 刻みの 64 進数)、時差の地域の番号 2 文字
     for (const [table, size] of [[AIRPORTS_IATA, 3], [AIRPORTS_ICAO, 4]]) {
-      const deg = (i) => [0, 1, 2].reduce((n, k) => n * 64 + DIGITS.indexOf(table[i + k]), 0) * 0.002;
-      for (let i = 0; i < table.length; i += size + 6) {
-        airportSpots.set(table.slice(i, i + size), { lat: deg(i + size) - 90, lng: deg(i + size + 3) - 180 });
+      const num = (i, length) => { let n = 0; for (let k = 0; k < length; k++) n = n * 64 + DIGITS.indexOf(table[i + k]); return n; };
+      for (let i = 0; i < table.length; i += size + 8) {
+        airportSpots.set(table.slice(i, i + size),
+          { lat: num(i + size, 3) * 0.002 - 90, lng: num(i + size + 3, 3) * 0.002 - 180, zone: AIRPORT_ZONES[num(i + size + 6, 2)] });
       }
     }
   }
   return airportSpots.get(code);
 }
 
-/** CSV を行と列に分ける。引用符の中の区切りと改行 (メモに入りうる) は、ただの文字として読む */
+/**
+ * コードしか書かれていない記録のために、定期便のある空港の街の名前と、ICAO コード → IATA コードの
+ * 対応を持つ: { cities, iata }
+ */
+let airportBook = null;
+function airportInfo() {
+  if (!airportBook) {
+    airportBook = { cities: new Map(), iata: new Map() };
+    for (const s of AIRPORT_CITIES.split("|")) { // コード 3 文字、ICAO 4 文字、街の名前
+      airportBook.cities.set(s.slice(0, 3), s.slice(7));
+      airportBook.iata.set(s.slice(3, 7), s.slice(0, 3));
+    }
+  }
+  return airportBook;
+}
+
+/**
+ * CSV を行と列に分ける。引用符の中の区切りと改行 (メモに入りうる) は、ただの文字として読む。
+ * 引用符は、欄の始めにあるものだけを囲みとみなす。OpenFlights は、メモの中の引用符を
+ * そのまま書き出すので、途中のものまで囲みの始まりとみなすと、次の行までつながってしまう
+ */
 function csvRows(text) {
   const rows = [];
   let row = [], cell = "", quoted = false;
@@ -2469,7 +2511,7 @@ function csvRows(text) {
     if (quoted) {
       if (c !== '"') cell += c;
       else if (text[i + 1] === '"') { cell += c; i++; } else quoted = false;
-    } else if (c === '"') quoted = true;
+    } else if (c === '"' && !cell.trim()) { cell = ""; quoted = true; }
     else if (c === ",") { row.push(cell.trim()); cell = ""; }
     else if (c === "\n") endRow();
     else cell += c;
@@ -2478,13 +2520,14 @@ function csvRows(text) {
   return rows;
 }
 
-/** フライトの記録なら、行と、列の名前 → 番号の対応を返す。違えば null */
+/** フライトの記録なら、どのアプリのものかと、行と、列の名前 → 番号の対応を返す。違えば null */
 function readFlightTable(text) {
   const first = text.replace(/^\uFEFF/, "").trimStart();
   if (!/^"?date"?\s*,/i.test(first)) return null;
   const rows = csvRows(first);
   const col = new Map(rows[0].map((name, i) => [name.toLowerCase(), i]));
-  return col.has("from") && col.has("to") ? { rows: rows.slice(1), col } : null;
+  const app = Object.keys(FLIGHT_LOGS).find((key) => FLIGHT_LOGS[key].columns.every((name) => col.has(name)));
+  return app ? { app, rows: rows.slice(1), col } : null;
 }
 
 const FLIGHT_HOUR = 3600000;
@@ -2497,38 +2540,134 @@ function clockMs(text) {
 }
 
 /**
+ * 日付 (と時刻) → { day: "YYYY-MM-DD", ms: その日の 0 時から。時刻が無ければ null }。
+ * 日付として読めなければ null。loose なら、OpenFlights が認める MM/DD/YYYY、DD.MM.YYYY、
+ * 年だけの書き方も読む
+ */
+function readDay(text, loose) {
+  const [, date, clock] = /^(\S+?)(?:[T ]+(\d{1,2}:\d{2}(?::\d{2})?))?$/.exec(text) || [];
+  let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(date), ymd = m && [m[1], m[2], m[3]];
+  if (!ymd && loose) {
+    if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(date))) ymd = [m[3], m[1], m[2]];
+    else if ((m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(date))) ymd = [m[3], m[2], m[1]];
+    else if (/^\d{4}$/.test(date)) ymd = [date, "1", "1"];
+  }
+  if (!ymd || !(ymd[1] >= 1 && ymd[1] <= 12 && ymd[2] >= 1 && ymd[2] <= 31)) return null;
+  return { day: ymd.map((v) => v.padStart(2, "0")).join("-"), ms: clockMs(clock) };
+}
+
+/** その地域の時計が、世界時より何 ms 進んでいるか。wall は、その時計の読みを世界時とみなした値 */
+const zoneClocks = new Map();
+function zoneOffset(zone, wall) {
+  if (!zoneClocks.has(zone)) {
+    let clock = null;
+    try {
+      clock = new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23",
+        year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" });
+    } catch { /* 古いブラウザーは、新しくできた地域の名前を知らない */ }
+    zoneClocks.set(zone, clock);
+  }
+  const clock = zoneClocks.get(zone);
+  if (!clock) return NaN;
+  const at = (utc) => {
+    const p = Object.fromEntries(clock.formatToParts(utc).map(({ type, value }) => [type, Number(value)]));
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - utc;
+  };
+  return at(wall - at(wall)); // 夏時間の変わり目をまたがないよう、一度直してから見る
+}
+
+/** 発着の時刻 (それぞれの空港の時計) → 飛んでいた時間。距離に見合わなければ、書き間違いとみて 0 */
+function flownMs(from, to, dep, arr) {
+  if (!dep || !arr || from.lat === undefined || to.lat === undefined) return 0;
+  const wall = ({ day, ms }) => Date.parse(`${day}T00:00:00Z`) + ms;
+  const a = wall(dep), b = wall(arr);
+  const ms = b - zoneOffset(to.zone, b) - (a - zoneOffset(from.zone, a));
+  const usual = (haversine(from, to) / 235) * 1000 + FLIGHT_HOUR / 2;
+  return ms > usual * 0.5 && ms < usual * 2 + FLIGHT_HOUR ? ms : 0;
+}
+
+/**
+ * 1 行の読み方。columns がすべてあれば、そのアプリの書き出しとみなす。
+ * read(cell) は { date, from, to, no, ms, dep, arr } を返す。dep と arr は、出発した日の
+ * 0 時から数えた ms (書かれていなければ null)。canceled なら飛んでいない
+ */
+const FLIGHT_LOGS = {
+  // https://my.flightradar24.com の Settings → Export
+  myflightradar24: {
+    columns: ["date", "from", "to", "flight number"],
+    read: (cell) => ({
+      date: readDay(cell("date")), from: readAirport(cell("from")), to: readAirport(cell("to")), no: cell("flight number"),
+      ms: clockMs(cell("duration")) || 0, dep: clockMs(cell("dep time")), arr: clockMs(cell("arr time")),
+    }),
+  },
+  // Flighty。時刻は YYYY-MM-DDTHH:MM で、それぞれの空港の時計。所要時間は書かれていない
+  flighty: {
+    columns: ["date", "from", "to", "airline", "flight"],
+    read: (cell) => {
+      const date = readDay(cell("date")), diverted = cell("diverted to"); // 行き先を変えた便は、実際に降りた空港まで
+      const from = readAirport(cell("from")), to = readAirport(diverted || cell("to"));
+      const time = (name) => { const at = readDay(cell(name)); return at && at.ms !== null ? at : null; };
+      const [dep, arr] = ["gate departure", "gate arrival"].map((name) => ({ plan: time(`${name} (scheduled)`), real: time(`${name} (actual)`) }));
+      if (diverted) arr.plan = null; // 予定の到着は、もとの行き先のもの
+      // 時刻を入れなかった便は、発着とも 00:00 で書き出される
+      const blank = [dep.plan || dep.real, arr.plan || arr.real].every((at) => !at || !at.ms);
+      const since = (at) => { // 遅れて日付が変わっても、出発した日から数える
+        const ms = !at || !date ? null : (Date.parse(at.day) - Date.parse(date.day)) + at.ms;
+        return ms === null || Math.abs(ms) > 3 * 24 * FLIGHT_HOUR ? null : ms;
+      };
+      return {
+        date, from, to, no: [cell("airline"), cell("flight")].join(""), canceled: /^(true|yes|1)$/i.test(cell("canceled")),
+        // 実際の時刻を先に見る。書き間違いらしければ、予定のほうで
+        ms: blank ? 0 : flownMs(from, to, dep.real, arr.real) || flownMs(from, to, dep.plan, arr.plan) || flownMs(from, to, dep.real || dep.plan, arr.real || arr.plan),
+        dep: blank ? null : since(dep.plan || dep.real), arr: blank ? null : since(arr.plan || arr.real),
+      };
+    },
+  },
+  // https://openflights.org/help/csv.php 。日付のあとに出発時刻が付くことがある。到着の時刻は無い
+  openflights: {
+    columns: ["date", "from", "to", "flight_number"],
+    read: (cell, row) => {
+      const date = readDay(cell("date"), true), clock = /^\d{1,3}:\d{2}(:\d{2})?$/;
+      // 航空会社の名前にカンマがあると、囲まずに書き出されて後ろの列がずれる。所要時間は形で探す
+      const length = clock.test(cell("duration")) ? cell("duration") : row.slice(5).find((v) => clock.test(v));
+      return {
+        date, from: readAirport(cell("from")), to: readAirport(cell("to")), no: cell("flight_number"),
+        ms: clockMs(length) || 0, dep: date && date.ms, arr: null,
+      };
+    },
+  },
+};
+
+/**
  * "New York / John F. Kennedy (JFK/KJFK)" の形から、街の名前とコードと位置を読む。
- * 名前の中にもかっこが入ることがある。3 文字の IATA が無い空港は、4 文字の ICAO で引く
+ * 名前の中にもかっこが入ることがある。3 文字の IATA が無い空港は、4 文字の ICAO で引く。
+ * コードだけのときは、街の名前も表から引く
  */
 function readAirport(text) {
   const [, iata, icao] = /\(([A-Z0-9]{3})?\s*\/\s*([A-Z0-9]{4})?\)$/.exec(text) || /^([A-Z0-9]{3})?([A-Z0-9]{4})?$/.exec(text) || [];
-  const code = [iata, icao].find((c) => c && airportAt(c)) || iata || icao;
-  const city = text.includes(" / ") ? text.split(" / ")[0].trim() : "";
+  const code = [iata, icao, airportInfo().iata.get(icao)].find((c) => c && airportAt(c)) || iata || icao;
+  const city = text.includes(" / ") ? text.split(" / ")[0].trim() : airportInfo().cities.get(code) || "";
   return { code, text, city, ...(code && airportAt(code)) };
 }
 
-function parseFlights({ rows, col }) {
-  const cell = (row, name) => row[col.get(name)] || "";
+function parseFlights({ app = "myflightradar24", rows, col }) {
   const unknown = new Set(); // 位置の分からない空港
-  let skipped = 0, lost = 0;
+  let skipped = 0, lost = 0, canceled = 0;
 
   const days = new Map(); // "YYYY-MM-DD" → その日の便
   for (const row of rows) {
-    const date = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(cell(row, "date"));
-    const [from, to] = ["from", "to"].map((name) => {
-      const airport = readAirport(cell(row, name));
-      if (airport.text && airport.lat === undefined) unknown.add(airport.code || airport.text.slice(0, 24));
-      return airport;
-    });
+    const read = FLIGHT_LOGS[app].read((name) => row[col.get(name)] || "", row);
+    const { date, from, to, no, ms } = read;
+    let { dep, arr } = read;
     if (!date || !from.text || !to.text) { skipped++; continue; }
+    if (read.canceled) { canceled++; continue; }
+    for (const airport of [from, to]) if (airport.lat === undefined) unknown.add(airport.code || airport.text.slice(0, 24));
     if (from.lat === undefined || to.lat === undefined) { lost++; continue; }
 
-    const ms = clockMs(cell(row, "duration")) || 0;
-    let dep = clockMs(cell(row, "dep time")), arr = clockMs(cell(row, "arr time"));
     if (!dep && !arr) dep = arr = null; // 時刻を入れなかった便は、両方 00:00 で書き出される
-    const day = [date[1], date[2].padStart(2, "0"), date[3].padStart(2, "0")].join("-");
+    const { day } = date;
     if (!days.has(day)) days.set(day, []);
-    days.get(day).push({ day, no: cell(row, "flight number"), from, to, ms, dep, arr });
+    days.get(day).push({ day, no, from, to, ms, dep, arr });
   }
 
   const flights = [];
@@ -2545,7 +2684,7 @@ function parseFlights({ rows, col }) {
     points: unwrapLngs(straightPoints(f.from, f.to, f.start, f.end)),
   }));
   const airports = new Map(flights.flatMap((f) => [f.from, f.to]).map((a) => [a.code, a]));
-  return { tracks, visits: [], moves: [], segments: [], unknownTypes: [], airports, skipped, lost, unknownAirports: [...unknown] };
+  return { tracks, visits: [], moves: [], segments: [], unknownTypes: [], airports, skipped, lost, canceled, unknownAirports: [...unknown] };
 }
 
 /**
@@ -4120,8 +4259,9 @@ async function readTimeline(file) {
 }
 
 /** 地図に出せなかった便があれば、その説明 */
-function lostFlights({ skipped, lost, unknownAirports }) {
+function lostFlights({ skipped, lost, canceled, unknownAirports }) {
   const count = (n) => n.toLocaleString(LOCALE), out = [];
+  if (canceled) out.push(t("flights.canceled", { n: count(canceled) }));
   if (lost) out.push(t("flights.unknown", { n: count(lost), codes: unknownAirports.slice(0, 5).join(", ") }));
   if (skipped) out.push(t("flights.skipped", { n: count(skipped) }));
   return out;
