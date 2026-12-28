@@ -1203,7 +1203,6 @@ const I18N = {
     "footer.privacy": "プライバシーポリシー",
 
     "status.loading": "読み込み中… ({mb} MB)",
-    "status.parsing": "解析中… ({mb} MB)",
     "status.building": "経路を構築中…",
     "status.loaded": "{n} 件の経路 ({from} 〜 {to})",
     "status.tracksPoints": "{tracks} 件の経路 / {points} 点",
@@ -1212,8 +1211,12 @@ const I18N = {
     "status.despiked": "飛び値 {n} 点を除去 ({pct}%)",
     "status.unknownTypes": "判別できない移動手段 {n} 種 ({sample})",
 
-    "err.badJson": "このファイルは読めませんでした。書き出した location-history.json を選んでください。",
-    "err.noSegments": "タイムラインの記録が見つかりません。スマホから書き出した location-history.json を選んでください。",
+    "err.badJson": "このファイルは読めませんでした（{size}）。タイムラインのファイルではないか、中身が壊れています。書き出した location-history.json を選んでください。",
+    "err.empty": "ファイルの中身が空です（{size}）。タイムラインをもう一度書き出してください。",
+    "err.cut": "ファイルが途中で切れています（{size}）。保存やコピーが終わってから選び直すか、もう一度書き出してください。",
+    "err.notOpened": "ファイルを開けませんでした（{size}）。端末の中に保存し直してから、もう一度選んでください。",
+    "err.tooMany": "移動の記録が多すぎて、このブラウザでは読み切れませんでした（{size}）。パソコンのブラウザでお試しください。",
+    "err.noSegments": "タイムラインの記録が見つかりません（{size}）。スマホから書き出した location-history.json を選んでください。",
     "err.noTracks": "移動経路が 1 件も見つかりませんでした。",
     "err.noTracksInRange": "この期間には移動経路がありません。",
 
@@ -1405,7 +1408,6 @@ const I18N = {
     "footer.privacy": "Privacy Policy",
 
     "status.loading": "Loading… ({mb} MB)",
-    "status.parsing": "Parsing… ({mb} MB)",
     "status.building": "Building routes…",
     "status.loaded": "{n} routes ({from} – {to})",
     "status.tracksPoints": "{tracks} routes / {points} points",
@@ -1414,8 +1416,12 @@ const I18N = {
     "status.despiked": "Removed {n} outlier point(s) ({pct}%)",
     "status.unknownTypes": "{n} unrecognized transport type(s) ({sample})",
 
-    "err.badJson": "Couldn't read this file. Choose the location-history.json you exported.",
-    "err.noSegments": "No Timeline records found in this file. Choose the location-history.json exported from your phone.",
+    "err.badJson": "Couldn't read this file ({size}). It isn't a Timeline export, or it's damaged. Choose the location-history.json you exported.",
+    "err.empty": "This file is empty ({size}). Export your Timeline again.",
+    "err.cut": "This file is cut off partway ({size}). Wait until it has finished saving or copying and choose it again, or export it again.",
+    "err.notOpened": "Couldn't open this file ({size}). Save it to your device, then choose it again.",
+    "err.tooMany": "This file has too many records for this browser to read ({size}). Try a browser on a computer.",
+    "err.noSegments": "No Timeline records found in this file ({size}). Choose the location-history.json exported from your phone.",
     "err.noTracks": "No routes were found in this file.",
     "err.noTracksInRange": "There are no routes in this time range.",
 
@@ -1609,7 +1615,6 @@ const I18N = {
     "footer.privacy": "개인정보처리방침",
 
     "status.loading": "불러오는 중… ({mb} MB)",
-    "status.parsing": "분석 중… ({mb} MB)",
     "status.building": "경로를 만드는 중…",
     "status.loaded": "경로 {n}건 ({from} ~ {to})",
     "status.tracksPoints": "경로 {tracks}건 / {points}점",
@@ -1618,8 +1623,12 @@ const I18N = {
     "status.despiked": "튀는 값 {n}점 제거 ({pct}%)",
     "status.unknownTypes": "알 수 없는 이동 수단 {n}종 ({sample})",
 
-    "err.badJson": "이 파일을 읽을 수 없습니다. 내보낸 location-history.json을 선택해 주세요.",
-    "err.noSegments": "타임라인 기록을 찾을 수 없습니다. 스마트폰에서 내보낸 location-history.json을 선택해 주세요.",
+    "err.badJson": "이 파일을 읽을 수 없습니다({size}). 타임라인 파일이 아니거나 손상된 파일입니다. 내보낸 location-history.json을 선택해 주세요.",
+    "err.empty": "파일이 비어 있습니다({size}). 타임라인을 다시 내보내 주세요.",
+    "err.cut": "파일이 중간에 끊겨 있습니다({size}). 저장이나 복사가 끝난 뒤 다시 선택하거나, 다시 내보내 주세요.",
+    "err.notOpened": "파일을 열 수 없습니다({size}). 기기에 저장한 뒤 다시 선택해 주세요.",
+    "err.tooMany": "이동 기록이 너무 많아 이 브라우저에서는 읽을 수 없습니다({size}). 컴퓨터의 브라우저에서 시도해 주세요.",
+    "err.noSegments": "타임라인 기록을 찾을 수 없습니다({size}). 스마트폰에서 내보낸 location-history.json을 선택해 주세요.",
     "err.noTracks": "이동 경로를 하나도 찾지 못했습니다.",
     "err.noTracksInRange": "이 기간에는 이동 경로가 없습니다.",
 
@@ -1812,7 +1821,6 @@ const I18N = {
     "footer.privacy": "隐私政策",
 
     "status.loading": "读取中…（{mb} MB）",
-    "status.parsing": "解析中…（{mb} MB）",
     "status.building": "正在构建路线…",
     "status.loaded": "{n} 条路线（{from} ~ {to}）",
     "status.tracksPoints": "{tracks} 条路线 / {points} 个点",
@@ -1821,8 +1829,12 @@ const I18N = {
     "status.despiked": "已移除 {n} 个跳变点（{pct}%）",
     "status.unknownTypes": "无法识别的交通方式 {n} 种（{sample}）",
 
-    "err.badJson": "无法读取此文件。请选择导出的 location-history.json。",
-    "err.noSegments": "找不到时间轴记录。请选择从手机导出的 location-history.json。",
+    "err.badJson": "无法读取此文件（{size}）。它不是时间轴文件，或者内容已损坏。请选择导出的 location-history.json。",
+    "err.empty": "文件是空的（{size}）。请重新导出时间轴。",
+    "err.cut": "文件不完整，中途被截断（{size}）。请等保存或复制完成后重新选择，或重新导出。",
+    "err.notOpened": "无法打开文件（{size}）。请先将文件保存到设备中，再重新选择。",
+    "err.tooMany": "移动记录太多，此浏览器无法全部读取（{size}）。请尝试使用电脑上的浏览器。",
+    "err.noSegments": "找不到时间轴记录（{size}）。请选择从手机导出的 location-history.json。",
     "err.noTracks": "没有找到任何移动路线。",
     "err.noTracksInRange": "这个时间范围内没有移动路线。",
 
@@ -2013,7 +2025,6 @@ const I18N = {
     "footer.privacy": "隱私權政策",
 
     "status.loading": "讀取中…（{mb} MB）",
-    "status.parsing": "解析中…（{mb} MB）",
     "status.building": "正在建立路線…",
     "status.loaded": "{n} 條路線（{from} ~ {to}）",
     "status.tracksPoints": "{tracks} 條路線 / {points} 個點",
@@ -2022,8 +2033,12 @@ const I18N = {
     "status.despiked": "已移除 {n} 個跳動點（{pct}%）",
     "status.unknownTypes": "無法辨識的交通方式 {n} 種（{sample}）",
 
-    "err.badJson": "無法讀取此檔案。請選擇匯出的 location-history.json。",
-    "err.noSegments": "找不到時間軸紀錄。請選擇從手機匯出的 location-history.json。",
+    "err.badJson": "無法讀取此檔案（{size}）。它不是時間軸檔案，或內容已損壞。請選擇匯出的 location-history.json。",
+    "err.empty": "檔案是空的（{size}）。請重新匯出時間軸。",
+    "err.cut": "檔案不完整，中途被截斷（{size}）。請等儲存或複製完成後重新選擇，或重新匯出。",
+    "err.notOpened": "無法開啟檔案（{size}）。請先將檔案儲存到裝置中，再重新選擇。",
+    "err.tooMany": "移動紀錄太多，此瀏覽器無法全部讀取（{size}）。請改用電腦上的瀏覽器。",
+    "err.noSegments": "找不到時間軸紀錄（{size}）。請選擇從手機匯出的 location-history.json。",
     "err.noTracks": "沒有找到任何移動路線。",
     "err.noTracksInRange": "這個時間範圍內沒有移動路線。",
 
@@ -2362,43 +2377,114 @@ function parseTime(str) {
   return isFinite(t) ? t : null;
 }
 
+/** ファイルを読めなかった理由。key は辞書の err.* の見出し */
+class UnreadableFile extends Error {
+  constructor(key) { super(key); this.key = key; }
+}
+
+const READ_BYTES = 8 * 1048576; // 一度に読む量。小さすぎると読む回数が、大きすぎるとメモリが増える
+
 /**
- * semanticSegments の配列部分だけを文字列として切り出す。
+ * ファイルから semanticSegments の記録だけを読む。無ければ null を返す。
  *
- * エクスポートの大半は rawSignals(生の GPS・WiFi スキャン)が占めていて、
- * このツールでは一切使わない。丸ごと JSON.parse するとその分の時間と
- * メモリを捨てることになるため、必要な配列だけを先に取り出す。
- * 文字列走査なのでオブジェクト生成が発生せず、パースより桁違いに軽い。
- * 見つからなければ null を返し、呼び出し側が全体をパースする。
+ * 丸ごと 1 つの文字列にすると、ブラウザの文字列の上限 (64 ビットで約 512MB、
+ * 32 ビットで約 256MB) を超えるファイルが読めない。しかも Chrome の file.text() は
+ * そのとき誤りを出さず、空の文字列を返す。そこで少しずつ読み、記録が溜まるたびに
+ * その場でオブジェクトにする。
+ *
+ * エクスポートの大半は rawSignals (生の GPS・WiFi スキャン) が占めていて、この
+ * ツールでは一切使わない。そこは文字にもオブジェクトにもせずに通り過ぎる。
  */
-function sliceSemanticSegments(text) {
-  const key = '"semanticSegments"';
-  const at = text.indexOf(key);
-  if (at < 0) return null;
-
-  let start = -1;
-  for (let i = at + key.length; i < text.length; i++) {
-    const c = text.charCodeAt(i);
-    if (c === 91) { start = i; break; }        // '['
-    if (c !== 32 && c !== 9 && c !== 10 && c !== 13 && c !== 58) return null; // 空白と ':' 以外
+async function readSegments(file, onProgress) {
+  const reader = segmentReader();
+  // 開けないファイルも大きさは 0 と出る。読んでみれば誤りになり、本当に空のものと分かれる
+  if (!file.size) reader.push(new Uint8Array(await file.arrayBuffer()));
+  for (let at = 0; at < file.size && !reader.finished(); at += READ_BYTES) {
+    await onProgress(at);
+    reader.push(new Uint8Array(await file.slice(at, at + READ_BYTES).arrayBuffer()));
   }
-  if (start < 0) return null;
+  return reader.result();
+}
 
-  // 文字列リテラルの中の括弧を数えないよう、エスケープを見ながら走査する
-  let depth = 0, inStr = false, esc = false;
-  for (let i = start; i < text.length; i++) {
-    const c = text.charCodeAt(i);
-    if (inStr) {
-      if (esc) esc = false;
-      else if (c === 92) esc = true;            // '\'
-      else if (c === 34) inStr = false;         // '"'
-      continue;
+/**
+ * JSON のバイト列を順に受け取り、semanticSegments の配列 (ルートが配列なら、その
+ * 配列) の要素を取り出す。読む区切りは、文字や記録の途中のどこに来ても良い。
+ *
+ * 括弧や引用符は、UTF-8 の複数バイトの文字の中には現れない。なので文字に直さず、
+ * バイトのまま入れ子の深さを数えれば、要素の切れ目が分かる。
+ */
+function segmentReader() {
+  const KEY = new TextEncoder().encode("semanticSegments");
+  let segments = null;  // 見つけた記録。まだ配列に入っていなければ null
+  let level = 0;        // その配列の要素がある深さ。配列の外では 0
+  let rest = [];        // 前の区切りまでに読んだ、まだ閉じていない要素
+  let depth = 0, inStr = false, esc = false, started = false, done = false;
+  // ルートのキーが KEY かを見る。matched は一致した文字数 (-1 は不一致)、
+  // after は直前に読んだもの (1: KEY の文字列、2: その後の ':')
+  let matched = -1, after = 0;
+
+  /** 溜めた分と buf の from〜to を合わせて、要素の並びとして読む */
+  const take = (buf, from, to) => {
+    const decoder = new TextDecoder();
+    let text = "";
+    for (const bytes of rest) text += decoder.decode(bytes, { stream: true });
+    text += decoder.decode(buf.subarray(from, to));
+    rest = [];
+    for (const seg of JSON.parse("[" + text + "]")) segments.push(seg);
+  };
+
+  const push = (buf) => {
+    let from = 0, comma = -1; // from: まだ読んでいない要素の始まり / comma: 最後の要素の切れ目
+    let i = 0;
+    if (!started && buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF) i = 3; // BOM
+
+    for (; i < buf.length && !done; i++) {
+      const c = buf[i];
+      if (inStr) {
+        if (esc) esc = false;
+        else if (c === 92) esc = true;            // '\'
+        else if (c === 34) {                      // '"'
+          inStr = false;
+          after = matched === KEY.length ? 1 : 0;
+          matched = -1;
+          continue;
+        }
+        if (matched >= 0) matched = c === KEY[matched] ? matched + 1 : -1;
+        continue;
+      }
+      if (c === 32 || c === 10 || c === 13 || c === 9) continue;
+      if (!started) {
+        if (c !== 123 && c !== 91) throw new UnreadableFile("err.badJson"); // '{' でも '[' でもない
+        started = true;
+        if (c === 91) after = 2;                  // ルートが配列の変種 (iPhone)
+      }
+      if (c === 34) {
+        inStr = true;
+        if (depth === 1 && !level) matched = 0;
+      } else if (c === 123 || c === 91) {         // '{' '['
+        depth++;
+        if (c === 91 && after === 2) { level = depth; segments = []; from = i + 1; }
+      } else if (c === 125 || c === 93) {         // '}' ']'
+        depth--;
+        if (level && depth < level) { take(buf, from, i); done = true; }
+        else if (depth === 0) done = true;
+      } else if (c === 44 && level && depth === level) {
+        comma = i;
+      }
+      after = c === 58 && after === 1 ? 2 : 0;    // ':'
     }
-    if (c === 34) inStr = true;
-    else if (c === 91) depth++;                 // '['
-    else if (c === 93 && --depth === 0) return text.slice(start, i + 1); // ']'
-  }
-  return null;
+
+    if (!level || done) return;
+    if (comma >= 0) { take(buf, from, comma); from = comma + 1; }
+    rest.push(buf.slice(from)); // 写しにして、読み終えた分のメモリを手放す
+  };
+
+  const result = () => {
+    if (!started) throw new UnreadableFile("err.empty");
+    if (!done) throw new UnreadableFile("err.cut");
+    return segments;
+  };
+  return { push, finished: () => done, result };
 }
 
 /**
@@ -2498,7 +2584,7 @@ function parseTimeline(json) {
   // ルートが配列の変種と、{ semanticSegments: [...] } の両方を受ける
   const segments = Array.isArray(json) ? json : (json && json.semanticSegments);
   if (!Array.isArray(segments)) {
-    throw new Error(t("err.noSegments"));
+    throw new UnreadableFile("err.noSegments");
   }
 
   const paths = [];      // timelinePath を持つセグメント
@@ -4071,8 +4157,13 @@ function updateExportButton() {
  * (このツールでは使わないため)。書き出したファイルは読み直せる。
  */
 function exportJSON() {
-  const text = JSON.stringify({ semanticSegments: state.segments });
-  saveBlob(new Blob([text], { type: "application/json" }), "timeline-edited.json");
+  // 1 つの文字列にまとめると、大きな記録ではブラウザの上限を超える。小分けのまま渡す
+  const parts = ['{"semanticSegments":['];
+  for (let i = 0; i < state.segments.length; i += 1000) {
+    parts.push((i ? "," : "") + JSON.stringify(state.segments.slice(i, i + 1000)).slice(1, -1));
+  }
+  parts.push("]}");
+  saveBlob(new Blob(parts, { type: "application/json" }), "timeline-edited.json");
 }
 
 /** ブラウザに名前付きで保存させる */
@@ -4104,21 +4195,29 @@ async function loadFile(file) {
   if (loaded) playBtn.focus({ preventScroll: true });
 }
 
+/** 読めなかった理由の辞書の見出し。思い当たらないものは null */
+function readErrorKey(err) {
+  if (err instanceof UnreadableFile) return err.key;
+  if (err instanceof SyntaxError) return "err.badJson";
+  if (err instanceof RangeError) return "err.tooMany"; // 文字列や配列がブラウザの上限を超えた
+  if (err instanceof DOMException) return "err.notOpened"; // 選んだ後に動かされた、クラウドから届かないなど
+  return null;
+}
+
 async function readTimeline(file) {
   pauseAnimation();
-  await tick(t("status.loading", { mb: (file.size / 1048576).toFixed(1) }));
+  const mb = (bytes) => (bytes / 1048576).toFixed(1);
 
   let parsed;
   try {
-    const text = await file.text();
-    await tick(t("status.parsing", { mb: (text.length / 1048576).toFixed(1) }));
-
-    // 使わない rawSignals を避けられれば、大きなファイルほど効く
-    const slice = sliceSemanticSegments(text);
+    const segments = await readSegments(file, (at) =>
+      tick(t("status.loading", { mb: at ? `${mb(at)} / ${mb(file.size)}` : mb(file.size) })));
     await tick(t("status.building"));
-    parsed = parseTimeline(JSON.parse(slice ?? text));
+    parsed = parseTimeline(segments);
   } catch (err) {
-    setStatus(err instanceof SyntaxError ? t("err.badJson") : err.message, true);
+    const key = readErrorKey(err);
+    const size = file.size < 1048576 ? `${Math.ceil(file.size / 1024)} KB` : `${mb(file.size)} MB`;
+    setStatus(key ? t(key, { size }) : err.message, true);
     return false;
   }
 
