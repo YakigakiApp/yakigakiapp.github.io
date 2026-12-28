@@ -605,6 +605,31 @@
   }
   .film-buttons #film-save { flex: 2; border-color: var(--ink); background: var(--brand); color: var(--on-brand); }
 
+  /* 出来上がった動画の下に出す、Passage の案内。動画そのものには入らない。
+     低い画面 (スマホの横向き) では、動画と保存ボタンを優先して出さない。 */
+  #film-app { display: none; }
+  @media (min-height: 481px) {
+    #film-app {
+      display: flex; align-items: center; gap: 10px;
+      margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line);
+    }
+    /* 案内のぶん動画を低くして、保存ボタンを画面の外へ押し出さない */
+    #film:has(#film-app:not([hidden])) video { max-height: calc(100dvh - 290px); }
+  }
+  #film-app img { flex: none; display: block; width: 36px; height: 36px; }
+  #film-app p { flex: 1; min-width: 0; margin: 0; font-size: 11px; line-height: 1.5; color: var(--ink-2); }
+  #film-app b { display: block; margin-bottom: 1px; font-size: 13px; font-weight: 600; line-height: 1.4; color: var(--ink); text-wrap: balance; }
+  #film-app p:lang(ja) { word-break: auto-phrase; } /* 「ルー／ト」のような折れ方を避ける */
+  #film-app a {
+    flex: none; padding: 10px 13px; border: 1px solid var(--line-2); border-radius: 8px;
+    background: var(--field); color: var(--ink); font: 600 12px/1 var(--font); text-decoration: none;
+  }
+  #film-app button {
+    flex: none; width: 32px; height: 36px; margin: 0 -8px 0 -4px; padding: 0;
+    border: 0; background: none; color: var(--ink-2); cursor: pointer;
+  }
+  #film-app button svg { display: block; margin: 0 auto; }
+
   /* 保存できないときの案内。地図の上に出して、見落とさないようにする */
   #away {
     width: min(360px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 18px 16px 16px;
@@ -964,6 +989,18 @@
     <button id="film-stop" type="button"></button>
     <button id="film-save" type="button" data-i18n="video.download" hidden>ダウンロード</button>
   </div>
+  <!-- Passage の案内。出すときと行き先は offerPassage() が決める -->
+  <div id="film-app" hidden>
+    <img src="/assets/icon.png" width="36" height="36" alt="" loading="lazy" />
+    <p id="film-app-line">
+      <b data-i18n="app.title">次は、旅の写真にもルートを。</b>
+      <span data-i18n="app.line">写真にフライトや列車のルートを重ねるアプリ Passage</span>
+    </p>
+    <a id="film-app-link" href="/passage/" target="_blank" rel="noopener" aria-describedby="film-app-line" data-i18n="app.open">見る</a>
+    <button id="film-app-close" type="button" data-i18n-aria="app.close" aria-label="この案内を閉じる">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9" /></svg>
+    </button>
+  </div>
 </dialog>
 
 <!-- 保存できないときの、理由と次の操作 -->
@@ -1119,6 +1156,10 @@ const I18N = {
     "video.done": "できました（{sec}秒・{mb} MB）",
     "video.download": "ダウンロード",
     "video.close": "閉じる",
+    "app.title": "次は、旅の写真にもルートを。",
+    "app.line": "写真にフライトや列車のルートを重ねるアプリ Passage",
+    "app.open": "見る",
+    "app.close": "この案内を閉じる",
     "video.unsupported": "このブラウザでは動画を作れません",
     "video.failed": "動画を保存できませんでした",
     "away.browser": "ブラウザ",
@@ -1300,6 +1341,10 @@ const I18N = {
     "video.done": "Your video is ready ({sec} s, {mb} MB)",
     "video.download": "Download",
     "video.close": "Close",
+    "app.title": "Next up: routes on your travel photos.",
+    "app.line": "Passage, the app that adds flight and train routes to photos",
+    "app.open": "View",
+    "app.close": "Dismiss this suggestion",
     "video.unsupported": "This browser can't make videos",
     "video.failed": "Couldn't save the video",
     "away.browser": "your browser",
@@ -1483,6 +1528,10 @@ const I18N = {
     "video.done": "동영상이 완성되었습니다 ({sec}초, {mb} MB)",
     "video.download": "다운로드",
     "video.close": "닫기",
+    "app.title": "이번엔 여행 사진에도 경로를.",
+    "app.line": "사진에 항공편과 열차 경로를 겹쳐 주는 앱 Passage",
+    "app.open": "보기",
+    "app.close": "이 안내 닫기",
     "video.unsupported": "이 브라우저에서는 동영상을 만들 수 없습니다",
     "video.failed": "동영상을 저장하지 못했습니다",
     "away.browser": "브라우저",
@@ -1665,6 +1714,10 @@ const I18N = {
     "video.done": "视频已完成（{sec} 秒，{mb} MB）",
     "video.download": "下载",
     "video.close": "关闭",
+    "app.title": "接下来，给旅行照片也画上路线吧。",
+    "app.line": "在照片上叠加航班和火车路线的应用 Passage",
+    "app.open": "查看",
+    "app.close": "关闭此提示",
     "video.unsupported": "此浏览器无法制作视频",
     "video.failed": "视频保存失败",
     "away.browser": "浏览器",
@@ -1845,6 +1898,10 @@ const I18N = {
     "video.done": "影片已完成（{sec} 秒，{mb} MB）",
     "video.download": "下載",
     "video.close": "關閉",
+    "app.title": "接下來，也為旅行照片畫上路線吧。",
+    "app.line": "在照片上疊加航班和火車路線的應用程式 Passage",
+    "app.open": "查看",
+    "app.close": "關閉此提示",
     "video.unsupported": "此瀏覽器無法製作影片",
     "video.failed": "影片儲存失敗",
     "away.browser": "瀏覽器",
@@ -6985,7 +7042,7 @@ async function makeFilm() {
   const back = { play: anim.play, t: anim.t, resting: anim.resting, finished: anim.finished,
     center: map.getCenter(), zoom: map.getZoom(), ratio: map.getPixelRatio() };
   filmBar.hidden = filmHint.hidden = filmCanvas.hidden = false;
-  filmVideo.hidden = filmSave.hidden = true;
+  filmVideo.hidden = filmSave.hidden = filmApp.hidden = true;
   filmBar.value = 0;
   filmMsg.textContent = t("video.making", { pct: 0 });
   filmHint.textContent = t("video.keepOpen");
@@ -7035,6 +7092,7 @@ async function makeFilm() {
   filmCanvas.hidden = filmBar.hidden = filmHint.hidden = true;
   filmMsg.textContent = t("video.done", { sec: Math.round(made.seconds), mb: (made.blob.size / 1048576).toFixed(1) });
   filmStop.textContent = t("video.close");
+  if (!IN_APP) offerPassage();
   filmVideo.play().catch(() => {}); // 自動で始まらない設定なら、押してもらう
   filmSave.focus();
 }
@@ -7051,6 +7109,28 @@ function closeFilm() {
   filmEl.close();
 }
 
+/*
+ * Passage の案内。動画ができて、保存ボタンが出たあとにだけ、その下に出す。
+ * 一度閉じたら、このブラウザではもう出さない。
+ *
+ * アプリ内の画面では、新しいタブで開けずに今の画面が置き換わり、出来た動画が
+ * 消えることがあるので、保存の操作が済んでから出す。
+ */
+const filmApp = $("film-app"), PASSAGE_CLOSED_KEY = "flight-log-visualizer-passage-closed";
+let passageClosed = false;
+try { passageClosed = !!localStorage.getItem(PASSAGE_CLOSED_KEY); } catch (e) { /* 覚えられない環境では、その回だけ */ }
+
+function offerPassage() {
+  if (passageClosed) return;
+  $("film-app-link").href = passageStore("flight-log-visualizer-video") || (LANG === "ja" ? "/passage/" : "/passage/en/");
+  filmApp.hidden = false;
+}
+$("film-app-close").addEventListener("click", () => {
+  passageClosed = filmApp.hidden = true;
+  try { localStorage.setItem(PASSAGE_CLOSED_KEY, "1"); } catch (e) { /* 同上 */ }
+  filmSave.focus();
+});
+
 videoBtn.addEventListener("click", makeFilm);
 filmStop.addEventListener("click", closeFilm);
 filmEl.addEventListener("cancel", (e) => { e.preventDefault(); closeFilm(); });
@@ -7059,6 +7139,7 @@ filmSave.addEventListener("click", async () => {
   try {
     const key = await saveMedia(blob, name);
     if (key) filmMsg.textContent = t(key, { name });
+    if (IN_APP) offerPassage();
   } catch (err) {
     showFailure(err, "video.failed");
   }
@@ -7069,18 +7150,24 @@ filmSave.addEventListener("click", async () => {
  * Passage のバナー
  * ============================================================ */
 
-// 端末に合った行き先へ送る。PC には配布ページを見せる。
-(() => {
-  // どちらも流入元がストア側で見えるよう、計測用のパラメータ付き
+/**
+ * 端末に合ったストアの行き先。PC では null。
+ * どちらも流入元がストア側で見えるよう、計測用のパラメータ付き
+ * (campaign は、ページのどこから来たかの名前)。
+ */
+function passageStore(campaign) {
   if (IS_IOS) {
-    $("promo").href = "https://apps.apple.com/app/apple-store/id6761323054" +
-                      "?pt=128709782&ct=flight-log-visualizer&mt=8";
-  } else if (IS_ANDROID) {
-    $("promo").href = "https://play.google.com/store/apps/details?id=com.flightphoto.passage" +
-                      "&referrer=utm_source%3Dpath-biz.com%26utm_campaign%3Dflight-log-visualizer";
+    return "https://apps.apple.com/app/apple-store/id6761323054" +
+           `?pt=128709782&ct=${campaign}&mt=8`;
   }
-  // それ以外は HTML に書いてある path-biz.com のまま
-})();
+  if (IS_ANDROID) {
+    return "https://play.google.com/store/apps/details?id=com.flightphoto.passage" +
+           `&referrer=utm_source%3Dpath-biz.com%26utm_campaign%3D${campaign}`;
+  }
+  return null;
+}
+// PC には、HTML に書いてある path-biz.com のまま配布ページを見せる
+$("promo").href = passageStore("flight-log-visualizer") || $("promo").href;
 })();
 </script>
 </body>
