@@ -450,6 +450,13 @@
   .player { display: flex; align-items: center; gap: 12px; }
   #elapsed { flex: none; font-size: 11px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
   #elapsed:empty { display: none; }
+  #pace { display: flex; justify-content: center; gap: 4px; margin-top: 8px; }
+  #pace button {
+    min-width: 68px; padding: 6px 10px; border: 0; border-radius: 999px;
+    background: none; color: var(--ink-2); font: inherit; font-size: 12px; cursor: pointer;
+  }
+  #pace button:hover { color: var(--ink); }
+  #pace button[aria-pressed=true] { background: var(--sunken); color: var(--ink); font-weight: 600; }
   #play {
     width: 44px; height: 44px; flex: none; border-radius: 50%;
     border: 1px solid var(--line-2); background: var(--field);
@@ -634,7 +641,10 @@
     cursor: pointer;
   }
   #caption[hidden], #caption b[hidden] { display: none; }
-  #caption b { display: block; margin-top: 2px; font-size: 19px; font-weight: 700; line-height: 1.15; }
+  #caption-low { display: flex; align-items: baseline; gap: 10px; margin-top: 2px; }
+  #caption small { font-size: 12px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+  #caption small:empty { display: none; }
+  #caption b { font-size: 19px; font-weight: 700; line-height: 1.15; }
   #caption:disabled { cursor: default; }
   #caption::before {
     content: ""; width: 0; height: 0; flex: none; margin-right: -4px;
@@ -702,7 +712,7 @@
   .airport-tags { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   [data-i18n-html^="howto."] + [data-i18n-html^="howto."] { margin-top: 6px; }
   /* フライトには自宅も日常の移動も無く、手段は飛行機だけ。関係のない操作は出さない */
-  .only, #hide-hint, #legend-section, #edit-fold, [data-pick="7"], [data-pick="30"], .check:has(#despike) { display: none !important; }
+  .only, #hide-hint, #legend-section, #edit-fold, [data-pick="7"], [data-pick="30"] { display: none !important; }
 
   /* ---- 狭い画面 ---- */
 
@@ -831,6 +841,11 @@
         <span id="elapsed" aria-hidden="true"></span>
       </div>
       <div id="clock"></div>
+      <div id="pace" role="group" data-i18n-aria="player.speed" aria-label="速さ">
+        <button type="button" data-pace="slow" aria-pressed="false" data-i18n="pace.slow">ゆっくり</button>
+        <button type="button" data-pace="normal" aria-pressed="true" data-i18n="pace.normal">ふつう</button>
+        <button type="button" data-pace="fast" aria-pressed="false" data-i18n="pace.fast">はやい</button>
+      </div>
     </section>
 
     <!-- 見本を流している間だけ出す -->
@@ -900,66 +915,6 @@
       </div>
     </details>
 
-    <details class="fold" id="settings-fold">
-      <summary data-i18n="settings.h">再生と表示の設定</summary>
-      <div class="field">
-        <label for="speed" data-i18n="player.speed">速度</label>
-        <select id="speed">
-          <option value="auto" selected data-i18n="player.speed.auto">おまかせ</option>
-          <option value="60" data-i18n="player.speed.60">1分 / 秒</option>
-          <option value="600" data-i18n="player.speed.600">10分 / 秒</option>
-          <option value="1800" data-i18n="player.speed.1800">30分 / 秒</option>
-          <option value="3600" data-i18n="player.speed.3600">1時間 / 秒</option>
-          <option value="10800" data-i18n="player.speed.10800">3時間 / 秒</option>
-          <option value="21600" data-i18n="player.speed.21600">6時間 / 秒</option>
-          <option value="86400" data-i18n="player.speed.86400">1日 / 秒</option>
-          <option value="604800" data-i18n="player.speed.604800">1週間 / 秒</option>
-          <option value="2592000" data-i18n="player.speed.2592000">1ヶ月 / 秒</option>
-        </select>
-      </div>
-      <div class="checks">
-        <label class="check"><input type="checkbox" id="skip" checked /><span data-i18n="player.skip">30分以上の停止を飛ばす</span></label>
-        <label class="check"><input type="checkbox" id="follow" /><span data-i18n="player.follow">再生中に現在地を追う</span></label>
-        <div class="sub" id="follow-sub" hidden>
-          <label class="check"><input type="radio" name="zoom-mode" id="zoom-auto" checked /><span data-i18n="player.zoomAuto">縮尺を自動変更する</span></label>
-          <div class="sub" id="zoom-auto-sub">
-            <label class="check"><input type="checkbox" id="hold" checked /><span data-i18n="player.hold">縮尺の変更中は再生を止める</span></label>
-          </div>
-          <label class="check"><input type="radio" name="zoom-mode" id="zoom-fixed" /><span data-i18n="player.zoomFixed">縮尺を固定する</span></label>
-          <div class="sub" id="zoom-fixed-sub">
-            <select id="scale" data-i18n-aria="player.scaleAria" aria-label="固定する縮尺" disabled>
-              <option value="0" selected data-i18n="player.scale.auto">自動(今の地図の縮尺)</option>
-              <option value="1000" data-i18n="player.scale.1000">1,000分の1</option>
-              <option value="5000" data-i18n="player.scale.5000">5,000分の1</option>
-              <option value="10000" data-i18n="player.scale.10000">10,000分の1</option>
-              <option value="25000" data-i18n="player.scale.25000">25,000分の1</option>
-              <option value="50000" data-i18n="player.scale.50000">50,000分の1</option>
-              <option value="100000" data-i18n="player.scale.100000">100,000分の1</option>
-              <option value="250000" data-i18n="player.scale.250000">250,000分の1</option>
-              <option value="500000" data-i18n="player.scale.500000">500,000分の1</option>
-              <option value="1000000" data-i18n="player.scale.1000000">1,000,000分の1</option>
-              <option value="5000000" data-i18n="player.scale.5000000">5,000,000分の1</option>
-            </select>
-          </div>
-          <p class="hint" data-i18n="player.hint">速度がおまかせのときは、少し寄って現在地を真ん中に映します。速度を選ぶと、移動の速さと広がりに合わせて縮尺が変わります。縮尺を固定すると、再生の間ずっと変わりません。どれも、再生中に地図を動かすと追うのをやめます。</p>
-        </div>
-      </div>
-      <div class="checks">
-        <label class="check"><input type="checkbox" id="smooth" checked /><span data-i18n="options.smooth">ポイント間をなめらかにする</span></label>
-        <label class="check"><input type="checkbox" id="despike" checked /><span data-i18n="options.despike">計測誤差の点を除去する</span></label>
-        <label class="check"><input type="checkbox" id="connect" /><span data-i18n="options.connect">途切れた区間をつなぐ</span></label>
-        <div class="sub">
-          <div class="field">
-            <label for="gap-style" data-i18n="options.gapStyle">補完区間の線</label>
-            <select id="gap-style" disabled>
-              <option value="solid" selected data-i18n="options.gapSolid">細い実線</option>
-              <option value="dotted" data-i18n="options.gapDotted">点線</option>
-            </select>
-          </div>
-        </div>
-      </div>
-    </details>
-
     <details class="fold" id="edit-fold">
       <summary data-i18n="edit.h">移動手段の修正</summary>
       <p class="hint" data-i18n="edit.hint">地図上の経路を押すと、移動手段を変更できます。</p>
@@ -977,7 +932,7 @@
 
 <div id="map-wrap">
   <div id="map"></div>
-  <button id="caption" type="button" hidden><span><i id="caption-demo" data-i18n="demo.tag">デモ</i><span id="caption-text"></span><b id="caption-meter"></b></span></button>
+  <button id="caption" type="button" hidden><span><i id="caption-demo" data-i18n="demo.tag">デモ</i><span id="caption-text"></span><span id="caption-low"><b id="caption-meter"></b><small id="caption-no"></small></span></span></button>
   <!-- 読む前は見本の再生を、見本が終わったら自分のファイルを選ぶことを勧める -->
   <button id="hero" type="button"><strong></strong><span data-i18n="demo.sub">架空の便を約30秒で再生</span></button>
   <div id="saves">
@@ -1047,6 +1002,9 @@
 
 const I18N = {
   ja: {
+    "pace.slow": "ゆっくり",
+    "pace.normal": "ふつう",
+    "pace.fast": "はやい",
     "howto.fr24.html": "<b>myFlightradar24</b>：アプリではなく、ブラウザでサイトにログイン →&nbsp;Settings →&nbsp;Export →&nbsp;<b>Download CSV</b>",
     "howto.flighty.html": "<b>Flighty</b>：アプリの Settings にある <b>Export Your Flights</b>（または Export →&nbsp;Export Flights）",
     "howto.openflights.html": "<b>OpenFlights</b>：ブラウザでサイトにログイン →&nbsp;Settings →&nbsp;<b>Backup to CSV</b>",
@@ -1129,43 +1087,8 @@ const I18N = {
     "player.playAria": "再生",
     "player.pauseAria": "一時停止",
     "player.seekAria": "再生位置",
-    "player.speed": "速度",
-    "player.speed.auto": "おまかせ",
-    "player.speed.60": "1分 / 秒",
-    "player.speed.600": "10分 / 秒",
-    "player.speed.1800": "30分 / 秒",
-    "player.speed.3600": "1時間 / 秒",
-    "player.speed.10800": "3時間 / 秒",
-    "player.speed.21600": "6時間 / 秒",
-    "player.speed.86400": "1日 / 秒",
-    "player.speed.604800": "1週間 / 秒",
-    "player.speed.2592000": "1ヶ月 / 秒",
-    "player.skip": "30分以上の停止を飛ばす",
-    "player.follow": "再生中に現在地を追う",
-    "player.zoomAuto": "縮尺を自動変更する",
-    "player.hold": "縮尺の変更中は再生を止める",
-    "player.zoomFixed": "縮尺を固定する",
-    "player.scaleAria": "固定する縮尺",
-    "player.scale.auto": "自動(今の地図の縮尺)",
-    "player.scale.1000": "1,000分の1",
-    "player.scale.5000": "5,000分の1",
-    "player.scale.10000": "10,000分の1",
-    "player.scale.25000": "25,000分の1",
-    "player.scale.50000": "50,000分の1",
-    "player.scale.100000": "100,000分の1",
-    "player.scale.250000": "250,000分の1",
-    "player.scale.500000": "500,000分の1",
-    "player.scale.1000000": "1,000,000分の1",
-    "player.scale.5000000": "5,000,000分の1",
-    "player.hint": "速度がおまかせのときは、少し寄って現在地を真ん中に映します。速度を選ぶと、移動の速さと広がりに合わせて縮尺が変わります。縮尺を固定すると、再生の間ずっと変わりません。どれも、再生中に地図を動かすと追うのをやめます。",
+    "player.speed": "速さ",
 
-    "settings.h": "再生と表示の設定",
-    "options.smooth": "ポイント間をなめらかにする",
-    "options.despike": "計測誤差の点を除去する",
-    "options.connect": "途切れた区間をつなぐ",
-    "options.gapStyle": "補完区間の線",
-    "options.gapDotted": "点線",
-    "options.gapSolid": "細い実線",
 
     "edit.h": "移動手段の修正",
     "edit.hint": "地図上の経路を押すと、移動手段を変更できます。",
@@ -1224,9 +1147,7 @@ const I18N = {
     "status.building": "経路を構築中…",
     "status.loaded": "{n}便 ({from} 〜 {to})",
     "status.tracksPoints": "{tracks} 件の経路 / {points} 点",
-    "status.gapsConnected": "途切れ {n} 箇所を接続（{style}）",
     "status.thinned": "{n} 点から間引き",
-    "status.despiked": "飛び値 {n} 点を除去 ({pct}%)",
     "status.unknownTypes": "判別できない移動手段 {n} 種 ({sample})",
 
     "err.badJson": "このファイルは読めませんでした（{size}）。myFlightradar24、Flighty、OpenFlights のどれかから書き出した CSV を、そのまま選んでください。",
@@ -1262,6 +1183,9 @@ const I18N = {
   },
 
   en: {
+    "pace.slow": "Slow",
+    "pace.normal": "Normal",
+    "pace.fast": "Fast",
     "howto.fr24.html": "<b>myFlightradar24</b>: in a browser, not the app, sign in to the website →&nbsp;Settings →&nbsp;Export →&nbsp;<b>Download CSV</b>",
     "howto.flighty.html": "<b>Flighty</b>: in the app, Settings →&nbsp;<b>Export Your Flights</b> (or Export →&nbsp;Export Flights)",
     "howto.openflights.html": "<b>OpenFlights</b>: in a browser, sign in to the website →&nbsp;Settings →&nbsp;<b>Backup to CSV</b>",
@@ -1347,42 +1271,7 @@ const I18N = {
     "player.pauseAria": "Pause",
     "player.seekAria": "Playback position",
     "player.speed": "Speed",
-    "player.speed.auto": "Auto",
-    "player.speed.60": "1 min / sec",
-    "player.speed.600": "10 min / sec",
-    "player.speed.1800": "30 min / sec",
-    "player.speed.3600": "1 hour / sec",
-    "player.speed.10800": "3 hours / sec",
-    "player.speed.21600": "6 hours / sec",
-    "player.speed.86400": "1 day / sec",
-    "player.speed.604800": "1 week / sec",
-    "player.speed.2592000": "1 month / sec",
-    "player.skip": "Skip stops of 30+ minutes",
-    "player.follow": "Follow current position while playing",
-    "player.zoomAuto": "Auto-adjust zoom",
-    "player.hold": "Pause playback while zoom is changing",
-    "player.zoomFixed": "Keep zoom fixed",
-    "player.scaleAria": "Fixed scale",
-    "player.scale.auto": "Auto (current map scale)",
-    "player.scale.1000": "1:1,000",
-    "player.scale.5000": "1:5,000",
-    "player.scale.10000": "1:10,000",
-    "player.scale.25000": "1:25,000",
-    "player.scale.50000": "1:50,000",
-    "player.scale.100000": "1:100,000",
-    "player.scale.250000": "1:250,000",
-    "player.scale.500000": "1:500,000",
-    "player.scale.1000000": "1:1,000,000",
-    "player.scale.5000000": "1:5,000,000",
-    "player.hint": "With Auto speed, the map moves in a little and keeps the current position centered. If you choose a speed, the zoom adapts to how fast and how far each stretch goes. With fixed zoom, it stays the same throughout. Moving the map during playback always stops following.",
 
-    "settings.h": "Playback and display settings",
-    "options.smooth": "Smooth the line between points",
-    "options.despike": "Remove measurement-error points",
-    "options.connect": "Connect gaps in recording",
-    "options.gapStyle": "Gap line style",
-    "options.gapDotted": "Dotted",
-    "options.gapSolid": "Thin solid",
 
     "edit.h": "Fix transport mode",
     "edit.hint": "Tap a route on the map to change its transport mode.",
@@ -1441,9 +1330,7 @@ const I18N = {
     "status.building": "Building routes…",
     "status.loaded": "{n} flights ({from} – {to})",
     "status.tracksPoints": "{tracks} routes / {points} points",
-    "status.gapsConnected": "{n} gap(s) bridged ({style})",
     "status.thinned": "Thinned from {n} points",
-    "status.despiked": "Removed {n} outlier point(s) ({pct}%)",
     "status.unknownTypes": "{n} unrecognized transport type(s) ({sample})",
 
     "err.badJson": "Couldn't read this file ({size}). Choose a CSV exported from myFlightradar24, Flighty or OpenFlights, without changing it.",
@@ -1479,6 +1366,9 @@ const I18N = {
   },
 
   ko: {
+    "pace.slow": "느리게",
+    "pace.normal": "보통",
+    "pace.fast": "빠르게",
     "howto.fr24.html": "<b>myFlightradar24</b>: 앱이 아니라 브라우저에서 사이트에 로그인 →&nbsp;Settings →&nbsp;Export →&nbsp;<b>Download CSV</b>",
     "howto.flighty.html": "<b>Flighty</b>: 앱의 Settings →&nbsp;<b>Export Your Flights</b> (또는 Export →&nbsp;Export Flights)",
     "howto.openflights.html": "<b>OpenFlights</b>: 브라우저에서 사이트에 로그인 →&nbsp;Settings →&nbsp;<b>Backup to CSV</b>",
@@ -1566,42 +1456,7 @@ const I18N = {
     "player.pauseAria": "일시정지",
     "player.seekAria": "재생 위치",
     "player.speed": "속도",
-    "player.speed.auto": "자동",
-    "player.speed.60": "1분 / 초",
-    "player.speed.600": "10분 / 초",
-    "player.speed.1800": "30분 / 초",
-    "player.speed.3600": "1시간 / 초",
-    "player.speed.10800": "3시간 / 초",
-    "player.speed.21600": "6시간 / 초",
-    "player.speed.86400": "1일 / 초",
-    "player.speed.604800": "1주일 / 초",
-    "player.speed.2592000": "1개월 / 초",
-    "player.skip": "30분 이상 멈춘 구간 건너뛰기",
-    "player.follow": "재생 중 현재 위치 따라가기",
-    "player.zoomAuto": "축척 자동 변경",
-    "player.hold": "축척이 바뀌는 동안 재생 멈추기",
-    "player.zoomFixed": "축척 고정",
-    "player.scaleAria": "고정할 축척",
-    "player.scale.auto": "자동(현재 지도 축척)",
-    "player.scale.1000": "1:1,000",
-    "player.scale.5000": "1:5,000",
-    "player.scale.10000": "1:10,000",
-    "player.scale.25000": "1:25,000",
-    "player.scale.50000": "1:50,000",
-    "player.scale.100000": "1:100,000",
-    "player.scale.250000": "1:250,000",
-    "player.scale.500000": "1:500,000",
-    "player.scale.1000000": "1:1,000,000",
-    "player.scale.5000000": "1:5,000,000",
-    "player.hint": "속도가 자동이면 조금 확대해 현재 위치를 가운데에 보여 줍니다. 속도를 직접 고르면 이동 속도와 범위에 맞춰 축척이 바뀝니다. 축척을 고정하면 재생하는 동안 바뀌지 않습니다. 어느 쪽이든 재생 중에 지도를 움직이면 따라가기를 멈춥니다.",
 
-    "settings.h": "재생 및 표시 설정",
-    "options.smooth": "지점 사이를 부드럽게 잇기",
-    "options.despike": "측정 오차 지점 제거",
-    "options.connect": "끊긴 구간 잇기",
-    "options.gapStyle": "보간 구간의 선",
-    "options.gapDotted": "점선",
-    "options.gapSolid": "가는 실선",
 
     "edit.h": "이동 수단 수정",
     "edit.hint": "지도 위의 경로를 누르면 이동 수단을 바꿀 수 있습니다.",
@@ -1660,9 +1515,7 @@ const I18N = {
     "status.building": "경로를 만드는 중…",
     "status.loaded": "비행 {n}편 ({from} ~ {to})",
     "status.tracksPoints": "경로 {tracks}건 / {points}점",
-    "status.gapsConnected": "끊긴 {n}곳 연결 ({style})",
     "status.thinned": "{n}점에서 솎아냄",
-    "status.despiked": "튀는 값 {n}점 제거 ({pct}%)",
     "status.unknownTypes": "알 수 없는 이동 수단 {n}종 ({sample})",
 
     "err.badJson": "이 파일을 읽을 수 없습니다({size}). myFlightradar24, Flighty, OpenFlights 중 하나에서 내보낸 CSV를 그대로 선택해 주세요.",
@@ -1701,6 +1554,9 @@ const I18N = {
   // Google へアクセスできないため)。項目そのものは日英で実機確認した
   // 「位置情報とプライバシー / Location & Privacy」に合わせてある。
   "zh-Hans": {
+    "pace.slow": "慢",
+    "pace.normal": "标准",
+    "pace.fast": "快",
     "howto.fr24.html": "<b>myFlightradar24</b>：请使用浏览器而不是应用，登录网站 →&nbsp;Settings →&nbsp;Export →&nbsp;<b>Download CSV</b>",
     "howto.flighty.html": "<b>Flighty</b>：在应用的 Settings 中选择 <b>Export Your Flights</b>（或 Export →&nbsp;Export Flights）",
     "howto.openflights.html": "<b>OpenFlights</b>：用浏览器登录网站 →&nbsp;Settings →&nbsp;<b>Backup to CSV</b>",
@@ -1784,42 +1640,7 @@ const I18N = {
     "player.pauseAria": "暂停",
     "player.seekAria": "播放位置",
     "player.speed": "速度",
-    "player.speed.auto": "自动",
-    "player.speed.60": "1 分钟 / 秒",
-    "player.speed.600": "10 分钟 / 秒",
-    "player.speed.1800": "30 分钟 / 秒",
-    "player.speed.3600": "1 小时 / 秒",
-    "player.speed.10800": "3 小时 / 秒",
-    "player.speed.21600": "6 小时 / 秒",
-    "player.speed.86400": "1 天 / 秒",
-    "player.speed.604800": "1 周 / 秒",
-    "player.speed.2592000": "1 个月 / 秒",
-    "player.skip": "跳过 30 分钟以上的停留",
-    "player.follow": "播放时跟随当前位置",
-    "player.zoomAuto": "自动调整缩放",
-    "player.hold": "缩放变化时暂停播放",
-    "player.zoomFixed": "固定缩放",
-    "player.scaleAria": "固定的比例尺",
-    "player.scale.auto": "自动（当前地图比例尺）",
-    "player.scale.1000": "1:1,000",
-    "player.scale.5000": "1:5,000",
-    "player.scale.10000": "1:10,000",
-    "player.scale.25000": "1:25,000",
-    "player.scale.50000": "1:50,000",
-    "player.scale.100000": "1:100,000",
-    "player.scale.250000": "1:250,000",
-    "player.scale.500000": "1:500,000",
-    "player.scale.1000000": "1:1,000,000",
-    "player.scale.5000000": "1:5,000,000",
-    "player.hint": "速度为自动时，地图会稍微放大，并让当前位置保持在中央。选择速度后，缩放会随移动的快慢和范围变化。固定缩放时，播放期间始终不变。无论哪种方式，播放时移动地图都会停止跟随。",
 
-    "settings.h": "播放与显示设置",
-    "options.smooth": "让点与点之间更平滑",
-    "options.despike": "移除测量误差的点",
-    "options.connect": "连接中断的区间",
-    "options.gapStyle": "补全区间线型",
-    "options.gapDotted": "虚线",
-    "options.gapSolid": "细实线",
 
     "edit.h": "修正交通方式",
     "edit.hint": "点按地图上的路线即可更改交通方式。",
@@ -1878,9 +1699,7 @@ const I18N = {
     "status.building": "正在构建路线…",
     "status.loaded": "{n}次航班（{from} ~ {to}）",
     "status.tracksPoints": "{tracks} 条路线 / {points} 个点",
-    "status.gapsConnected": "已连接 {n} 处中断（{style}）",
     "status.thinned": "已从 {n} 个点中抽稀",
-    "status.despiked": "已移除 {n} 个跳变点（{pct}%）",
     "status.unknownTypes": "无法识别的交通方式 {n} 种（{sample}）",
 
     "err.badJson": "无法读取此文件（{size}）。请直接选择从 myFlightradar24、Flighty 或 OpenFlights 导出的 CSV。",
@@ -1917,6 +1736,9 @@ const I18N = {
 
   // 繁体字 (台湾の言い回しに寄せた)。メニュー名は簡体字と同じく未確認。
   "zh-Hant": {
+    "pace.slow": "慢",
+    "pace.normal": "標準",
+    "pace.fast": "快",
     "howto.fr24.html": "<b>myFlightradar24</b>：請使用瀏覽器而不是應用程式，登入網站 →&nbsp;Settings →&nbsp;Export →&nbsp;<b>Download CSV</b>",
     "howto.flighty.html": "<b>Flighty</b>：在應用程式的 Settings 中選擇 <b>Export Your Flights</b>（或 Export →&nbsp;Export Flights）",
     "howto.openflights.html": "<b>OpenFlights</b>：用瀏覽器登入網站 →&nbsp;Settings →&nbsp;<b>Backup to CSV</b>",
@@ -2000,42 +1822,7 @@ const I18N = {
     "player.pauseAria": "暫停",
     "player.seekAria": "播放位置",
     "player.speed": "速度",
-    "player.speed.auto": "自動",
-    "player.speed.60": "1 分鐘 / 秒",
-    "player.speed.600": "10 分鐘 / 秒",
-    "player.speed.1800": "30 分鐘 / 秒",
-    "player.speed.3600": "1 小時 / 秒",
-    "player.speed.10800": "3 小時 / 秒",
-    "player.speed.21600": "6 小時 / 秒",
-    "player.speed.86400": "1 天 / 秒",
-    "player.speed.604800": "1 週 / 秒",
-    "player.speed.2592000": "1 個月 / 秒",
-    "player.skip": "跳過 30 分鐘以上的停留",
-    "player.follow": "播放時跟隨目前位置",
-    "player.zoomAuto": "自動調整縮放",
-    "player.hold": "縮放變化時暫停播放",
-    "player.zoomFixed": "固定縮放",
-    "player.scaleAria": "固定的比例尺",
-    "player.scale.auto": "自動（目前地圖比例尺）",
-    "player.scale.1000": "1:1,000",
-    "player.scale.5000": "1:5,000",
-    "player.scale.10000": "1:10,000",
-    "player.scale.25000": "1:25,000",
-    "player.scale.50000": "1:50,000",
-    "player.scale.100000": "1:100,000",
-    "player.scale.250000": "1:250,000",
-    "player.scale.500000": "1:500,000",
-    "player.scale.1000000": "1:1,000,000",
-    "player.scale.5000000": "1:5,000,000",
-    "player.hint": "速度為自動時，地圖會稍微放大，並讓目前位置保持在中央。選擇速度後，縮放會隨移動的快慢和範圍變化。固定縮放時，播放期間始終不變。無論哪種方式，播放時移動地圖都會停止跟隨。",
 
-    "settings.h": "播放與顯示設定",
-    "options.smooth": "讓點與點之間更平滑",
-    "options.despike": "移除測量誤差的點",
-    "options.connect": "連接中斷的區間",
-    "options.gapStyle": "補全區間線型",
-    "options.gapDotted": "虛線",
-    "options.gapSolid": "細實線",
 
     "edit.h": "修正交通方式",
     "edit.hint": "點按地圖上的路線即可變更交通方式。",
@@ -2094,9 +1881,7 @@ const I18N = {
     "status.building": "正在建立路線…",
     "status.loaded": "{n}次航班（{from} ~ {to}）",
     "status.tracksPoints": "{tracks} 條路線 / {points} 個點",
-    "status.gapsConnected": "已連接 {n} 處中斷（{style}）",
     "status.thinned": "已從 {n} 個點中抽稀",
-    "status.despiked": "已移除 {n} 個跳動點（{pct}%）",
     "status.unknownTypes": "無法辨識的交通方式 {n} 種（{sample}）",
 
     "err.badJson": "無法讀取此檔案（{size}）。請直接選擇從 myFlightradar24、Flighty 或 OpenFlights 匯出的 CSV。",
@@ -2309,7 +2094,6 @@ function applyLang(lang) {
   // ボタン・再生の時計を、リロードなしで今の言語へ差し替える。
   updateExportButton();
   renderStats();
-  updateGapStyleLabel();
   renderStatus();
   setPlayIcon(anim.playing);
   updateUI();
@@ -2656,6 +2440,12 @@ function readAirport(text) {
   return { code, text, city, ...(code && airportAt(code)) };
 }
 
+/** 便名を "NH 22" の形にそろえる。航空会社のコード (2 文字か 3 文字) と数字に分けられなければ、そのまま */
+function flightNo(text) {
+  const [, airline, number] = /^([A-Z]{3}|[A-Z][A-Z0-9]|[0-9][A-Z])\s*-?\s*0*(\d{1,4}[A-Z]?)$/.exec(text.trim().toUpperCase()) || [];
+  return airline ? `${airline} ${number}` : text.trim().slice(0, 12);
+}
+
 function parseFlights({ app = "myflightradar24", rows, col }) {
   const unknown = new Set(); // 位置の分からない空港
   let skipped = 0, lost = 0, canceled = 0;
@@ -2673,7 +2463,7 @@ function parseFlights({ app = "myflightradar24", rows, col }) {
     if (!dep && !arr) dep = arr = null; // 時刻を入れなかった便は、両方 00:00 で書き出される
     const { day } = date;
     if (!days.has(day)) days.set(day, []);
-    days.get(day).push({ day, no, from, to, ms, dep, arr });
+    days.get(day).push({ day, no: flightNo(no), from, to, ms, dep, arr });
   }
 
   const flights = [];
@@ -3011,7 +2801,6 @@ function chaikin(coords, iterations) {
  * 0 を返したときはなめらか化しない。
  */
 function smoothIterations(totalPoints) {
-  if (!smoothEl.checked) return 0;
   if (totalPoints > 40000) return 1;
   if (totalPoints > 8000) return 2;
   return 3;
@@ -3356,7 +3145,7 @@ const solarMs = (t, lng) => t + (wrap180(lng) / 15) * HOUR;
 function tripAnchors() {
   const all = [];
   state.tracks.forEach((track, src) => {
-    const points = despikeEl.checked && !track.straight ? despike(track.points).points : track.points;
+    const points = track.points;
     for (const p of points) all.push({ t: p.t, lat: p.lat, lng: wrap180(p.lng), src, mid: p.mid });
   });
   for (const v of state.visits) {
@@ -3837,7 +3626,7 @@ let analysis = null; // analyzeTrips() の控え。ファイル・自宅・移�
 
 /** 記録の全体から、自宅と、旅行 (点列と、両端が自宅かどうか) を割り出す */
 function analyzeTrips() {
-  if (analysis && analysis.despiked === despikeEl.checked) return analysis;
+  if (analysis) return analysis;
   const a = tripAnchors();
   const dwells = tripDwells(a, 0, a.length - 1);
   const { homes, nights } = findHomes(dwells);
@@ -3853,7 +3642,7 @@ function analyzeTrips() {
       trips.push({ pts, home: !!o.home, back: !!o.back });
     }
   }
-  return analysis = { despiked: despikeEl.checked, homes, nights, trips };
+  return analysis = { homes, nights, trips };
 }
 
 /**
@@ -4096,7 +3885,6 @@ const state = {
   pickingHome: false,
   unknownTypes: [],// 表に無かった移動手段の型名 (書式違いに気づくため)
   edits: new Set(),// 移動手段を書き換えたセグメントの番号
-  removed: 0,      // 計測誤差として除去した地点数
   summary: null,   // 今描いている期間と統計 (共有画像に載せる)
   smooth: 0,       // なめらか化の反復回数
   flat: [],        // 再生用に時刻順へ平坦化した地点列
@@ -4142,15 +3930,12 @@ const fromEl = $("from"), toEl = $("to");
 const fromTimeEl = $("from-time"), toTimeEl = $("to-time");
 fillTimeOptions(fromTimeEl);
 fillTimeOptions(toTimeEl);
-const playBtn = $("play"), seekEl = $("seek"), speedEl = $("speed"), clockEl = $("clock");
-const smoothEl = $("smooth"), despikeEl = $("despike"), followEl = $("follow"), connectEl = $("connect");
-const gapStyleEl = $("gap-style");
-const skipEl = $("skip"), holdEl = $("hold"), exportBtn = $("export"), shareBtn = $("share"), videoBtn = $("video");
+const playBtn = $("play"), seekEl = $("seek"), clockEl = $("clock");
+const exportBtn = $("export"), shareBtn = $("share"), videoBtn = $("video");
 const shareTextEl = $("share-text");
-const captionEl = $("caption"), captionTextEl = $("caption-text"), captionMeterEl = $("caption-meter"), elapsedEl = $("elapsed");
+const captionEl = $("caption"), captionTextEl = $("caption-text"), captionMeterEl = $("caption-meter"), captionNoEl = $("caption-no"), elapsedEl = $("elapsed");
 const noteEl = $("note"), onlyEl = $("only-trips"), fixHomeBtn = $("fix-home");
 const mainEl = $("main"), startEl = $("start"), viewInfoEl = $("view-info");
-const zoomAutoEl = $("zoom-auto"), zoomFixedEl = $("zoom-fixed"), scaleEl = $("scale");
 
 $("lang").addEventListener("change", (e) => {
   const lang = e.target.value;
@@ -4448,13 +4233,6 @@ hideEl.addEventListener("change", render);
 for (const el of [fromEl, toEl, fromTimeEl, toTimeEl]) {
   el.addEventListener("change", () => { stopPickingHome(); state.pick = "custom"; state.noteKey = null; render(); });
 }
-smoothEl.addEventListener("change", render);
-despikeEl.addEventListener("change", render);
-connectEl.addEventListener("change", () => {
-  gapStyleEl.disabled = !connectEl.checked;
-  render();
-});
-gapStyleEl.addEventListener("change", applyGapStyle);
 exportBtn.addEventListener("click", exportJSON);
 
 function tripsTitle(n) {
@@ -4472,6 +4250,8 @@ const flightsTitle = (n) => (state.pick === "trips" ? tripsTitle(n) : `${flights
 /** 便の日付と区間 */
 const flightRoute = ({ flight }) => `${flight.from} → ${flight.to}`;
 const flightDay = ({ start }) => dateRange(start, start);
+/** 便名と日付。便名の無い便は日付だけ */
+const flightTag = (track) => [track.flight.no, flightDay(track)].filter(Boolean).join(" · ");
 
 /** 今見ている期間。日付だけで書く */
 const periodText = () => dateRange(state.summary.fromMs, state.summary.toMs - 1);
@@ -4538,6 +4318,8 @@ function updateCaption() {
   const text = state.pickingHome ? t("trips.pickHome") : moving ? movingLabel()
     : state.summary ? flightsTitle(state.summary.flights) : periodText();
   if (captionTextEl.textContent !== text) captionTextEl.textContent = text;
+  const no = moving && !state.pickingHome ? flightNow()?.flight.no || "" : "";
+  if (captionNoEl.textContent !== no) captionNoEl.textContent = no;
   updateMeter();
 }
 
@@ -4631,20 +4413,7 @@ function render() {
     // 便は途中で切らない。出発した日がその期間にあるものを数える
     : state.tracks.filter((t) => t.start >= fromMs && t.start < toMs);
 
-  // 飛び値の除去は絞り込んだ後にかける。全件に対してではないので軽く、
-  // チェックを外せば生データがそのまま見られる。
-  let selected = raw, removed = 0, rawPoints = 0;
-  for (const t of raw) rawPoints += t.points.length;
-  if (despikeEl.checked && !state.trips) { // 旅行の側は、抽出する前に除いてある
-    selected = raw.map((t) => {
-      if (t.straight) return t;
-      const c = despike(t.points);
-      removed += c.removed;
-      return c.removed ? { ...t, points: c.points } : t;
-    });
-  }
-  state.removed = removed;
-
+  const selected = raw;
   const { tracks: whole, total, thinned, original } = thin(selected);
   // 描くものはすべて、自宅の周辺を隠した後の経路から作る。統計だけは元の経路で数える
   const home = hideEl.checked ? mainHome() : null;
@@ -4655,10 +4424,7 @@ function render() {
   state.smooth = smoothIterations(total);
   map.getSource("routes").setData(tracksToGeoJSON(view, state.smooth));
 
-  state.gaps = !connectEl.checked ? new Array(view.length).fill(null)
-    : state.trips ? buildTripGaps(whole) : buildGaps(whole);
-  for (const gap of state.gaps) if (gap) gap.meters = gap.angle * EARTH_R;
-  if (state.zone) state.gaps = state.gaps.map(hideGap);
+  state.gaps = new Array(view.length).fill(null); // 便と便の間は飛んでいないので、つながない
 
   // 統計 (距離は間引く前の selected から求める)
   state.meters = selected.map((t) => { // 経路ごとの道のり。並びは view と同じ
@@ -4702,7 +4468,7 @@ function render() {
     noResults: false,
     tracksCount: selected.length, pointsCount: airports,
     gapsCount: state.gaps.filter(Boolean).length,
-    thinned, original, removed, rawPoints,
+    thinned, original,
     unknownCount: (state.unknownTypes && state.unknownTypes.length) || 0,
     unknownSample: state.unknownTypes ? state.unknownTypes.slice(0, 2).join(", ") : "",
   } : { noResults: true };
@@ -4737,18 +4503,6 @@ function renderStats() {
   $("s-points").textContent = s.pointsCount.toLocaleString(LOCALE);
 }
 
-/** 選択中の補完線に凡例の見本を合わせる */
-function updateGapStyleLabel() {
-  $("gap-swatch").classList.toggle("solid", gapStyleEl.value === "solid");
-}
-
-/** 表示だけを切り替え、再生位置・一時停止状態は保つ。線は trail が描くときに選び直す */
-function applyGapStyle() {
-  updateGapStyleLabel();
-  renderStatus();
-  map.triggerRepaint();
-}
-
 /** state.statusInfo から状態表示の文言を今の言語で組み立てる */
 function renderStatus() {
   const info = state.statusInfo;
@@ -4757,16 +4511,7 @@ function renderStatus() {
   const notes = [flightsCount(info.tracksCount), airportsCount(info.pointsCount), ...lostFlights(state.left)];
   if (state.trips) notes.unshift(tripsTitle(state.trips.list.length));
   if (state.demo) notes.unshift(t("demo.stats"));
-  if (info.gapsCount) notes.push(t("status.gapsConnected", {
-    n: info.gapsCount.toLocaleString(LOCALE),
-    style: t(gapStyleEl.value === "solid" ? "options.gapSolid" : "options.gapDotted"),
-  }));
   if (info.thinned) notes.push(t("status.thinned", { n: info.original.toLocaleString(LOCALE) }));
-  if (info.removed) {
-    notes.push(t("status.despiked", {
-      n: info.removed.toLocaleString(LOCALE), pct: (info.removed / info.rawPoints * 100).toFixed(1),
-    }));
-  }
   if (info.unknownCount) {
     notes.push(t("status.unknownTypes", { n: info.unknownCount, sample: info.unknownSample }));
   }
@@ -4962,7 +4707,7 @@ function buildShow(view) {
 function layOutLines(show, view) {
   let total = 0;
   for (const t of view) total += t.points.length;
-  const rounds = !smoothEl.checked || total > 30000 ? 0 : total > 8000 ? 1 : 2;
+  const rounds = total > 30000 ? 0 : total > 8000 ? 1 : 2;
 
   let lastX = null;
   for (const sc of show.scenes) {
@@ -5339,12 +5084,7 @@ function blendCamera() {
 function updateCamera(now) {
   if (anim.camFree) return;
   let cam;
-  if (followEl.checked && !(autoSpeed() && zoomAutoEl.checked)) {
-    cam = followCamera(); // 速度か縮尺を自分で選んだときの追尾
-  } else {
-    cam = showCamera(anim.play);
-    if (followEl.checked) cam = { ...showHead(anim.play), z: cam.z + FOLLOW_CLOSER };
-  }
+  cam = showCamera(anim.play);
   if (anim.camFrom) {
     const from = nearCam(anim.camFrom, cam), path = cameraPath(from, cam);
     if (!anim.camMs) anim.camMs = moveMs(path, state.show.style);
@@ -5594,7 +5334,7 @@ const trail = {
     gl.uniform1f(u("u_now"), anim.play);
     gl.uniform1f(u("u_half"), (width * ratio) / 2);
     gl.uniform1f(u("u_glow"), glow * ratio);
-    gl.uniform1f(u("u_dash"), gapStyleEl.value === "solid" ? 0 : 5 * ratio);
+    gl.uniform1f(u("u_dash"), 0);
     gl.uniform1f(u("u_world"), 512 * 2 ** zoom * ratio);
     for (const w of worlds) {
       gl.uniformMatrix4fv(u("u_matrix"), false, shifted(this.origin[0] + w, this.origin[1]));
@@ -5745,8 +5485,9 @@ function meterText(m) {
 
 /* ---- 今どこか ---- */
 
-/** 速度を「おまかせ」で流しているか。選んだときは、実際の時間に比例した再生になる */
-const autoSpeed = () => speedEl.value === "auto";
+/** 速さの 3 択。ふつうを 1 とした倍率で、動画も同じ速さで作る */
+const PACES = { slow: 2 / 3, normal: 1, fast: 3 / 2 };
+let pace = PACES.normal;
 
 function sceneAt(ms) {
   const { scenes } = state.show;
@@ -5761,7 +5502,7 @@ function sceneAt(ms) {
 /** 再生を始めて ms 後の現在地 (メルカトル座標) */
 function showHead(ms) {
   const sc = sceneAt(ms), v = sc.verts;
-  if (sc.flash && autoSpeed()) {
+  if (sc.flash) {
     const k = Math.min(1, Math.max(0, (ms - sc.t0) / (sc.t1 - sc.t0))), a = v[0], b = v[v.length - 1];
     return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
   }
@@ -6081,154 +5822,20 @@ function buildLegs(view, spanStart, spanEnd) {
   state.legOfGap = legOfGap;
 }
 
-/** 追尾中に縮尺を決めている leg。空白の上ではその空白が属する leg */
-function currentLeg() {
-  const cross = crossingGapSpan();
-  const leg = cross >= 0 ? state.legOfGap[cross] : state.legOfSpan[state.spanOf[anim.index]];
-  return leg >= 0 ? leg : 0;
-}
-
-function targetZoom(legIndex) {
-  const leg = state.legs[legIndex];
-  const rate = Number(speedEl.value) || 3600;
-  const mps = leg && leg.move > 0
-    ? leg.dist / leg.move
-    : (CATEGORY_SPEED[currentCategory()] ?? CATEGORY_SPEED.other);
-
-  let ground = mps * rate * SECONDS_TO_CROSS_VIEW;
-  if (leg && leg.extent > 0) ground = Math.min(ground, leg.extent * EXTENT_MARGIN);
-  ground = Math.max(ground, MIN_GROUND_M);
-
-  const width = map.getCanvas().clientWidth || 1200;
-  const lat = state.flat[anim.index].lat;
-  const z = Math.log2(EQUATOR_M_PER_PX * Math.cos(lat * Math.PI / 180) * width / ground);
-  // 引く側へ丸める。寄りすぎて現在地を見失うより、少し広い方が困らない。
-  const stepped = Math.floor(z / ZOOM_STEP) * ZOOM_STEP;
-  return Math.max(MIN_ZOOM, Math.min(maxZoomFor(rate), stepped));
-}
-
-/*
- * 縮尺は leg ごとに一度だけ決めて、その leg を進んでいる間は目標値を変えない。
- * 毎フレーム計算すると、緯度の cos 補正が現在地の移動につれて変わるため
- * 僅かにズームし続けて画面が落ち着かない。
- *
- * 目標が変わったときは瞬時に飛ばさず、ZOOM_EASE_MS かけて寄せる。
- */
-const ZOOM_EASE_MS = 900;
-
-function setZoomTarget(z, snap) {
-  if (snap) {
-    anim.zoom = anim.zoomFrom = anim.zoomTo = z;
-    anim.zoomAt = 0;
-    return;
-  }
-  if (Math.abs(z - anim.zoomTo) < 1e-6) return;
-  anim.zoomFrom = anim.zoom;   // 遷移の途中でも、今いる値から続きを繋ぐ
-  anim.zoomTo = z;
-  anim.zoomAt = performance.now();
-}
-
-function easedZoom() {
-  if (!anim.zoomAt) return anim.zoomTo;
-  const k = Math.min(1, (performance.now() - anim.zoomAt) / ZOOM_EASE_MS);
-  if (k >= 1) { anim.zoomAt = 0; return anim.zoomTo; }
-  const eased = k * k * (3 - 2 * k); // smoothstep: 始めと終わりが緩やか
-  return anim.zoomFrom + (anim.zoomTo - anim.zoomFrom) * eased;
-}
-
-/**
- * 今この瞬間に合わせるべきズーム。固定なら選んだ縮尺、自動なら leg から決める。
- *
- * 固定の「自動」は、今の地図の縮尺をそのまま保つという意味。地図を操作して
- * 決めた寄り具合のまま追わせたいときのための選択肢なので、こちらから値を
- * 決めてはいけない。
- */
-function desiredZoom(legIndex) {
-  if (!zoomFixedEl.checked) return targetZoom(legIndex);
-  const denominator = Number(scaleEl.value);
-  return denominator ? zoomForScale(denominator, state.flat[anim.index].lat) : anim.zoom;
-}
-
-const FOLLOW_CLOSER = 1.5; // おまかせで追うとき、ふだんの視野から何段寄るか
-
-/** 追尾のカメラ。leg が変わったとき、再生開始のとき (leg が負) に縮尺を取り直す */
-function followCamera() {
-  const leg = currentLeg(), fresh = anim.leg < 0;
-  // 固定のときは leg が変わっても縮尺は動かさない
-  if (fresh || anim.zoomDirty || (leg !== anim.leg && !zoomFixedEl.checked)) {
-    anim.zoomDirty = false;
-    setZoomTarget(desiredZoom(leg), fresh);
-  }
-  anim.leg = leg; // 縮尺を変えなくても、速度の表示には今の leg を使う
-  anim.zoom = easedZoom();
-  return { ...showHead(anim.play), z: anim.zoom };
-}
-
 /** つまみより左を再生済みの色で塗る。塗り方はブラウザ間で揃わないので自前で持つ。 */
 function paintSeek() {
   seekEl.style.setProperty("--p", Number(seekEl.value) / 10 + "%");
 }
 
-const SKIP_AFTER_MS = 30 * 60 * 1000; // これ以上その場に留まるなら飛ばす
-const STILL_M = 150;                  // この範囲に収まっていれば「動いていない」
-
 // 補完線でつないだ空白のうち、この速さに届かないものは移動ではなく滞在とみなす。
 // 宿泊も、家の中での GPS の揺れで数十 m 離れた空白として残ることが多い。
 const IDLE_MPS = 0.5; // 1.8km/h。歩くより遅ければ、その場に留まっていたと読む
 
-/** 経路をまたぐ空白が、移動ではなく滞在か */
-function idleGap(i) {
-  const a = state.flat;
-  const gap = state.gaps[state.spanOf[i + 1]];
-  if (!gap) return true; // つないでいない空白では、現在地はそもそも動かない
-  const seconds = (a[i + 1].t - a[i].t) / 1000;
-  if (seconds <= 0) return true;
-  return haversine(a[i], a[i + 1]) / seconds < IDLE_MPS;
-}
-
-/**
- * 次に現在地が動き出す時刻まで一気に進める。宿泊のように十数時間その場に
- * 留まる区間を、再生倍率を上げずに飛ばすためのもの。
- *
- * 滞在は 1 つの長い空白として記録されるとは限らない。止まっている間も GPS は
- * 数分おきに少しずつ違う場所を返し、記録は 2 時間ごとの経路に切られるため、
- * 一晩の滞在が数十点に分かれる。直後の 1 点だけを見ていると、その一つ一つは
- * 30 分に満たず、夜通しその場で時間だけが流れてしまう。同じ場所に留まって
- * いる点をまとめて跨ぎ、実際に動き出す点まで進める。
- */
-function skipIdle() {
-  const a = state.flat;
-  const from = indexAt(anim.t);
-  let anchor = a[from];
-  let i = from;
-
-  while (i + 1 < a.length) {
-    if (state.spanOf[i] !== state.spanOf[i + 1]) {
-      if (!idleGap(i)) break;   // 補完線の上を実際に移動している区間は飛ばさない
-      anchor = a[i + 1];        // 空白の向こう側を新しい基準にする
-    } else if (haversine(anchor, a[i + 1]) >= STILL_M) {
-      break;                    // 同じ経路の中で動き出した
-    }
-    i++;
-  }
-
-  if (i > from && a[i].t - anim.t > SKIP_AFTER_MS) anim.t = Math.min(a[i].t, anim.t1);
-}
-
 /** 再生を dt (ms) だけ進める。流し終えたら true */
 function advance(dt) {
   const show = state.show;
-  if (autoSpeed()) {
-    anim.play = Math.min(show.total, anim.play + dt);
-    anim.t = anim.play >= show.moveEnd ? anim.t1 : timeAtPlay(anim.play);
-  } else if (anim.t < anim.t1) {
-    anim.t += dt * Number(speedEl.value);
-    if (skipEl.checked) skipIdle();
-    anim.t = Math.min(anim.t, anim.t1);
-    anim.play = anim.t < anim.t1 ? Math.max(anim.play, playAtTime(anim.t)) : show.moveEnd;
-  } else {
-    anim.play = Math.min(show.total, anim.play + dt);
-  }
+  anim.play = Math.min(show.total, anim.play + dt * pace);
+  anim.t = anim.play >= show.moveEnd ? anim.t1 : timeAtPlay(anim.play);
   anim.index = indexAt(anim.t);
   return anim.play >= show.total;
 }
@@ -6238,11 +5845,7 @@ function frame(now) {
   const dt = Math.min(Math.max(0, now - anim.lastFrame), SHOW_MAX_DT);
   anim.lastFrame = now;
 
-  // 追尾の縮尺が動いている間は時間を止める。そうしないと、移動手段が変わって
-  // 縮尺が追いついた頃にはその区間の移動が終わっている。おまかせの再生では
-  // 縮尺が手段ごとには動かないので、待つ必要がない。
-  const held = followEl.checked && !autoSpeed() && holdEl.checked && zoomAutoEl.checked && anim.zoomAt;
-  const done = !held && advance(dt);
+  const done = advance(dt);
 
   // 人に任せたカメラは、次の旅行 (ふつうの期間では次の視野) で引き取る
   const sc = sceneAt(anim.play), hand = state.trips ? sc.part : sc.key;
@@ -6281,10 +5884,9 @@ function drawClock(now, force) {
   clockEl.textContent = text;
 
   const clock = (ms) => `${Math.floor(Math.round(ms / 1000) / 60)}:${pad2(Math.round(ms / 1000) % 60)}`;
-  elapsedEl.textContent = autoSpeed() ? `${clock(at)} / ${clock(show.total)}` : "";
+  elapsedEl.textContent = `${clock(at / pace)} / ${clock(show.total / pace)}`;
 
-  const span = autoSpeed() ? at / show.total : anim.resting ? Number(anim.finished) : (anim.t - anim.t0) / (anim.t1 - anim.t0);
-  seekEl.value = Math.round(span * 1000);
+  seekEl.value = Math.round((at / show.total) * 1000);
   seekEl.setAttribute("aria-valuetext", text);
   paintSeek();
   updateCaption();
@@ -6336,7 +5938,7 @@ function startAnimation() {
   if (anim.resting) {
     anim.resting = false;
     anim.t = anim.t0;
-    anim.play = autoSpeed() ? 0 : playAtTime(anim.t0);
+    anim.play = 0;
     anim.index = 0;
   }
   anim.playing = true;
@@ -6380,13 +5982,8 @@ seekEl.addEventListener("input", () => {
   if (!show) return;
   anim.resting = false;
   const at = Number(seekEl.value) / 1000;
-  if (autoSpeed()) {
-    anim.play = at * show.total;
-    anim.t = anim.play >= show.moveEnd ? anim.t1 : timeAtPlay(anim.play);
-  } else {
-    anim.t = anim.t0 + at * (anim.t1 - anim.t0);
-    anim.play = at < 1 ? playAtTime(anim.t) : show.moveEnd;
-  }
+  anim.play = at * show.total;
+  anim.t = anim.play >= show.moveEnd ? anim.t1 : timeAtPlay(anim.play);
   anim.index = indexAt(anim.t);
   anim.camFrom = null;
   anim.camFree = false;
@@ -6449,7 +6046,7 @@ function flightAt(ms) {
 /** 流している最中なら、今の便。止まって全体を見ているときや、一瞬で描く日には無い */
 function flightNow() {
   if (!state.show || anim.resting || anim.play >= state.show.moveEnd) return null;
-  return sceneAt(anim.play).flash && autoSpeed() ? null : flightAt(anim.play);
+  return sceneAt(anim.play).flash ? null : flightAt(anim.play);
 }
 
 /**
@@ -6659,31 +6256,8 @@ for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"]) {
   map.on(ev, (e) => {
     if (!e.originalEvent || !anim.playing) return;
     anim.camFree = true;
-    if (followEl.checked) { followEl.checked = false; syncFollowUI(); }
   });
 }
-
-/*
- * 止まっている間に変えた縮尺は、追尾のものとして引き継ぐ。ここで引き継がないと
- * 指で広げた意味がなく、再生を押した瞬間に元の寄り具合へ戻ってしまう。
- *
- * 縮尺を明示的に選んでいるとき (10,000分の1 など) は選択が勝つので触らない。
- */
-map.on("zoomend", () => {
-  if (!followEl.checked || anim.playing || anim.resting) return;
-  if (zoomFixedEl.checked && Number(scaleEl.value)) return;
-  setZoomTarget(map.getZoom(), true);
-});
-
-/** 追尾にぶら下がる選択の、出し入れと有効・無効 */
-function syncFollowUI() {
-  $("follow-sub").hidden = !followEl.checked;
-  $("zoom-auto-sub").classList.toggle("off", !zoomAutoEl.checked);
-  $("zoom-fixed-sub").classList.toggle("off", !zoomFixedEl.checked);
-  holdEl.disabled = !zoomAutoEl.checked;
-  scaleEl.disabled = !zoomFixedEl.checked;
-}
-syncFollowUI();
 
 /* ============================================================
  * 端末と、保存できないときの案内
@@ -6819,20 +6393,12 @@ $("away-early-go").addEventListener("click", async (e) => {
 // タイトル・meta・トグルの状態だけが実際に効く。
 applyLang(LANG);
 
-// 追尾・縮尺・速度の決め方を変えたら、次の leg を待たずに取り直す。再生中は今の
-// 位置から滑らかに移り、途中で止めている間は、進めるものが誰もいないのでその場で合わせる。
-for (const el of [followEl, zoomAutoEl, zoomFixedEl, scaleEl, speedEl]) {
-  el.addEventListener("change", () => {
-    syncFollowUI();
-    if (!state.show) return;
-    if (el === speedEl && autoSpeed() && !anim.resting && anim.t < anim.t1) anim.play = playAtTime(anim.t);
-    anim.zoom = map.getZoom();
-    anim.leg = -1;
-    if (anim.playing) blendCamera();
-    else if (!anim.resting) updateCamera(performance.now());
-    drawClock(0, true);
-  });
-}
+const paceBtns = [...document.querySelectorAll("[data-pace]")];
+for (const btn of paceBtns) btn.addEventListener("click", () => {
+  pace = PACES[btn.dataset.pace];
+  for (const b of paceBtns) b.setAttribute("aria-pressed", String(b === btn));
+  drawClock(0, true); // 残りの長さも変わる
+});
 
 /* ============================================================
  * 狭い画面での上下比率
@@ -7313,7 +6879,7 @@ function planFilmHead(g) {
   // 数字を同じ幅の枠に置くぶん、実際の幅より少し広く見ておく
   head.routePx = size(widest(state.view.map(flightRoute), 700, 20), 700, 20,
     room - size(total, 700, head.metersPx, Infinity).width * 1.08 - 16).px;
-  head.dayWidth = size(widest(state.view.map(flightDay), 500, 12), 500, 12, Infinity).width;
+  head.dayWidth = size(widest(state.view.map(flightTag), 500, 12), 500, 12, Infinity).width;
   head.height = 96;
   return head;
 }
@@ -7352,7 +6918,7 @@ function composeFilmFrame(g, W, H, head) {
   g.fillStyle = soft;
   if (head.period) { font(500, head.periodPx); end(head.period, 26 * u); }
   const flying = anim.play < state.show.moveEnd ? flightAt(anim.play) : null, now = flightNow();
-  if (flying) { font(500, 12); end(flightDay(flying), 83 * u); }
+  if (flying) { font(500, 12); end(now ? flightTag(now) : flightDay(flying), 83 * u); }
   let below = flying ? (now ? now.flight.cities.join(" → ") : "") : `${flightsCount(state.summary.flights)} · ${airportsCount(state.summary.airports)}`;
   const span = right - left - (flying ? head.dayWidth + 14 : 0) * u;
   for (let px = 12.5; px >= 9; px -= 0.5) { font(500, px); if (g.measureText(below).width <= span) break; }
@@ -7408,7 +6974,7 @@ async function shootFilm(config, head) {
   });
   encoder.configure(config);
 
-  const count = Math.ceil(((show.total + FILM_HOLD_MS) / 1000) * FILM_FPS), began = performance.now();
+  const length = show.total / pace, count = Math.ceil(((length + FILM_HOLD_MS) / 1000) * FILM_FPS), began = performance.now();
   try {
     for (let i = 0; i < count; i++) {
       // 裏に回ると描画が止まる端末があるので、戻ってくるまで待つ
@@ -7417,8 +6983,8 @@ async function shootFilm(config, head) {
       if (failed) throw failed;
 
       const ms = (i * 1000) / FILM_FPS;
-      anim.resting = ms >= show.total;
-      anim.play = Math.min(ms, show.total);
+      anim.resting = ms >= length;
+      anim.play = Math.min(ms * pace, show.total);
       anim.t = anim.play >= show.moveEnd ? anim.t1 : timeAtPlay(anim.play);
       const cam = showCamera(anim.play);
       map.jumpTo({ center: [lngOfX(cam.x), latOfY(cam.y)], zoom: cam.z });
@@ -7460,7 +7026,7 @@ async function makeFilm() {
 
   film = { stopped: false, pct: -1, patience: FILM_TILE_MS, name: shareFileName(state.summary, "mp4") };
   const back = { play: anim.play, t: anim.t, resting: anim.resting, finished: anim.finished,
-    speed: speedEl.value, center: map.getCenter(), zoom: map.getZoom(), ratio: map.getPixelRatio() };
+    center: map.getCenter(), zoom: map.getZoom(), ratio: map.getPixelRatio() };
   filmBar.hidden = filmHint.hidden = filmCanvas.hidden = false;
   filmVideo.hidden = filmSave.hidden = true;
   filmBar.value = 0;
@@ -7474,7 +7040,6 @@ async function makeFilm() {
   try {
     const config = await pickEncoder();
     if (!config) throw refusal("video.unsupported");
-    speedEl.value = "auto";
     setHitLines(false);
     document.body.classList.add("filming");
     const head = planFilmHead(filmCanvas.getContext("2d", { alpha: false }));
@@ -7490,7 +7055,6 @@ async function makeFilm() {
     maplibregl.restoreNow();
     scenePadding = SCENE_PADDING;
     document.body.classList.remove("filming");
-    speedEl.value = back.speed;
     map.setPixelRatio(back.ratio);
     map.resize();
     map.jumpTo({ center: back.center, zoom: back.zoom });
