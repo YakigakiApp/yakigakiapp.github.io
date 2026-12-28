@@ -324,8 +324,8 @@
   input[type=date]:hover, select:hover { border-color: var(--ink-3); }
   /* 日付と時刻を横に並べる。時刻は "24:00" が入れば足りる */
   .row { display: flex; gap: 6px; }
-  .row > input { flex: 1; min-width: 0; }
-  .row > select { flex: 0 0 92px; }
+  .row > .field { flex: 1; min-width: 0; }
+  .row > .field + .field { margin-top: 0; }
   .field + .field { margin-top: 12px; }
 
   .presets { display: flex; gap: 6px; margin-top: 8px; }
@@ -898,19 +898,15 @@
     </section>
 
     <details class="fold" id="range-fold">
-      <summary data-i18n="pick.custom">期間を細かく選ぶ</summary>
-      <div class="field">
-        <label for="from" data-i18n="range.from">開始</label>
-        <div class="row">
+      <summary data-i18n="pick.custom">期間を日付で選ぶ</summary>
+      <div class="row">
+        <div class="field">
+          <label for="from" data-i18n="range.from">開始日</label>
           <input type="date" id="from" />
-          <select id="from-time" data-i18n-aria="range.fromAria" aria-label="開始時刻"></select>
         </div>
-      </div>
-      <div class="field">
-        <label for="to" data-i18n="range.to">終了</label>
-        <div class="row">
+        <div class="field">
+          <label for="to" data-i18n="range.to">終了日</label>
           <input type="date" id="to" />
-          <select id="to-time" data-i18n-aria="range.toAria" aria-label="終了時刻"></select>
         </div>
       </div>
     </details>
@@ -1044,11 +1040,9 @@ const I18N = {
     "howto.note": "メニューの名前は、時期によって少し違うことがあります。",
 
     "pick.h": "振り返る",
-    "pick.custom": "期間を細かく選ぶ",
-    "range.from": "開始",
-    "range.fromAria": "開始時刻",
-    "range.to": "終了",
-    "range.toAria": "終了時刻",
+    "pick.custom": "期間を日付で選ぶ",
+    "range.from": "開始日",
+    "range.to": "終了日",
     "range.preset7": "7日",
     "range.preset30": "30日",
     "range.preset365": "直近1年",
@@ -1227,11 +1221,9 @@ const I18N = {
     "howto.note": "Menu names may vary slightly over time.",
 
     "pick.h": "Look back",
-    "pick.custom": "Choose exact dates",
-    "range.from": "Start",
-    "range.fromAria": "Start time",
-    "range.to": "End",
-    "range.toAria": "End time",
+    "pick.custom": "Choose dates",
+    "range.from": "Start date",
+    "range.to": "End date",
     "range.preset7": "7 days",
     "range.preset30": "30 days",
     "range.preset365": "Last year",
@@ -1340,7 +1332,7 @@ const I18N = {
     "err.tooMany": "This file has too many records for this browser to read ({size}). Try a browser on a computer.",
     "err.noSegments": "No Timeline records found in this file ({size}). Choose the location-history.json exported from your phone.",
     "err.noTracks": "No flights were found in this file.",
-    "err.noTracksInRange": "There are no flights in this time range.",
+    "err.noTracksInRange": "There are no flights between these dates.",
 
     "category.walk": "Walking",
     "category.bike": "Cycling",
@@ -1412,11 +1404,9 @@ const I18N = {
     "howto.note": "메뉴 이름은 시기에 따라 조금씩 다를 수 있습니다.",
 
     "pick.h": "돌아보기",
-    "pick.custom": "기간 직접 선택",
-    "range.from": "시작",
-    "range.fromAria": "시작 시각",
-    "range.to": "종료",
-    "range.toAria": "종료 시각",
+    "pick.custom": "날짜로 기간 선택",
+    "range.from": "시작일",
+    "range.to": "종료일",
     "range.preset7": "7일",
     "range.preset30": "30일",
     "range.preset365": "최근 1년",
@@ -1596,11 +1586,9 @@ const I18N = {
     "howto.note": "菜单名称可能因时期略有不同。",
 
     "pick.h": "回顾",
-    "pick.custom": "自选时间范围",
-    "range.from": "开始",
-    "range.fromAria": "开始时间",
-    "range.to": "结束",
-    "range.toAria": "结束时间",
+    "pick.custom": "按日期选择",
+    "range.from": "开始日期",
+    "range.to": "结束日期",
     "range.preset7": "7 天",
     "range.preset30": "30 天",
     "range.preset365": "最近一年",
@@ -1709,7 +1697,7 @@ const I18N = {
     "err.tooMany": "移动记录太多，此浏览器无法全部读取（{size}）。请尝试使用电脑上的浏览器。",
     "err.noSegments": "找不到时间轴记录（{size}）。请选择从手机导出的 location-history.json。",
     "err.noTracks": "没有找到任何航班。",
-    "err.noTracksInRange": "这个时间范围内没有航班。",
+    "err.noTracksInRange": "这段日期内没有航班。",
 
     "category.walk": "步行",
     "category.bike": "骑行",
@@ -1778,11 +1766,9 @@ const I18N = {
     "howto.note": "選單名稱可能因時期略有不同。",
 
     "pick.h": "回顧",
-    "pick.custom": "自選時間範圍",
-    "range.from": "開始",
-    "range.fromAria": "開始時間",
-    "range.to": "結束",
-    "range.toAria": "結束時間",
+    "pick.custom": "依日期選擇",
+    "range.from": "開始日期",
+    "range.to": "結束日期",
     "range.preset7": "7 天",
     "range.preset30": "30 天",
     "range.preset365": "最近一年",
@@ -1891,7 +1877,7 @@ const I18N = {
     "err.tooMany": "移動紀錄太多，此瀏覽器無法全部讀取（{size}）。請改用電腦上的瀏覽器。",
     "err.noSegments": "找不到時間軸紀錄（{size}）。請選擇從手機匯出的 location-history.json。",
     "err.noTracks": "找不到任何航班。",
-    "err.noTracksInRange": "這個時間範圍內沒有航班。",
+    "err.noTracksInRange": "這段日期內沒有航班。",
 
     "category.walk": "步行",
     "category.bike": "自行車",
@@ -2548,25 +2534,7 @@ const dayKey = (ms) => {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 };
 
-/*
- * 期間の時刻は 30 分刻みの一覧から選ぶ。分単位まで刻めても、記録の側が
- * 数十秒〜数分おきなので細かすぎて選びにくい。
- *
- * 一覧の最後は "24:00" (翌日の 0 時)。選んだ時刻はちょうどその瞬間を指す
- * 決まりにしてあるので、終了に "23:30" しか選べないと 1 日の最後の 30 分が
- * 落ちてしまう。
- */
-const TIME_STEP_MIN = 30;
-const DAY_END_TIME = "24:00";
-
-function fillTimeOptions(select) {
-  const html = [];
-  for (let m = 0; m <= 24 * 60; m += TIME_STEP_MIN) {
-    const v = `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`;
-    html.push(`<option value="${v}">${v}</option>`);
-  }
-  select.innerHTML = html.join("");
-}
+const DAY_END_TIME = "24:00"; // 翌日の 0 時
 
 /** 'YYYY-MM-DD' と 'HH:MM' を時刻へ。24:00 は翌日の 0 時になる */
 function stampMs(dayKeyStr, time) {
@@ -3927,9 +3895,6 @@ const $ = (id) => document.getElementById(id);
 const drop = $("drop"), fileInput = $("file"), statusEl = $("status");
 const heroBtn = $("hero"), hideEl = $("hide-home"), hideHintEl = $("hide-hint");
 const fromEl = $("from"), toEl = $("to");
-const fromTimeEl = $("from-time"), toTimeEl = $("to-time");
-fillTimeOptions(fromTimeEl);
-fillTimeOptions(toTimeEl);
 const playBtn = $("play"), seekEl = $("seek"), clockEl = $("clock");
 const exportBtn = $("export"), shareBtn = $("share"), videoBtn = $("video");
 const shareTextEl = $("share-text");
@@ -4186,8 +4151,6 @@ function setRange(pick) {
   }
   fromEl.value = from;
   toEl.value = to;
-  fromTimeEl.value = "00:00";
-  toTimeEl.value = DAY_END_TIME;
   state.pick = pick;
   state.noteKey = null;
 }
@@ -4229,8 +4192,8 @@ for (const btn of document.querySelectorAll("[data-pick]")) {
 onlyEl.addEventListener("change", () => replay(state.pick));
 hideEl.addEventListener("change", render);
 
-// 日付と時刻を直接選んだときは、続けて直すことが多いので、再生までは進めない
-for (const el of [fromEl, toEl, fromTimeEl, toTimeEl]) {
+// 日付を直接選んだときは、続けて直すことが多いので、再生までは進めない
+for (const el of [fromEl, toEl]) {
   el.addEventListener("change", () => { stopPickingHome(); state.pick = "custom"; state.noteKey = null; render(); });
 }
 exportBtn.addEventListener("click", exportJSON);
@@ -4393,15 +4356,9 @@ function render() {
   pauseAnimation();
   if (!state.tracks.length) return;
 
-  const fromDay = fromEl.value || state.minDay;
-  const toDay = toEl.value || state.maxDay;
-  let fromMs = stampMs(fromDay, fromTimeEl.value || "00:00");
-  let toMs = stampMs(toDay, toTimeEl.value || DAY_END_TIME);
-  if (fromMs > toMs) { // 逆に指定されたら入れ替える。日付と時刻は組で動かす
-    [fromEl.value, toEl.value] = [toDay, fromDay];
-    [fromTimeEl.value, toTimeEl.value] = [toTimeEl.value, fromTimeEl.value];
-    [fromMs, toMs] = [toMs, fromMs];
-  }
+  let fromDay = fromEl.value || state.minDay, toDay = toEl.value || state.maxDay;
+  if (fromDay > toDay) [fromEl.value, toEl.value] = [fromDay, toDay] = [toDay, fromDay]; // 逆に指定されたら入れ替える
+  const fromMs = stampMs(fromDay, "00:00"), toMs = stampMs(toDay, DAY_END_TIME);
 
   // 日常の移動を除くときは、期間で切る代わりに抽出した旅行の経路を使う。以降の統計・
   // 共有画像・再生は、どちらの経路でも同じ流れに乗る。自宅が分からなければ、
