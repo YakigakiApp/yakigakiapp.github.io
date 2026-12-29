@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<!-- 自動で作ったファイルです。直接編集せず、scripts/how-to/zh-Hant.html を直してから
+     node scripts/build-timeline-how-to.mjs を実行してください。 -->
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Timeline Visualizer 使用教學｜把 Google 地圖時間軸做成影片</title>
+<meta name="description" content="把 Google 地圖時間軸做成在地圖上播放的旅行影片。介紹 iPhone 和 Android 匯出時間軸的方法、Timeline Visualizer 的用法、安全性，以及找不到選單或檔案無法讀取時的解決方法。" />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<meta name="theme-color" content="#fbfaf8" />
+<link rel="canonical" href="https://path-biz.com/timeline-visualizer/zh-hant/how-to/" />
+<link rel="alternate" hreflang="ja" href="https://path-biz.com/timeline-visualizer/how-to/" />
+<link rel="alternate" hreflang="en" href="https://path-biz.com/timeline-visualizer/en/how-to/" />
+<link rel="alternate" hreflang="ko" href="https://path-biz.com/timeline-visualizer/ko/how-to/" />
+<link rel="alternate" hreflang="zh-Hans" href="https://path-biz.com/timeline-visualizer/zh-hans/how-to/" />
+<link rel="alternate" hreflang="zh-Hant" href="https://path-biz.com/timeline-visualizer/zh-hant/how-to/" />
+<link rel="alternate" hreflang="x-default" href="https://path-biz.com/timeline-visualizer/en/how-to/" />
+<meta property="og:url" content="https://path-biz.com/timeline-visualizer/zh-hant/how-to/" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="PATH" />
+<meta property="og:locale" content="zh_TW" />
+<meta property="og:title" content="Timeline Visualizer 使用教學｜把 Google 地圖時間軸做成影片" />
+<meta property="og:description" content="只用手機就能完成的 3 個步驟，以及安全性和常見問題的解決方法。" />
+<meta property="og:image" content="https://path-biz.com/timeline-visualizer/og-zh-hant.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317191d'/%3E%3Cpath d='M4 10.5 12 7.5 20 10.5 28 7.5v14L20 24.5 12 21.5 4 24.5z' fill='%23fff'/%3E%3Cpath d='M12 7.5v14M20 10.5v14' stroke='%2317191d' stroke-width='1.4'/%3E%3C/svg%3E" />
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-K0WB15YGY2"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-K0WB15YGY2');
+</script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3495204307936814" crossorigin="anonymous"></script>
+<style>
+  :root {
+    --bg: #fbfaf8; --field: #fff; --sunken: #f4f2ee; --line: #e8e5df; --line-2: #d5d1c8;
+    --ink: #17191d; --ink-2: #5f6570;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.9 -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; overflow-wrap: break-word;
+  }
+  .wrap { width: min(680px, 100% - 40px); margin: 0 auto; }
+  a { color: inherit; text-decoration-color: var(--line-2); text-underline-offset: 4px; }
+  a:hover { text-decoration-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .crumbs { padding: 20px 0; font-size: 13px; color: var(--ink-2); }
+  .crumbs span { margin: 0 6px; }
+  h1 { font-size: clamp(25px, 6vw, 34px); line-height: 1.45; letter-spacing: -.02em; margin: 20px 0 12px; }
+  h1, h2, h3 { word-break: auto-phrase; text-wrap: balance; }
+  h2 { font-size: 22px; line-height: 1.5; margin: 56px 0 12px; padding-top: 20px; border-top: 1px solid var(--line); }
+  h3 { font-size: 17px; line-height: 1.6; margin: 32px 0 6px; }
+  p, ol, ul { margin: 0 0 16px; }
+  ol, ul { padding-left: 1.5em; }
+  li { margin-bottom: 6px; }
+  .date, small, figcaption { font-size: 13px; color: var(--ink-2); }
+  .short { background: var(--field); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin: 24px 0; }
+  .short p { margin: 0; }
+  .short ol { margin: 10px 0 12px; }
+  .note { background: var(--sunken); border-radius: 10px; padding: 14px 18px; font-size: 15px; }
+  figure { margin: 24px 0; }
+  figure img { display: block; width: min(100%, 300px); height: auto; border: 1px solid var(--line); border-radius: 10px; }
+  figcaption { margin-top: 8px; }
+  .go { display: inline-block; background: var(--ink); color: var(--field); text-decoration: none; font-weight: 600; border-radius: 10px; padding: 13px 22px; margin: 8px 0 16px; }
+  .go:hover { opacity: .88; }
+  footer { margin-top: 64px; border-top: 1px solid var(--line); padding: 24px 0 48px; font-size: 13px; color: var(--ink-2); }
+  footer nav { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+  .langs { margin-top: 16px; }
+  .langs [aria-current] { color: var(--ink); text-decoration: none; }
+</style>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "@id": "https://path-biz.com/timeline-visualizer/zh-hant/how-to/#article",
+      "mainEntityOfPage": "https://path-biz.com/timeline-visualizer/zh-hant/how-to/",
+      "headline": "Timeline Visualizer 使用教學｜把 Google 地圖時間軸做成影片",
+      "image": "https://path-biz.com/timeline-visualizer/og-zh-hant.jpg",
+      "datePublished": "2026-12-29",
+      "dateModified": "2026-12-29",
+      "inLanguage": "zh-Hant",
+      "author": {
+        "@type": "Organization",
+        "@id": "https://path-biz.com/#organization",
+        "name": "PATH",
+        "url": "https://path-biz.com/"
+      },
+      "publisher": {
+        "@id": "https://path-biz.com/#organization"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "PATH",
+          "item": "https://path-biz.com/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Timeline Visualizer",
+          "item": "https://path-biz.com/timeline-visualizer/?lang=zh-Hant"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "使用教學",
+          "item": "https://path-biz.com/timeline-visualizer/zh-hant/how-to/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<div class="wrap">
+  <nav class="crumbs" aria-label="目前位置"><a href="/?lang=en">PATH</a><span aria-hidden="true">/</span><a href="/timeline-visualizer/?lang=zh-Hant">Timeline Visualizer</a><span aria-hidden="true">/</span>使用教學</nav>
+
+  <main>
+    <h1>Timeline Visualizer 使用教學<br />把 Google 地圖時間軸做成影片</h1>
+    <p class="date">匯出步驟已於 2026 年 12 月 29 日與 Google 說明中心核對。</p>
+
+    <p>Timeline Visualizer 是一個免費的網頁工具，可以把 Google 地圖中保存的移動紀錄，做成在地圖上播放、長度約 30 秒到 1 分鐘的影片。它不是應用程式，用瀏覽器開啟即可使用。</p>
+
+    <div class="short">
+      <p><b>只需 3 個步驟。</b></p>
+      <ol>
+        <li><a href="#export">從手機的 Google 地圖匯出時間軸</a></li>
+        <li><a href="#open">在 Timeline Visualizer 選擇該檔案</a></li>
+        <li><a href="#save">按「儲存影片」</a></li>
+      </ol>
+      <p>只用手機就能完成。也可以先看<a href="#safe">安全性</a>或<a href="#trouble">遇到問題時</a>。</p>
+    </div>
+    <a class="go" href="/timeline-visualizer/?lang=zh-Hant">開啟 Timeline Visualizer</a>
+
+    <figure>
+      <img src="video-sample.webp" width="840" height="1050" alt="用 Timeline Visualizer 製作的影片的最後畫面。世界地圖上畫有旅行路線，上方顯示「2026年旅行回顧 38,969 km」" />
+      <figcaption>影片的最後畫面。這是用虛構的旅行製作的範例。</figcaption>
+    </figure>
+
+    <h2 id="export">1. 匯出時間軸</h2>
+    <p>時間軸儲存在手機裡。iPhone 和 Android 的匯出位置不同，Android 的匯出功能不在地圖應用程式裡。</p>
+
+    <h3 id="iphone">iPhone</h3>
+    <ol>
+      <li>開啟 Google 地圖應用程式，輕觸右上方的個人資料相片。</li>
+      <li>輕觸「設定」。</li>
+      <li>輕觸「個人內容」。也可能顯示為「位置資訊與隱私」等名稱。</li>
+      <li>在「位置資訊設定」下方，輕觸「匯出時間軸資料」。</li>
+      <li>在分享畫面選擇「儲存到檔案」，選好位置後輕觸「儲存」。</li>
+    </ol>
+    <p>檔案名稱是 <b>location-history.json</b>。儲存在「我的 iPhone」資料夾中，之後會更容易找到。</p>
+
+    <h3 id="android">Android</h3>
+    <p>不是從 Google 地圖應用程式，而是從手機的「設定」應用程式（齒輪圖示）開始。</p>
+    <ol>
+      <li>開啟「設定」應用程式。</li>
+      <li>依序輕觸「位置」→「定位服務」→「時間軸」。</li>
+      <li>輕觸「匯出時間軸資料」。不同機型的名稱可能略有不同。</li>
+      <li>輕觸「繼續」。</li>
+      <li>選擇儲存位置，輕觸「儲存」。</li>
+    </ol>
+    <p>看到「匯出完成」的通知就完成了。檔案名稱因裝置而異，例如 Timeline.json。只要結尾是 .json 就可以。</p>
+
+    <h2 id="open">2. 選擇檔案</h2>
+    <ol>
+      <li>用 Chrome 或 Safari 開啟 <a href="/timeline-visualizer/?lang=zh-Hant">Timeline Visualizer</a>。在社群應用程式內開啟時，可能無法儲存。</li>
+      <li>按「選擇檔案」，選取匯出的檔案。</li>
+      <li>選擇想看的時間範圍。按「2026年的旅行」，就會只挑出那一年的旅行來播放。也可以選擇 7 天、30 天、1 年或全部。</li>
+    </ol>
+    <p>想去掉通勤和購物時，請勾選「排除日常移動」。線條的顏色表示步行、火車、汽車、飛機等交通方式。</p>
+    <p>手邊沒有檔案也可以按「觀看示範」，用虛構的旅行看看效果。</p>
+
+    <h2 id="save">3. 儲存影片</h2>
+    <p>按「儲存影片」，就會產生 MP4 影片。完成前請保持頁面開啟，完成後按「下載」。如果想存成一張圖片，請按「儲存圖片」。</p>
+    <p>「隱藏住處周邊」預設開啟，在包含現在住處、半徑約 5 公里的圓內不顯示路線。以前的住處和常去的地方不會隱藏。建議公開前先看一遍影片。</p>
+
+    <h2 id="safe">使用安全嗎？</h2>
+    <ul>
+      <li><b>不會傳送檔案：</b>所選檔案的內容只在你的裝置上處理。影片也是在裝置上製作的。</li>
+      <li><b>不需註冊或安裝：</b>也不會要求登入 Google 帳戶。</li>
+      <li><b>會與外部通訊的內容：</b>地圖從 OpenFreeMap 載入，因此地圖提供者會知道你正在查看的地區。我們使用 Google 的服務來統計頁面造訪次數。</li>
+      <li><b>JSON 資料的處理：</b>從 Google 地圖匯出的時間軸 JSON 資料原樣包含住處和去過的地方，請注意妥善處理。</li>
+      <li><b>發布到社群平台時：</b>將用本工具製作的影片或圖片發布到社群平台時，建議使用隱藏住處周邊等功能。</li>
+    </ul>
+    <p>還有其他同名的工具和應用程式。本文介紹的是 path-biz.com 的 Timeline Visualizer，不適用於其他工具。</p>
+
+    <h2 id="trouble">遇到問題時</h2>
+
+    <h3>找不到「時間軸」</h3>
+    <p>請先把 Google 地圖應用程式更新到最新版本。每個帳戶的時間軸預設都是關閉的，如果從未使用過，就沒有可以匯出的紀錄。Android Go 裝置不支援時間軸；公司或學校帳戶，以及部分國家和地區，也可能無法使用。</p>
+
+    <h3>沒有以前的紀錄</h3>
+    <p>能匯出的只有儲存在這支手機裡的紀錄。常見原因有以下 3 個。</p>
+    <ul>
+      <li><b>更換手機：</b>手機的資料移轉不會轉移時間軸。需要在舊手機上開啟備份，再於新手機的 Google 地圖中匯入。</li>
+      <li><b>自動刪除：</b>可能設定了自動刪除超過 3 個月、18 個月或 36 個月的紀錄。</li>
+      <li><b>恢復原廠設定或刪除應用程式：</b>手機恢復原廠設定後，紀錄會消失。在 iPhone 上，刪除 Google 地圖應用程式也是一樣。</li>
+    </ul>
+    <p>如果有備份，有時可以找回紀錄。在 Google 地圖中輕觸個人資料相片 →「你的時間軸」，再輕觸右上方的雲朵圖示，選取舊裝置的備份並輕觸「匯入」。確認能看到以前的紀錄後，再重新匯出。如果舊手機還在手邊，也可以直接從舊手機匯出。</p>
+
+    <h3>顯示「您在這部裝置上的加密資料已遭鎖定」</h3>
+    <p>如果建立備份的手機還能使用，請在那支手機上開啟時間軸的雲朵圖示。如果系統要求輸入密碼，請重新輸入，之後就可以在新手機上匯入。</p>
+    <p class="note">如果原本的手機已經不在，Google 說明中心的說明是刪除所有現有備份，再重新建立。刪除的備份無法復原，建議先確認其他地方是否還保存著紀錄。</p>
+
+    <h3>想從電腦匯出</h3>
+    <p>電腦版 Google 地圖已經無法使用時間軸。請先在手機上匯出，再透過 Google 雲端硬碟、AirDrop 或傳輸線等傳到電腦。</p>
+
+    <h3>檔案無法讀取或開啟</h3>
+    <ul>
+      <li><b>檔案不完整：</b>在儲存或複製完成之前開啟，就會出現這種情況。請等待完成，或重新匯出。</li>
+      <li><b>檔案還在雲端：</b>如果無法從雲端硬碟等位置開啟，請先儲存到裝置中再選擇。</li>
+      <li><b>檔案較大：</b>如果有很多年的紀錄，檔案可能達到幾十 MB 甚至更大。手機無法讀取時，請用電腦上的 Chrome 試試。</li>
+      <li><b>在社群應用程式內開啟：</b>應用程式內建瀏覽器可能無法正常讀取或儲存檔案。請改用 Chrome 或 Safari 開啟。</li>
+    </ul>
+
+    <h3>想為更換手機做準備</h3>
+    <p>匯出的檔案無法重新匯入 Google 地圖。如果想保留紀錄，請在 Google 地圖的時間軸中開啟備份。</p>
+
+    <h2 id="sources">參考資料</h2>
+    <ul>
+      <li><a href="https://support.google.com/maps/answer/6258979?hl=zh-Hant" target="_blank" rel="noopener">管理 Google 地圖時間軸（Google 地圖說明）</a></li>
+      <li><a href="https://support.google.com/maps/community-guide/427723957?hl=ja" target="_blank" rel="noopener">關於時間軸的常見問題（Google 地圖說明社群，日文）</a></li>
+    </ul>
+    <p><small>Google 正在更新設定畫面，名稱和順序可能會有變化。本文和 Timeline Visualizer 由 PATH 製作，並非 Google 官方產品。</small></p>
+  </main>
+
+  <footer>
+    <nav class="site" aria-label="頁尾">
+      <a href="/?lang=en">PATH</a>
+      <a href="/timeline-visualizer/?lang=zh-Hant">Timeline Visualizer</a>
+      <a href="/passage/en/">Passage</a>
+      <a href="/privacy/">隱私權資訊（英文）</a>
+      <a href="/legal/?lang=en">法律資訊（英文）</a>
+    </nav>
+    <nav class="langs" aria-label="語言">
+      <a href="/timeline-visualizer/how-to/" lang="ja" hreflang="ja">日本語</a>
+      <a href="/timeline-visualizer/en/how-to/" lang="en" hreflang="en">English</a>
+      <a href="/timeline-visualizer/ko/how-to/" lang="ko" hreflang="ko">한국어</a>
+      <a href="/timeline-visualizer/zh-hans/how-to/" lang="zh-Hans" hreflang="zh-Hans">简体中文</a>
+      <a href="/timeline-visualizer/zh-hant/how-to/" lang="zh-Hant" hreflang="zh-Hant" aria-current="page">繁體中文</a>
+    </nav>
+  </footer>
+</div>
+</body>
+</html>

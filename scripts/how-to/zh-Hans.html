@@ -1,0 +1,119 @@
+<!-- meta
+{
+  "title": "Timeline Visualizer 使用教程｜把 Google 地图时间轴做成视频",
+  "description": "把 Google 地图时间轴做成在地图上播放的旅行视频。介绍 iPhone 和 Android 导出时间轴的方法、Timeline Visualizer 的用法、安全性，以及找不到菜单或文件无法读取时的解决办法。",
+  "ogDescription": "只用手机就能完成的 3 个步骤，以及安全性和常见问题的解决办法。",
+  "crumb": "使用教程",
+  "crumbs": "当前位置",
+  "footer": "页脚",
+  "language": "语言",
+  "privacy": "隐私信息（英文）",
+  "legal": "法律信息（英文）"
+}
+-->
+    <h1>Timeline Visualizer 使用教程<br />把 Google 地图时间轴做成视频</h1>
+    <p class="date">导出步骤已于 2026 年 12 月 29 日与 Google 帮助中心核对。</p>
+
+    <p>Timeline Visualizer 是一个免费的网页工具，可以把 Google 地图中保存的移动记录，做成在地图上播放、时长约 30 秒到 1 分钟的视频。它不是应用，用浏览器打开即可使用。</p>
+
+    <div class="short">
+      <p><b>只需 3 个步骤。</b></p>
+      <ol>
+        <li><a href="#export">从手机的 Google 地图导出时间轴</a></li>
+        <li><a href="#open">在 Timeline Visualizer 中选择该文件</a></li>
+        <li><a href="#save">点“保存视频”</a></li>
+      </ol>
+      <p>只用手机就能完成。也可以先看<a href="#safe">安全性</a>或<a href="#trouble">遇到问题时</a>。</p>
+    </div>
+    <a class="go" href="/timeline-visualizer/?lang=zh-Hans">打开 Timeline Visualizer</a>
+
+    <figure>
+      <img src="video-sample.webp" width="840" height="1050" alt="用 Timeline Visualizer 制作的视频的最后画面。世界地图上画有旅行路线，上方显示“2026年旅行回顾 38,969 km”" />
+      <figcaption>视频的最后画面。这是用虚构的旅行制作的示例。</figcaption>
+    </figure>
+
+    <h2 id="export">1. 导出时间轴</h2>
+    <p>时间轴保存在手机里。iPhone 和 Android 的导出位置不同，Android 的导出功能不在地图应用里。</p>
+
+    <h3 id="iphone">iPhone</h3>
+    <ol>
+      <li>打开 Google 地图应用，点按右上角的个人资料照片。</li>
+      <li>点按“设置”。</li>
+      <li>点按“个人内容”。也可能显示为“位置信息与隐私”等名称。</li>
+      <li>在“位置信息设置”下，点按“导出时间轴数据”。</li>
+      <li>在分享界面选择“存储到‘文件’”，选好位置后点按“存储”。</li>
+    </ol>
+    <p>文件名是 <b>location-history.json</b>。保存在“我的 iPhone”文件夹中，之后会更容易找到。</p>
+
+    <h3 id="android">Android</h3>
+    <p>不是从 Google 地图应用，而是从手机的“设置”应用（齿轮图标）开始。</p>
+    <ol>
+      <li>打开“设置”应用。</li>
+      <li>依次点按“位置信息”→“位置信息服务”→“时间轴”。</li>
+      <li>点按“导出时间轴数据”。不同机型的名称可能略有不同。</li>
+      <li>点按“继续”。</li>
+      <li>选择保存位置，点按“保存”。</li>
+    </ol>
+    <p>看到“导出完成”的通知就完成了。文件名因设备而异，例如 Timeline.json。只要以 .json 结尾就可以。</p>
+
+    <h2 id="open">2. 选择文件</h2>
+    <ol>
+      <li>用 Chrome 或 Safari 打开 <a href="/timeline-visualizer/?lang=zh-Hans">Timeline Visualizer</a>。在社交应用内打开时，可能无法保存。</li>
+      <li>点“选择文件”，选中导出的文件。</li>
+      <li>选择想看的时间范围。点“2026年的旅行”，就会只挑出那一年的旅行来播放。也可以选择 7 天、30 天、1 年或全部。</li>
+    </ol>
+    <p>想去掉通勤和购物时，请勾选“排除日常出行”。线条的颜色表示步行、火车、汽车、飞机等交通方式。</p>
+    <p>手头没有文件也可以点“观看演示”，用虚构的旅行看看效果。</p>
+
+    <h2 id="save">3. 保存视频</h2>
+    <p>点“保存视频”，就会生成 MP4 视频。完成前请保持页面打开，完成后点“下载”。如果想保存成一张图片，请点“保存图片”。</p>
+    <p>“隐藏住处周边”默认开启，在包含现在住处、半径约 5 公里的圆内不显示路线。以前的住处和常去的地方不会隐藏。建议公开前先看一遍视频。</p>
+
+    <h2 id="safe">使用安全吗？</h2>
+    <ul>
+      <li><b>不会发送文件：</b>所选文件的内容只在你的设备上处理。视频也是在设备上制作的。</li>
+      <li><b>无需注册或安装：</b>也不会要求登录 Google 账号。</li>
+      <li><b>会与外部通信的内容：</b>地图从 OpenFreeMap 加载，因此地图提供方会知道你正在查看的地区。我们使用 Google 的服务来统计页面访问量。</li>
+      <li><b>JSON 数据的处理：</b>从 Google 地图导出的时间轴 JSON 数据原样包含住处和去过的地方，请注意妥善处理。</li>
+      <li><b>发布到社交平台时：</b>将用本工具制作的视频或图片发布到社交平台时，建议使用隐藏住处周边等功能。</li>
+    </ul>
+    <p>还有其他同名的工具和应用。本文介绍的是 path-biz.com 的 Timeline Visualizer，不适用于其他工具。</p>
+
+    <h2 id="trouble">遇到问题时</h2>
+
+    <h3>找不到“时间轴”</h3>
+    <p>请先把 Google 地图应用更新到最新版本。每个账号的时间轴默认都是关闭的，如果从未使用过，就没有可以导出的记录。Android Go 设备不支持时间轴；工作或学校账号，以及部分国家和地区，也可能无法使用。</p>
+
+    <h3>没有以前的记录</h3>
+    <p>能导出的只有保存在这部手机里的记录。常见原因有以下 3 个。</p>
+    <ul>
+      <li><b>更换手机：</b>手机的数据迁移不会转移时间轴。需要在旧手机上开启备份，再在新手机的 Google 地图中导入。</li>
+      <li><b>自动删除：</b>可能设置了自动删除超过 3 个月、18 个月或 36 个月的记录。</li>
+      <li><b>恢复出厂设置或删除应用：</b>手机恢复出厂设置后，记录会消失。在 iPhone 上，删除 Google 地图应用也是一样。</li>
+    </ul>
+    <p>如果有备份，有时可以找回记录。在 Google 地图中点按个人资料照片 →“您的时间轴”，再点按右上角的云朵图标，选择旧设备的备份并点按“导入”。确认能看到以前的记录后，再重新导出。如果旧手机还在手边，也可以直接从旧手机导出。</p>
+
+    <h3>显示“您在此设备上的加密数据已被锁定”</h3>
+    <p>如果创建备份的手机还能使用，请在那部手机上打开时间轴的云朵图标。如果系统要求输入密码，请重新输入，之后就可以在新手机上导入。</p>
+    <p class="note">如果原来的手机已经不在，Google 帮助中心的说明是删除所有现有备份，再重新创建。删除的备份无法恢复，建议先确认其他地方是否还保存着记录。</p>
+
+    <h3>想从电脑导出</h3>
+    <p>电脑版 Google 地图已经无法使用时间轴。请先在手机上导出，再通过 Google 云端硬盘、AirDrop 或数据线等传到电脑。</p>
+
+    <h3>文件无法读取或打开</h3>
+    <ul>
+      <li><b>文件不完整：</b>在保存或复制完成之前打开，就会出现这种情况。请等待完成，或重新导出。</li>
+      <li><b>文件还在云端：</b>如果无法从云端硬盘等位置打开，请先保存到设备中再选择。</li>
+      <li><b>文件较大：</b>如果有很多年的记录，文件可能达到几十 MB 甚至更大。手机无法读取时，请用电脑上的 Chrome 试试。</li>
+      <li><b>在社交应用内打开：</b>应用内浏览器可能无法正常读取或保存文件。请改用 Chrome 或 Safari 打开。</li>
+    </ul>
+
+    <h3>想为更换手机做准备</h3>
+    <p>导出的文件无法重新导入 Google 地图。如果想保留记录，请在 Google 地图的时间轴中开启备份。</p>
+
+    <h2 id="sources">参考资料</h2>
+    <ul>
+      <li><a href="https://support.google.com/maps/answer/6258979?hl=zh-Hans" target="_blank" rel="noopener">管理 Google 地图时间轴（地图帮助）</a></li>
+      <li><a href="https://support.google.com/maps/community-guide/427723957?hl=ja" target="_blank" rel="noopener">关于时间轴的常见问题（Google 地图帮助社区，日文）</a></li>
+    </ul>
+    <p><small>Google 正在更新设置界面，名称和顺序可能会有变化。本文和 Timeline Visualizer 由 PATH 制作，并非 Google 官方产品。</small></p>

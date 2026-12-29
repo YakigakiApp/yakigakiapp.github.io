@@ -319,8 +319,7 @@
   .howto li:last-child { margin-bottom: 0; }
   .howto li::marker { color: var(--ink-3); }
   .howto a { color: var(--ink); text-underline-offset: 3px; }
-  .howto .ja-only { margin-top: 6px; }
-  html:not([lang="ja"]) .ja-only { display: none; } /* 解説の記事は日本語だけ */
+  .howto .guide { margin-top: 6px; }
   .howto .note {
     margin-top: 12px; padding-top: 10px;
     border-top: 1px solid var(--line); color: var(--ink-3);
@@ -944,6 +943,7 @@
         <p data-i18n-html="howto.android.html">From the <b>device Settings</b>, not the Maps app. Settings →&nbsp;Location →&nbsp;Location services →&nbsp;Timeline →&nbsp;<b>Export Timeline data</b> →&nbsp;Continue →&nbsp;choose where to save</p>
       </div>
       <p class="note" data-i18n="howto.note">The saved file is a .json file, such as location-history.json. Menu names may vary slightly by device and version.</p>
+      <p class="guide"><a href="how-to/" data-guide data-i18n="guide.full">Full guide and troubleshooting</a></p>
     </details>
     <div class="privacy">
       <p data-i18n-html="privacy.html">Loading the file, drawing the map, making images and videos: the contents of your file are processed <b>entirely on your own device</b>. They are never sent out or stored elsewhere.</p>
@@ -958,6 +958,7 @@
       <p data-i18n="faq.a1">It is a free web tool that turns your Google Maps Timeline, the record of where you have been, into a video that plays across a map. It is not an app: just open it in your browser. It is an unofficial tool made by PATH, not a Google service.</p>
       <h3 data-i18n="faq.q2">How do I make a video?</h3>
       <p data-i18n="faq.a2">Export your Timeline from Google Maps on your phone, choose the file with “Choose a file” on this page, then press “Save video”. You can do it all on your phone. Saving may not work inside a social media app, so open this page in Chrome or Safari.</p>
+      <p class="guide"><a href="how-to/" data-guide data-i18n="guide.more">See the full guide</a></p>
       <h3 data-i18n="faq.q3">Is it safe to use?</h3>
       <p data-i18n="faq.a3">The contents of your file are processed on your own device and never sent out. There is nothing to sign up for or install. The Timeline JSON data you export from Google Maps contains a full record of your home and the places you visited, so please handle it with care. When you post videos or images made with this tool on social media, we recommend using features such as hiding the area around home.</p>
       <h3 data-i18n="faq.q4">Which file should I choose?</h3>
@@ -1120,6 +1121,7 @@
     <a href="/?lang=en">PATH</a>
     <a href="/passage/en/">Passage</a>
     <a href="/ratiofit/en/">RatioFit</a>
+    <a href="how-to/" data-guide data-i18n="guide.name">How to use</a>
     <a href="https://sites.google.com/view/passage-app-privacypolicy" target="_blank" rel="noopener" data-i18n="footer.privacy">Privacy Policy</a>
   <nav class="policy-links" aria-label="Privacy and legal"><a href="/privacy/">Privacy information</a><a href="/legal/?lang=en">Legal information</a></nav></footer>
 </div>
@@ -1383,6 +1385,9 @@ const I18N = {
     "away.early": "アプリ内ブラウザでは、動画や画像を保存できません。保存したいときは、ファイルを選ぶ前に {browser} で開いてください。",
 
     "split.aria": "地図と操作パネルの高さの比率",
+    "guide.full": "くわしい使い方と、うまくいかないとき",
+    "guide.more": "使い方をくわしく見る",
+    "guide.name": "使い方",
     "footer.privacy": "プライバシーポリシー",
 
     "status.loading": "読み込み中… ({mb} MB)",
@@ -1605,6 +1610,9 @@ const I18N = {
     "away.early": "Videos and images can't be saved in an in-app browser. To save them, open this page in {browser} before choosing your file.",
 
     "split.aria": "Height ratio between map and panel",
+    "guide.full": "Full guide and troubleshooting",
+    "guide.more": "See the full guide",
+    "guide.name": "How to use",
     "footer.privacy": "Privacy Policy",
 
     "status.loading": "Loading… ({mb} MB)",
@@ -1829,6 +1837,9 @@ const I18N = {
     "away.early": "인앱 브라우저에서는 동영상이나 이미지를 저장할 수 없습니다. 저장하려면 파일을 선택하기 전에 {browser}에서 열어 주세요.",
 
     "split.aria": "지도와 조작 패널의 높이 비율",
+    "guide.full": "자세한 사용법과 문제 해결",
+    "guide.more": "사용법 자세히 보기",
+    "guide.name": "사용법",
     "footer.privacy": "개인정보처리방침",
 
     "status.loading": "불러오는 중… ({mb} MB)",
@@ -1912,7 +1923,7 @@ const I18N = {
 
     "howto.summary": "如何导出时间轴",
     "howto.iphone.html": "Google 地图应用 →&nbsp;头像 →&nbsp;设置 →&nbsp;位置信息与隐私 →&nbsp;<b>导出时间轴数据</b> →&nbsp;存储到文件",
-    "howto.android.html": "不是在地图应用里，而是在<b>设备设置</b>中。设置 →&nbsp;位置信息 →&nbsp;位置服务 →&nbsp;时间轴 →&nbsp;<b>导出时间轴数据</b> →&nbsp;继续 →&nbsp;选择保存位置",
+    "howto.android.html": "不是在地图应用里，而是在<b>设备设置</b>中。设置 →&nbsp;位置信息 →&nbsp;位置信息服务 →&nbsp;时间轴 →&nbsp;<b>导出时间轴数据</b> →&nbsp;继续 →&nbsp;选择保存位置",
     "howto.note": "保存下来的是 location-history.json 等 .json 文件。菜单名称可能因设备和时期略有不同。",
 
     "pick.h": "回顾",
@@ -2052,6 +2063,9 @@ const I18N = {
     "away.early": "应用内浏览器无法保存视频和图片。如需保存，请在选择文件之前用 {browser} 打开。",
 
     "split.aria": "地图与操作面板的高度比例",
+    "guide.full": "详细用法和问题解决",
+    "guide.more": "查看详细用法",
+    "guide.name": "使用教程",
     "footer.privacy": "隐私政策",
 
     "status.loading": "读取中…（{mb} MB）",
@@ -2133,7 +2147,7 @@ const I18N = {
 
     "howto.summary": "如何匯出時間軸",
     "howto.iphone.html": "Google 地圖應用程式 →&nbsp;個人資料相片 →&nbsp;設定 →&nbsp;位置資訊與隱私 →&nbsp;<b>匯出時間軸資料</b> →&nbsp;儲存到檔案",
-    "howto.android.html": "不是在地圖應用程式，而是在<b>裝置設定</b>中。設定 →&nbsp;位置資訊 →&nbsp;定位服務 →&nbsp;時間軸 →&nbsp;<b>匯出時間軸資料</b> →&nbsp;繼續 →&nbsp;選擇儲存位置",
+    "howto.android.html": "不是在地圖應用程式，而是在<b>裝置設定</b>中。設定 →&nbsp;位置 →&nbsp;定位服務 →&nbsp;時間軸 →&nbsp;<b>匯出時間軸資料</b> →&nbsp;繼續 →&nbsp;選擇儲存位置",
     "howto.note": "儲存下來的是 location-history.json 等 .json 檔案。選單名稱可能因裝置與時期略有不同。",
 
     "pick.h": "回顧",
@@ -2273,6 +2287,9 @@ const I18N = {
     "away.early": "應用程式內建瀏覽器無法儲存影片和圖片。如需儲存，請在選擇檔案之前用 {browser} 開啟。",
 
     "split.aria": "地圖與操作面板的高度比例",
+    "guide.full": "詳細用法和問題解決",
+    "guide.more": "查看詳細用法",
+    "guide.name": "使用教學",
     "footer.privacy": "隱私權政策",
 
     "status.loading": "讀取中…（{mb} MB）",
@@ -2344,6 +2361,8 @@ const FALLBACK_LANG = "ja";
 /** このファイル自体が書かれている言語。en/index.html だけが "en" で、ほかの言語はすべて
  *  日本語のページが受け持つ。applyDocumentLang() が lang を書き換える前に読んでおく。 */
 const PAGE_LANG = document.documentElement.lang === "en" ? "en" : FALLBACK_LANG;
+/** 使い方の記事の置き場所 (timeline-visualizer/ から見た相対パス) */
+const GUIDE_PATH = { ja: "how-to/", en: "en/how-to/", ko: "ko/how-to/", "zh-Hans": "zh-hans/how-to/", "zh-Hant": "zh-hant/how-to/" };
 
 /**
  * 言語タグ ("ko-KR", "zh-TW", "ja-JP-u-ca-japanese" など) を、対応している
@@ -2471,6 +2490,11 @@ function applyDocumentLang(lang) {
   });
   document.querySelectorAll("[data-i18n-aria]").forEach((el) => {
     el.setAttribute("aria-label", t(el.getAttribute("data-i18n-aria")));
+  });
+
+  // 使い方の記事は言語ごとに別のページ。英語ページからは 1 階層上を起点にする
+  document.querySelectorAll("[data-guide]").forEach((el) => {
+    el.setAttribute("href", (PAGE_LANG === "en" ? "../" : "") + GUIDE_PATH[lang]);
   });
 
   // Passage のバナー画像も言語に合わせて差し替える。#promo の href (ストア/配布ページ
