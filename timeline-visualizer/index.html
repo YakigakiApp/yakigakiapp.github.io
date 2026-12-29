@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="stylesheet" href="/path/flight-transition.css" />
 <script src="../path/flight-transition.js"></script>
-<title>Timeline Visualizer｜Google マップのタイムライン・移動履歴を地図で可視化</title>
-<meta name="description" content="Google マップから書き出したタイムライン JSON を、移動手段ごとに色分けした地図の再生アニメーションで振り返るツール。旅行だけを抜き出して見たり、画像や動画で保存したりできます。選んだファイルの中身は端末の中だけで処理され、外部に送信されません。" />
+<title>Timeline Visualizer｜Google マップのタイムラインを可視化して動画にする無料ツール</title>
+<meta name="description" content="Google マップから書き出したタイムラインを選ぶだけで、移動の軌跡が地図の上を流れる無料のWebツール。旅行だけを抜き出して、動画（MP4）や画像で保存できます。ファイルの中身は端末の中だけで処理し、外部に送りません。" />
+<meta name="robots" content="index, follow, max-image-preview:large" />
 <meta name="theme-color" content="#fbfaf8" />
 <link rel="canonical" href="https://path-biz.com/timeline-visualizer/" />
 <link rel="alternate" hreflang="ja" href="https://path-biz.com/timeline-visualizer/" />
@@ -15,12 +16,15 @@
 <meta property="og:url" content="https://path-biz.com/timeline-visualizer/" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="PATH" />
-<meta property="og:title" content="Timeline Visualizer｜Google マップのタイムライン・移動履歴を地図で可視化" />
-<meta property="og:description" content="Google マップのタイムラインを、移動手段ごとに色分けした地図で振り返る。選んだファイルの中身は端末の外に出ません。" />
+<meta property="og:title" content="Timeline Visualizer｜Google マップのタイムラインを可視化して動画にする無料ツール" />
+<meta property="og:description" content="Google マップのタイムラインを、30秒から1分ほどの地図の動画に。選んだファイルの中身は端末の外に出ません。" />
 <meta property="og:locale" content="ja_JP" />
-<meta name="twitter:card" content="summary" />
-<meta name="twitter:title" content="Timeline Visualizer｜Google マップの移動履歴を地図で可視化" />
-<meta name="twitter:description" content="Google マップのタイムラインを色分けした地図の再生で振り返り、画像や動画で保存できる、端末内処理のWebツール。" />
+<meta property="og:image" content="https://path-biz.com/timeline-visualizer/og-ja.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Timeline Visualizer｜Google マップのタイムラインを可視化して動画にする無料ツール" />
+<meta name="twitter:description" content="Google マップのタイムラインを、30秒から1分ほどの地図の動画に。選んだファイルの中身は端末の外に出ません。" />
 <!-- 上の title / description / og:* は JS 未実行時の初期表示 (ja)。
      applyLang() が起動時に、選ばれた言語のものへ書き換える。
      英語ページ en/index.html は、このファイルから scripts/build-timeline-en.mjs で作る。
@@ -290,6 +294,11 @@
     border-bottom: 1px solid var(--line-2); padding-bottom: 1px;
   }
   .howto summary::-webkit-details-marker { display: none; }
+  /* 検索や読み上げのために見出しにしてあるだけで、見た目は要約の行のまま */
+  #start .howto summary h2, body.loaded #start .howto summary h2, body.demo #start .howto summary h2 {
+    display: inline; margin: 0; font: inherit; color: inherit;
+    letter-spacing: inherit; text-transform: none;
+  }
   .howto summary::before {
     content: ""; width: 0; height: 0; flex: none;
     border: 3.5px solid transparent; border-left-color: var(--ink-3);
@@ -307,6 +316,9 @@
   .howto li { margin-bottom: 6px; line-height: 1.75; }
   .howto li:last-child { margin-bottom: 0; }
   .howto li::marker { color: var(--ink-3); }
+  .howto a { color: var(--ink); text-underline-offset: 3px; }
+  .howto .ja-only { margin-top: 6px; }
+  html:not([lang="ja"]) .ja-only { display: none; } /* 解説の記事は日本語だけ */
   .howto .note {
     margin-top: 12px; padding-top: 10px;
     border-top: 1px solid var(--line); color: var(--ink-3);
@@ -803,8 +815,8 @@
       "@type": "WebPage",
       "@id": "https://path-biz.com/timeline-visualizer/#webpage",
       "url": "https://path-biz.com/timeline-visualizer/",
-      "name": "Timeline Visualizer｜Google マップのタイムライン・移動履歴を地図で可視化",
-      "description": "Google マップから書き出したタイムライン JSON を、移動手段ごとに色分けした地図の再生アニメーションで振り返るツール。旅行だけを抜き出して見たり、画像や動画で保存したりできます。選んだファイルの中身は端末の中だけで処理され、外部に送信されません。",
+      "name": "Timeline Visualizer｜Google マップのタイムラインを可視化して動画にする無料ツール",
+      "description": "Google マップから書き出したタイムラインを選ぶだけで、移動の軌跡が地図の上を流れる無料のWebツール。旅行だけを抜き出して、動画（MP4）や画像で保存できます。ファイルの中身は端末の中だけで処理し、外部に送りません。",
       "inLanguage": "ja",
       "isPartOf": {
         "@id": "https://path-biz.com/#website"
@@ -839,7 +851,7 @@
       "@id": "https://path-biz.com/timeline-visualizer/#application",
       "name": "Timeline Visualizer",
       "url": "https://path-biz.com/timeline-visualizer/",
-      "description": "Google マップから書き出したタイムライン JSON を、移動手段ごとに色分けした地図の再生アニメーションで振り返るツール。旅行だけを抜き出して見たり、画像や動画で保存したりできます。選んだファイルの中身は端末の中だけで処理され、外部に送信されません。",
+      "description": "Google マップから書き出したタイムラインを選ぶだけで、移動の軌跡が地図の上を流れる無料のWebツール。旅行だけを抜き出して、動画（MP4）や画像で保存できます。ファイルの中身は端末の中だけで処理し、外部に送りません。",
       "applicationCategory": "TravelApplication",
       "operatingSystem": "Any",
       "browserRequirements": "Requires JavaScript and WebGL",
@@ -884,7 +896,7 @@
     </svg>
     <div class="title">
       <h1>Timeline Visualizer</h1>
-      <p class="sub" data-i18n="masthead.sub">Google マップのタイムラインを地図で描く</p>
+      <p class="sub" data-i18n="masthead.sub">Google マップのタイムラインを可視化して動画に</p>
     </div>
     <div class="lang-picker">
       <!-- 地球儀。経線を 1 本入れただけの形で、15px でも潰れない -->
@@ -907,7 +919,7 @@
 
   <section id="start">
     <h2 data-i18n="file.h">別のファイルを開く</h2>
-    <p class="lead" data-i18n="start.lead">Google マップのタイムラインを選ぶだけ。移動の記録が、地図の上を 30 秒から 1 分ほどで流れます。</p>
+    <p class="lead" data-i18n="start.lead">Google マップのタイムラインを選ぶだけ。移動の記録が地図の上を 30 秒から 1 分ほどで流れ、動画でも保存できます。</p>
     <!-- ほかのアプリの中で開いていて、保存ができないときだけ出す -->
     <div id="away-early" hidden>
       <p id="away-early-text"></p>
@@ -920,7 +932,7 @@
     <input type="file" id="file" accept=".json,application/json" />
     <div id="status" role="status"></div>
     <details class="howto" id="howto" open>
-      <summary data-i18n="howto.summary">タイムラインの書き出し方</summary>
+      <summary><h2 data-i18n="howto.summary">タイムラインの書き出し方</h2></summary>
       <div id="howto-ios">
         <h3>iPhone</h3>
         <p data-i18n-html="howto.iphone.html">Google マップアプリ →&nbsp;プロフィール写真 →&nbsp;設定 →&nbsp;位置情報とプライバシー →&nbsp;<b>タイムライン データをエクスポート</b> →&nbsp;ファイルに保存</p>
@@ -929,14 +941,30 @@
         <h3>Android</h3>
         <p data-i18n-html="howto.android.html">マップアプリではなく<b>端末の設定</b>から。設定 →&nbsp;位置情報 →&nbsp;位置情報サービス →&nbsp;タイムライン →&nbsp;<b>タイムライン データをエクスポート</b> →&nbsp;続行 →&nbsp;保存先を選ぶ</p>
       </div>
-      <p class="note" data-i18n="howto.note">保存されるのは location-history.json です。メニューの名前は、端末や時期によって少し違うことがあります。</p>
+      <p class="note" data-i18n="howto.note">保存されるのは location-history.json などの、末尾が .json のファイルです。メニューの名前は、端末や時期によって少し違うことがあります。</p>
+      <p class="ja-only"><a href="how-to/">くわしい使い方と、うまくいかないとき</a></p>
     </details>
     <div class="privacy">
       <p data-i18n-html="privacy.html">選んだファイルの中身は、読み込みから地図への描画、画像や動画の作成まで、<b>すべてお使いの端末の中だけ</b>で処理されます。外部に送信されることも、保存されることもありません。</p>
     </div>
     <details class="howto">
-      <summary data-i18n="about.title">Timeline Visualizerでできること</summary>
+      <summary><h2 data-i18n="about.title">Timeline Visualizerでできること</h2></summary>
       <p data-i18n="about.description">Google マップから書き出したタイムラインのJSONを読み込み、移動履歴を地図で可視化するWebツールです。期間を選ぶと、徒歩・電車・車・飛行機などの経路が色分けされて流れます。日常の移動を除いて、旅行だけを振り返ることもできます。移動距離や移動時間を確かめ、画像や動画で保存できます。新しい位置情報の記録は行いません。</p>
+    </details>
+    <details class="howto">
+      <summary><h2 data-i18n="faq.h">よくある質問</h2></summary>
+      <h3 data-i18n="faq.q1">これは何ですか？アプリですか？</h3>
+      <p data-i18n="faq.a1">Google マップのタイムライン（移動の記録）を、地図の上を流れる動画にする無料のWebツールです。アプリではなく、ブラウザで開くだけで使えます。PATH が作った非公式のツールで、Google のサービスではありません。</p>
+      <h3 data-i18n="faq.q2">どうやって作りますか？</h3>
+      <p data-i18n="faq.a2">スマホの Google マップからタイムラインを書き出し、このページの「ファイルを選ぶ」で選んで、「動画を保存」を押します。スマホだけでできます。SNSアプリの中で開くと保存できないことがあるので、Chrome か Safari で開いてください。</p>
+      <h3 data-i18n="faq.q3">安全に使えますか？</h3>
+      <p data-i18n="faq.a3">選んだファイルの中身は端末の中だけで処理し、外部に送りません。登録やインストールもいりません。Google マップから書き出したタイムラインのJSONデータは、自宅や行き先の記録がそのまま入っているため、取り扱いにご注意ください。本ツールで作成した動画や画像をSNSに上げる際は、自宅を隠す機能などを使用することをお勧めします。</p>
+      <h3 data-i18n="faq.q4">どのファイルを選べばいいですか？</h3>
+      <p data-i18n="faq.a4">スマホの Google マップのタイムラインから書き出した、末尾が .json のファイルです。名前は端末によって違い、location-history.json のほか、Timeline.json などのこともあります。</p>
+      <h3 data-i18n="faq.q5">旅行だけを動画にできますか？</h3>
+      <p data-i18n="faq.a5">はい。ファイルを選んだあと「日常の移動を除く」を入れ、「動画を保存」を押すと、旅行だけの動画（MP4）になります。</p>
+      <h3 data-i18n="faq.q6">動画に自宅の場所は映りますか？</h3>
+      <p data-i18n="faq.a6">「自宅の周辺を隠す」が初めから入っていて、今の自宅を含む半径約5kmの円の中には線を出しません。前に住んでいた家は隠しません。公開する前に、一度見ておくことをお勧めします。</p>
     </details>
   </section>
 
@@ -1179,21 +1207,34 @@
 
 const I18N = {
   ja: {
+    "faq.h": "よくある質問",
+    "faq.q1": "これは何ですか？アプリですか？",
+    "faq.a1": "Google マップのタイムライン（移動の記録）を、地図の上を流れる動画にする無料のWebツールです。アプリではなく、ブラウザで開くだけで使えます。PATH が作った非公式のツールで、Google のサービスではありません。",
+    "faq.q2": "どうやって作りますか？",
+    "faq.a2": "スマホの Google マップからタイムラインを書き出し、このページの「ファイルを選ぶ」で選んで、「動画を保存」を押します。スマホだけでできます。SNSアプリの中で開くと保存できないことがあるので、Chrome か Safari で開いてください。",
+    "faq.q3": "安全に使えますか？",
+    "faq.a3": "選んだファイルの中身は端末の中だけで処理し、外部に送りません。登録やインストールもいりません。Google マップから書き出したタイムラインのJSONデータは、自宅や行き先の記録がそのまま入っているため、取り扱いにご注意ください。本ツールで作成した動画や画像をSNSに上げる際は、自宅を隠す機能などを使用することをお勧めします。",
+    "faq.q4": "どのファイルを選べばいいですか？",
+    "faq.a4": "スマホの Google マップのタイムラインから書き出した、末尾が .json のファイルです。名前は端末によって違い、location-history.json のほか、Timeline.json などのこともあります。",
+    "faq.q5": "旅行だけを動画にできますか？",
+    "faq.a5": "はい。ファイルを選んだあと「日常の移動を除く」を入れ、「動画を保存」を押すと、旅行だけの動画（MP4）になります。",
+    "faq.q6": "動画に自宅の場所は映りますか？",
+    "faq.a6": "「自宅の周辺を隠す」が初めから入っていて、今の自宅を含む半径約5kmの円の中には線を出しません。前に住んでいた家は隠しません。公開する前に、一度見ておくことをお勧めします。",
     "about.title": "Timeline Visualizerでできること",
     "about.description": "Google マップから書き出したタイムラインのJSONを読み込み、移動履歴を地図で可視化するWebツールです。期間を選ぶと、徒歩・電車・車・飛行機などの経路が色分けされて流れます。日常の移動を除いて、旅行だけを振り返ることもできます。移動距離や移動時間を確かめ、画像や動画で保存できます。新しい位置情報の記録は行いません。",
-    "meta.title": "Timeline Visualizer｜Google マップのタイムライン・移動履歴を地図で可視化",
-    "meta.description": "Google マップから書き出したタイムライン JSON を、移動手段ごとに色分けした地図の再生アニメーションで振り返るツール。旅行だけを抜き出して見たり、画像や動画で保存したりできます。選んだファイルの中身は端末の中だけで処理され、外部に送信されません。",
-    "meta.ogTitle": "Timeline Visualizer",
-    "meta.ogDescription": "Google マップのタイムラインを、移動手段ごとに色分けした地図で振り返る。選んだファイルの中身は端末の外に出ません。",
+    "meta.title": "Timeline Visualizer｜Google マップのタイムラインを可視化して動画にする無料ツール",
+    "meta.description": "Google マップから書き出したタイムラインを選ぶだけで、移動の軌跡が地図の上を流れる無料のWebツール。旅行だけを抜き出して、動画（MP4）や画像で保存できます。ファイルの中身は端末の中だけで処理し、外部に送りません。",
+    "meta.ogTitle": "Timeline Visualizer｜Google マップのタイムラインを可視化して動画にする無料ツール",
+    "meta.ogDescription": "Google マップのタイムラインを、30秒から1分ほどの地図の動画に。選んだファイルの中身は端末の外に出ません。",
     "map.unsupported": "このブラウザでは地図の表示に必要なWebGLを利用できません。説明と書き出し手順は引き続きご覧いただけます。",
     "map.loadFailed": "地図を初期化できませんでした。時間をおいて再読み込みしてください。説明と書き出し手順は引き続きご覧いただけます。",
 
     "promo.alt": "Passage: Mapping Your Moments — 思い出の旅の軌跡を残しませんか？",
 
-    "masthead.sub": "Google マップのタイムラインを地図で描く",
+    "masthead.sub": "Google マップのタイムラインを可視化して動画に",
     "lang.toggleAria": "表示言語",
 
-    "start.lead": "Google マップのタイムラインを選ぶだけ。移動の記録が、地図の上を 30 秒から 1 分ほどで流れます。",
+    "start.lead": "Google マップのタイムラインを選ぶだけ。移動の記録が地図の上を 30 秒から 1 分ほどで流れ、動画でも保存できます。",
     "file.h": "別のファイルを開く",
     "drop.title": "ファイルを選ぶ",
     "drop.sub": "location-history.json（ドロップもできます）",
@@ -1203,7 +1244,7 @@ const I18N = {
     "howto.summary": "タイムラインの書き出し方",
     "howto.iphone.html": "Google マップアプリ →&nbsp;プロフィール写真 →&nbsp;設定 →&nbsp;位置情報とプライバシー →&nbsp;<b>タイムライン データをエクスポート</b> →&nbsp;ファイルに保存",
     "howto.android.html": "マップアプリではなく<b>端末の設定</b>から。設定 →&nbsp;位置情報 →&nbsp;位置情報サービス →&nbsp;タイムライン →&nbsp;<b>タイムライン データをエクスポート</b> →&nbsp;続行 →&nbsp;保存先を選ぶ",
-    "howto.note": "保存されるのは location-history.json です。メニューの名前は、端末や時期によって少し違うことがあります。",
+    "howto.note": "保存されるのは location-history.json などの、末尾が .json のファイルです。メニューの名前は、端末や時期によって少し違うことがあります。",
 
     "pick.h": "振り返る",
     "pick.custom": "期間を細かく選ぶ",
@@ -1386,21 +1427,34 @@ const I18N = {
   },
 
   en: {
+    "faq.h": "Frequently asked questions",
+    "faq.q1": "What is this? Is it an app?",
+    "faq.a1": "It is a free web tool that turns your Google Maps Timeline, the record of where you have been, into a video that plays across a map. It is not an app: just open it in your browser. It is an unofficial tool made by PATH, not a Google service.",
+    "faq.q2": "How do I make a video?",
+    "faq.a2": "Export your Timeline from Google Maps on your phone, choose the file with “Choose a file” on this page, then press “Save video”. You can do it all on your phone. Saving may not work inside a social media app, so open this page in Chrome or Safari.",
+    "faq.q3": "Is it safe to use?",
+    "faq.a3": "The contents of your file are processed on your own device and never sent out. There is nothing to sign up for or install. The Timeline JSON data you export from Google Maps contains a full record of your home and the places you visited, so please handle it with care. When you post videos or images made with this tool on social media, we recommend using features such as hiding the area around home.",
+    "faq.q4": "Which file should I choose?",
+    "faq.a4": "The .json file you exported from the Google Maps Timeline on your phone. The name depends on the device: location-history.json, Timeline.json or something similar.",
+    "faq.q5": "Can I make a video of just my trips?",
+    "faq.a5": "Yes. After choosing your file, turn on “Hide everyday travel” and press “Save video” to get an MP4 of your trips alone.",
+    "faq.q6": "Will the video show where I live?",
+    "faq.a6": "“Hide the area around home” is on from the start, so no lines are drawn inside a circle, about 5 km in radius, that contains your current home. Former homes are not hidden, so we recommend watching the video before you share it.",
     "about.title": "What Timeline Visualizer does",
     "about.description": "Load a Timeline JSON file exported from Google Maps to visualize your location history on a map. Pick a period and your routes play back, color-coded by walking, train, car, plane and other transport modes. You can hide everyday travel and look back on your trips alone. Review travel distance and time, and save the result as an image or a video. This tool does not record new locations.",
-    "meta.title": "Timeline Visualizer — Replay your Google Maps Timeline on a map",
-    "meta.description": "Turn the Timeline file you exported from Google Maps into an animated map, color-coded by transport mode. Look back on just your trips, and save an image or a video. The file you select is processed entirely on your device and never sent anywhere.",
-    "meta.ogTitle": "Timeline Visualizer",
+    "meta.title": "Timeline Visualizer — Turn your Google Maps Timeline into a map video",
+    "meta.description": "Free web tool that turns your Google Maps Timeline export into an animated travel map. Pick just your trips and save an MP4 video or an image. No sign-up, and your file is processed on your device, never uploaded.",
+    "meta.ogTitle": "Timeline Visualizer — Turn your Google Maps Timeline into a map video",
     "meta.ogDescription": "Relive your Google Maps Timeline as a map color-coded by transport mode. The file you select never leaves your device.",
     "map.unsupported": "This browser cannot use the WebGL required to display the map. You can still read the instructions and export steps.",
     "map.loadFailed": "The map could not be initialized. Please reload the page and try again. You can still read the instructions and export steps.",
 
     "promo.alt": "Passage: Mapping Your Moments — Capture Every Move, Memory",
 
-    "masthead.sub": "Replay your Google Maps Timeline on a map",
+    "masthead.sub": "Google Maps Timeline to map and video",
     "lang.toggleAria": "Display language",
 
-    "start.lead": "Just choose your Google Maps Timeline file. Your journeys play across the map in about 30 seconds to a minute.",
+    "start.lead": "Just choose your Google Maps Timeline file. Your journeys play across the map in about 30 seconds to a minute, and you can save them as a video.",
     "file.h": "Open another file",
     "drop.title": "Choose a file",
     "drop.sub": "location-history.json (you can also drop it here)",
@@ -1412,7 +1466,7 @@ const I18N = {
     // 書いていたが、そういう項目は無かった)。Android の方は未確認のまま。
     "howto.iphone.html": "Google Maps app →&nbsp;your profile picture →&nbsp;Settings →&nbsp;Location &amp; Privacy →&nbsp;<b>Export Timeline data</b> →&nbsp;Save to Files",
     "howto.android.html": "From the <b>device Settings</b>, not the Maps app. Settings →&nbsp;Location →&nbsp;Location services →&nbsp;Timeline →&nbsp;<b>Export Timeline data</b> →&nbsp;Continue →&nbsp;choose where to save",
-    "howto.note": "The saved file is named location-history.json. Menu names may vary slightly by device and version.",
+    "howto.note": "The saved file is a .json file, such as location-history.json. Menu names may vary slightly by device and version.",
 
     "pick.h": "Look back",
     "pick.custom": "Choose exact dates",
@@ -1595,6 +1649,19 @@ const I18N = {
   },
 
   ko: {
+    "faq.h": "자주 묻는 질문",
+    "faq.q1": "이건 무엇인가요? 앱인가요?",
+    "faq.a1": "Google 지도 타임라인(이동 기록)을 지도 위에 펼쳐지는 동영상으로 만드는 무료 웹 도구입니다. 앱이 아니라 브라우저에서 열기만 하면 됩니다. PATH가 만든 비공식 도구이며 Google 서비스가 아닙니다.",
+    "faq.q2": "어떻게 만드나요?",
+    "faq.a2": "스마트폰의 Google 지도에서 타임라인을 내보내고, 이 페이지의 ‘파일 선택’에서 고른 뒤 ‘동영상 저장’을 누르세요. 스마트폰만으로 할 수 있습니다. SNS 앱 안에서 열면 저장되지 않을 수 있으니 Chrome이나 Safari에서 열어 주세요.",
+    "faq.q3": "안전한가요?",
+    "faq.a3": "선택한 파일의 내용은 기기 안에서만 처리되며 외부로 전송되지 않습니다. 회원 가입이나 설치도 필요 없습니다. Google 지도에서 내보낸 타임라인 JSON 데이터에는 집과 방문한 곳의 기록이 그대로 들어 있으니 취급에 주의해 주세요. 이 도구로 만든 동영상이나 이미지를 SNS에 올릴 때는 집 주변 숨기기 같은 기능을 사용하는 것을 권장합니다.",
+    "faq.q4": "어떤 파일을 선택해야 하나요?",
+    "faq.a4": "스마트폰의 Google 지도 타임라인에서 내보낸 .json 파일입니다. 이름은 기기에 따라 location-history.json이나 Timeline.json 등으로 다를 수 있습니다.",
+    "faq.q5": "여행만 동영상으로 만들 수 있나요?",
+    "faq.a5": "네. 파일을 선택한 뒤 ‘일상 이동 제외’를 켜고 ‘동영상 저장’을 누르면 여행만 담은 MP4가 만들어집니다.",
+    "faq.q6": "동영상에 집 위치가 나오나요?",
+    "faq.a6": "‘집 주변 숨기기’가 처음부터 켜져 있어, 지금 사는 집이 포함된 반경 약 5km의 원 안에는 선을 표시하지 않습니다. 예전에 살던 집은 숨기지 않으므로, 공개하기 전에 한번 확인하는 것을 권장합니다.",
     "about.title": "Timeline Visualizer로 할 수 있는 일",
     "about.description": "Google 지도에서 내보낸 타임라인 JSON 파일을 불러와 이동 기록을 지도에 표시하는 웹 도구입니다. 기간을 선택하면 도보, 기차, 자동차, 비행기 등 이동 수단별로 색을 나눈 경로가 재생됩니다. 일상 이동을 제외하고 여행만 돌아볼 수도 있습니다. 이동 거리와 시간을 확인하고 이미지나 동영상으로 저장할 수 있습니다. 새로운 위치 정보는 기록하지 않습니다.",
     "meta.title": "Timeline Visualizer — Google 지도 타임라인을 지도에 그리기",
@@ -1609,7 +1676,7 @@ const I18N = {
     "masthead.sub": "Google 지도 타임라인을 지도에 그립니다",
     "lang.toggleAria": "표시 언어",
 
-    "start.lead": "Google 지도 타임라인 파일만 선택하세요. 이동 기록이 30초에서 1분 정도로 지도 위에 펼쳐집니다.",
+    "start.lead": "Google 지도 타임라인 파일만 선택하세요. 이동 기록이 30초에서 1분 정도로 지도 위에 펼쳐지고, 동영상으로도 저장할 수 있습니다.",
     "file.h": "다른 파일 열기",
     "drop.title": "파일 선택",
     "drop.sub": "location-history.json (여기에 놓아도 됩니다)",
@@ -1623,7 +1690,7 @@ const I18N = {
     // 直すとしたら訳語だけのはず。
     "howto.iphone.html": "Google 지도 앱 →&nbsp;프로필 사진 →&nbsp;설정 →&nbsp;위치 및 개인정보 보호 →&nbsp;<b>타임라인 데이터 내보내기</b> →&nbsp;파일에 저장",
     "howto.android.html": "지도 앱이 아니라 <b>기기 설정</b>에서. 설정 →&nbsp;위치 →&nbsp;위치 서비스 →&nbsp;타임라인 →&nbsp;<b>타임라인 데이터 내보내기</b> →&nbsp;계속 →&nbsp;저장 위치 선택",
-    "howto.note": "저장되는 파일은 location-history.json입니다. 메뉴 이름은 기기나 시기에 따라 조금씩 다를 수 있습니다.",
+    "howto.note": "저장되는 파일은 location-history.json 같은 .json 파일입니다. 메뉴 이름은 기기나 시기에 따라 조금씩 다를 수 있습니다.",
 
     "pick.h": "돌아보기",
     "pick.custom": "기간 직접 선택",
@@ -1809,6 +1876,19 @@ const I18N = {
   // Google へアクセスできないため)。項目そのものは日英で実機確認した
   // 「位置情報とプライバシー / Location & Privacy」に合わせてある。
   "zh-Hans": {
+    "faq.h": "常见问题",
+    "faq.q1": "这是什么？是应用吗？",
+    "faq.a1": "这是一个免费的网页工具，可以把 Google 地图时间轴（移动记录）变成在地图上播放的视频。它不是应用，用浏览器打开即可使用。它是 PATH 制作的非官方工具，不是 Google 的服务。",
+    "faq.q2": "怎么制作视频？",
+    "faq.a2": "从手机的 Google 地图导出时间轴，在本页点“选择文件”选中它，再点“保存视频”。只用手机就能完成。在社交应用内打开时可能无法保存，请用 Chrome 或 Safari 打开。",
+    "faq.q3": "使用安全吗？",
+    "faq.a3": "所选文件的内容只在你的设备上处理，不会发送到外部，也无需注册或安装。从 Google 地图导出的时间轴 JSON 数据原样包含住处和去过的地方，请注意妥善处理。将用本工具制作的视频或图片发布到社交平台时，建议使用隐藏住处周边等功能。",
+    "faq.q4": "应该选择哪个文件？",
+    "faq.a4": "选择从手机 Google 地图时间轴导出的 .json 文件。文件名因设备而异，可能是 location-history.json 或 Timeline.json 等。",
+    "faq.q5": "可以只把旅行做成视频吗？",
+    "faq.a5": "可以。选择文件后勾选“排除日常出行”，再点“保存视频”，就会得到只包含旅行的 MP4。",
+    "faq.q6": "视频会显示我家的位置吗？",
+    "faq.a6": "“隐藏住处周边”默认开启，在包含现在住处、半径约 5 公里的圆内不显示路线。以前的住处不会隐藏，建议公开前先看一遍。",
     "about.title": "Timeline Visualizer 的功能",
     "about.description": "导入从 Google 地图导出的时间轴 JSON 文件，在地图上查看移动记录。选择时间范围后，步行、火车、汽车、飞机等路线会按颜色区分并依次播放。也可以排除日常出行，只回顾旅行。可查看移动距离和时间，并保存为图片或视频。本工具不会记录新的位置信息。",
     "meta.title": "Timeline Visualizer — 在地图上绘制你的 Google 地图时间轴",
@@ -1823,7 +1903,7 @@ const I18N = {
     "masthead.sub": "在地图上绘制你的 Google 地图时间轴",
     "lang.toggleAria": "显示语言",
 
-    "start.lead": "只需选择 Google 地图的时间轴文件，你的移动记录就会在地图上用 30 秒到 1 分钟左右播放一遍。",
+    "start.lead": "只需选择 Google 地图的时间轴文件，你的移动记录就会在地图上用 30 秒到 1 分钟左右播放一遍，还能保存为视频。",
     "file.h": "打开其他文件",
     "drop.title": "选择文件",
     "drop.sub": "location-history.json（也可以拖放到这里）",
@@ -1833,7 +1913,7 @@ const I18N = {
     "howto.summary": "如何导出时间轴",
     "howto.iphone.html": "Google 地图应用 →&nbsp;头像 →&nbsp;设置 →&nbsp;位置信息与隐私 →&nbsp;<b>导出时间轴数据</b> →&nbsp;存储到文件",
     "howto.android.html": "不是在地图应用里，而是在<b>设备设置</b>中。设置 →&nbsp;位置信息 →&nbsp;位置服务 →&nbsp;时间轴 →&nbsp;<b>导出时间轴数据</b> →&nbsp;继续 →&nbsp;选择保存位置",
-    "howto.note": "保存下来的文件名为 location-history.json。菜单名称可能因设备和时期略有不同。",
+    "howto.note": "保存下来的是 location-history.json 等 .json 文件。菜单名称可能因设备和时期略有不同。",
 
     "pick.h": "回顾",
     "pick.custom": "自选时间范围",
@@ -2017,6 +2097,19 @@ const I18N = {
 
   // 繁体字 (台湾の言い回しに寄せた)。メニュー名は簡体字と同じく未確認。
   "zh-Hant": {
+    "faq.h": "常見問題",
+    "faq.q1": "這是什麼？是應用程式嗎？",
+    "faq.a1": "這是一個免費的網頁工具，可以把 Google 地圖時間軸（移動紀錄）變成在地圖上播放的影片。它不是應用程式，用瀏覽器開啟即可使用。它是 PATH 製作的非官方工具，不是 Google 的服務。",
+    "faq.q2": "怎麼製作影片？",
+    "faq.a2": "從手機的 Google 地圖匯出時間軸，在本頁按「選擇檔案」選取，再按「儲存影片」。只用手機就能完成。在社群應用程式內開啟時可能無法儲存，請用 Chrome 或 Safari 開啟。",
+    "faq.q3": "使用安全嗎？",
+    "faq.a3": "所選檔案的內容只在你的裝置上處理，不會傳送到外部，也不需註冊或安裝。從 Google 地圖匯出的時間軸 JSON 資料原樣包含住處和去過的地方，請注意妥善處理。將用本工具製作的影片或圖片發布到社群平台時，建議使用隱藏住處周邊等功能。",
+    "faq.q4": "應該選擇哪個檔案？",
+    "faq.a4": "選擇從手機 Google 地圖時間軸匯出的 .json 檔案。檔名因裝置而異，可能是 location-history.json 或 Timeline.json 等。",
+    "faq.q5": "可以只把旅行做成影片嗎？",
+    "faq.a5": "可以。選擇檔案後勾選「排除日常移動」，再按「儲存影片」，就會得到只包含旅行的 MP4。",
+    "faq.q6": "影片會顯示我家的位置嗎？",
+    "faq.a6": "「隱藏住處周邊」預設開啟，在包含現在住處、半徑約 5 公里的圓內不顯示路線。以前的住處不會隱藏，建議公開前先看一遍。",
     "about.title": "Timeline Visualizer 的功能",
     "about.description": "匯入從 Google 地圖匯出的時間軸 JSON 檔案，在地圖上查看移動紀錄。選擇時間範圍後，步行、火車、汽車、飛機等路線會以顏色區分並依序播放。也可以排除日常移動，只回顧旅行。可查看移動距離和時間，並儲存為圖片或影片。本工具不會記錄新的位置資訊。",
     "meta.title": "Timeline Visualizer — 在地圖上描繪你的 Google 地圖時間軸",
@@ -2031,7 +2124,7 @@ const I18N = {
     "masthead.sub": "在地圖上描繪你的 Google 地圖時間軸",
     "lang.toggleAria": "顯示語言",
 
-    "start.lead": "只要選擇 Google 地圖的時間軸檔案，你的移動紀錄就會在地圖上用 30 秒到 1 分鐘左右播放一遍。",
+    "start.lead": "只要選擇 Google 地圖的時間軸檔案，你的移動紀錄就會在地圖上用 30 秒到 1 分鐘左右播放一遍，還能儲存為影片。",
     "file.h": "開啟其他檔案",
     "drop.title": "選擇檔案",
     "drop.sub": "location-history.json（也可以拖放到這裡）",
@@ -2041,7 +2134,7 @@ const I18N = {
     "howto.summary": "如何匯出時間軸",
     "howto.iphone.html": "Google 地圖應用程式 →&nbsp;個人資料相片 →&nbsp;設定 →&nbsp;位置資訊與隱私 →&nbsp;<b>匯出時間軸資料</b> →&nbsp;儲存到檔案",
     "howto.android.html": "不是在地圖應用程式，而是在<b>裝置設定</b>中。設定 →&nbsp;位置資訊 →&nbsp;定位服務 →&nbsp;時間軸 →&nbsp;<b>匯出時間軸資料</b> →&nbsp;繼續 →&nbsp;選擇儲存位置",
-    "howto.note": "儲存下來的檔案名稱為 location-history.json。選單名稱可能因裝置與時期略有不同。",
+    "howto.note": "儲存下來的是 location-history.json 等 .json 檔案。選單名稱可能因裝置與時期略有不同。",
 
     "pick.h": "回顧",
     "pick.custom": "自選時間範圍",

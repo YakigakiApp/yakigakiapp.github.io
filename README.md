@@ -10,6 +10,7 @@ Public product websites and compatibility redirects for PATH.
 - [RatioFit](https://path-biz.com/ratiofit/)
 - [Timeline Visualizer](https://path-biz.com/timeline-visualizer/)
 - [Timeline Visualizer, English](https://path-biz.com/timeline-visualizer/en/)
+- [How to use Timeline Visualizer, Japanese article](https://path-biz.com/timeline-visualizer/how-to/)
 - [Commercial transaction disclosure](https://path-biz.com/legal/)
 - [Website privacy policy](https://path-biz.com/privacy/)
 - [Passage privacy policy](https://path-biz.com/passage/privacy/)

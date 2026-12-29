@@ -68,6 +68,7 @@ setAttr('<meta name="twitter:description"', "content", t("meta.ogDescription"));
 setAttr('<meta property="og:locale"', "content", "en_US");
 setAttr('<meta property="og:url"', "content", EN_URL);
 setAttr('<link rel="canonical"', "href", EN_URL);
+setAttr('<meta property="og:image" ', "content", JA_URL + "og-en.jpg");
 
 html = html.replace(/(<script type="application\/ld\+json">\n)([\s\S]*?)(\n<\/script>)/, (_, open, json, close) => {
   const data = JSON.parse(json.replaceAll(JA_URL, EN_URL));
@@ -105,6 +106,7 @@ swap('<a href="/">PATH</a>', '<a href="/?lang=en">PATH</a>');
 swap('<a href="/passage/">Passage</a>', '<a href="/passage/en/">Passage</a>');
 swap('<a href="/ratiofit/">RatioFit</a>', '<a href="/ratiofit/en/">RatioFit</a>');
 swap('    <a href="en/" lang="en" hreflang="en">English</a>\n', "");
+swap('      <p class="ja-only"><a href="how-to/">くわしい使い方と、うまくいかないとき</a></p>\n', ""); // 記事は日本語だけ
 swap('<a href="/privacy/">プライバシー情報 / Privacy</a>', '<a href="/privacy/">Privacy information</a>');
 swap('<a href="/legal/">特定商取引法に基づく表記 / Legal</a>', '<a href="/legal/?lang=en">Legal information</a>');
 

@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Timeline Visualizer の使い方｜Google マップのタイムラインを動画にするやり方</title>
+<meta name="description" content="Google マップのタイムラインを、地図の上を流れる旅の動画にするやり方です。iPhone と Android での書き出し方、Timeline Visualizer の使い方、安全性、メニューが見つからないときやファイルが読めないときの対処をまとめました。" />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<meta name="theme-color" content="#fbfaf8" />
+<link rel="canonical" href="https://path-biz.com/timeline-visualizer/how-to/" />
+<meta property="og:url" content="https://path-biz.com/timeline-visualizer/how-to/" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="PATH" />
+<meta property="og:locale" content="ja_JP" />
+<meta property="og:title" content="Timeline Visualizer の使い方｜Google マップのタイムラインを動画にするやり方" />
+<meta property="og:description" content="スマホだけでできる 3 つの手順と、安全性、うまくいかないときの対処。" />
+<meta property="og:image" content="https://path-biz.com/timeline-visualizer/og-ja.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317191d'/%3E%3Cpath d='M4 10.5 12 7.5 20 10.5 28 7.5v14L20 24.5 12 21.5 4 24.5z' fill='%23fff'/%3E%3Cpath d='M12 7.5v14M20 10.5v14' stroke='%2317191d' stroke-width='1.4'/%3E%3C/svg%3E" />
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-K0WB15YGY2"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-K0WB15YGY2');
+</script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3495204307936814" crossorigin="anonymous"></script>
+<style>
+  :root {
+    --bg: #fbfaf8; --field: #fff; --sunken: #f4f2ee; --line: #e8e5df; --line-2: #d5d1c8;
+    --ink: #17191d; --ink-2: #5f6570;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.9 -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Hiragino Sans", "Noto Sans JP", "Yu Gothic", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; overflow-wrap: break-word;
+  }
+  .wrap { width: min(680px, 100% - 40px); margin: 0 auto; }
+  a { color: inherit; text-decoration-color: var(--line-2); text-underline-offset: 4px; }
+  a:hover { text-decoration-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .crumbs { padding: 20px 0; font-size: 13px; color: var(--ink-2); }
+  .crumbs span { margin: 0 6px; }
+  h1 { font-size: clamp(25px, 6vw, 34px); line-height: 1.45; letter-spacing: -.02em; margin: 20px 0 12px; }
+  h1, h2, h3 { word-break: auto-phrase; text-wrap: balance; }
+  h2 { font-size: 22px; line-height: 1.5; margin: 56px 0 12px; padding-top: 20px; border-top: 1px solid var(--line); }
+  h3 { font-size: 17px; line-height: 1.6; margin: 32px 0 6px; }
+  p, ol, ul { margin: 0 0 16px; }
+  ol, ul { padding-left: 1.5em; }
+  li { margin-bottom: 6px; }
+  .date, small, figcaption { font-size: 13px; color: var(--ink-2); }
+  .short { background: var(--field); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin: 24px 0; }
+  .short p { margin: 0; }
+  .short ol { margin: 10px 0 12px; }
+  .note { background: var(--sunken); border-radius: 10px; padding: 14px 18px; font-size: 15px; }
+  figure { margin: 24px 0; }
+  figure img { display: block; width: min(100%, 300px); height: auto; border: 1px solid var(--line); border-radius: 10px; }
+  figcaption { margin-top: 8px; }
+  .go { display: inline-block; background: var(--ink); color: var(--field); text-decoration: none; font-weight: 600; border-radius: 10px; padding: 13px 22px; margin: 8px 0 16px; }
+  .go:hover { opacity: .88; }
+  footer { margin-top: 64px; border-top: 1px solid var(--line); padding: 24px 0 48px; font-size: 13px; color: var(--ink-2); }
+  footer nav { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+</style>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "@id": "https://path-biz.com/timeline-visualizer/how-to/#article",
+      "mainEntityOfPage": "https://path-biz.com/timeline-visualizer/how-to/",
+      "headline": "Timeline Visualizer の使い方｜Google マップのタイムラインを動画にするやり方",
+      "image": "https://path-biz.com/timeline-visualizer/og-ja.jpg",
+      "datePublished": "2026-12-29",
+      "dateModified": "2026-12-29",
+      "inLanguage": "ja",
+      "author": { "@type": "Organization", "@id": "https://path-biz.com/#organization", "name": "PATH", "url": "https://path-biz.com/" },
+      "publisher": { "@id": "https://path-biz.com/#organization" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "PATH", "item": "https://path-biz.com/" },
+        { "@type": "ListItem", "position": 2, "name": "Timeline Visualizer", "item": "https://path-biz.com/timeline-visualizer/" },
+        { "@type": "ListItem", "position": 3, "name": "使い方", "item": "https://path-biz.com/timeline-visualizer/how-to/" }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<div class="wrap">
+  <nav class="crumbs" aria-label="現在の場所"><a href="/">PATH</a><span aria-hidden="true">/</span><a href="/timeline-visualizer/">Timeline Visualizer</a><span aria-hidden="true">/</span>使い方</nav>
+
+  <main>
+    <h1>Timeline Visualizer の使い方<br />Google マップのタイムラインを動画にするやり方</h1>
+    <p class="date">2026年12月29日に、書き出しの手順を Google のヘルプと照らし合わせて確かめました。</p>
+
+    <p>Timeline Visualizer（タイムラインビジュアライザー）は、Google マップに残っている移動の記録を、地図の上を流れる 30 秒から 1 分ほどの動画にする無料のWebツールです。アプリではなく、ブラウザで開くだけで使えます。</p>
+
+    <div class="short">
+      <p><b>やり方は 3 つの手順です。</b></p>
+      <ol>
+        <li><a href="#export">スマホの Google マップから、タイムラインを書き出す</a></li>
+        <li><a href="#open">Timeline Visualizer で、そのファイルを選ぶ</a></li>
+        <li><a href="#save">「動画を保存」を押す</a></li>
+      </ol>
+      <p>スマホだけでできます。先に<a href="#safe">安全性</a>や、<a href="#trouble">うまくいかないとき</a>を読むこともできます。</p>
+    </div>
+    <a class="go" href="/timeline-visualizer/">Timeline Visualizer を開く</a>
+
+    <figure>
+      <img src="video-sample.webp" width="840" height="1050" alt="Timeline Visualizer で作った動画の最後の画面。世界地図に旅の経路が描かれ、上に「2026年旅の振り返り 38,969 km」と表示されている" />
+      <figcaption>動画の最後の画面。架空の旅で作った見本です。</figcaption>
+    </figure>
+    <h2 id="export">1. タイムラインを書き出す</h2>
+    <p>タイムラインはスマホの中に保存されています。取り出す場所は iPhone と Android で違い、Android ではマップアプリの中にありません。</p>
+
+    <h3 id="iphone">iPhone</h3>
+    <ol>
+      <li>Google マップのアプリを開き、右上のプロフィール写真をタップします。</li>
+      <li>「設定」をタップします。</li>
+      <li>「位置情報とプライバシー」をタップします。「個人的なコンテンツ」と表示されることもあります。</li>
+      <li>「位置情報の設定」にある「タイムライン データをエクスポート」をタップします。</li>
+      <li>共有の画面で「ファイルに保存」を選び、保存先を決めて「保存」をタップします。</li>
+    </ol>
+    <p>ファイルの名前は <b>location-history.json</b> です。あとで見つけやすいように、「このiPhone内」のフォルダに保存しておくと楽です。</p>
+
+    <h3 id="android">Android</h3>
+    <p>Google マップのアプリではなく、歯車の形をした端末の「設定」アプリから進みます。</p>
+    <ol>
+      <li>「設定」アプリを開きます。</li>
+      <li>「位置情報」→「位置情報サービス」→「タイムライン」の順にタップします。</li>
+      <li>「タイムライン データをエクスポート」をタップします。機種によっては「タイムラインをエクスポート」と表示されます。</li>
+      <li>「続行」をタップします。</li>
+      <li>保存先を選び、「保存」をタップします。</li>
+    </ol>
+    <p>「エクスポートが完了しました」という通知が出たら終わりです。ファイルの名前は端末によって違い、Timeline.json などになります。末尾が .json なら大丈夫です。</p>
+
+    <h2 id="open">2. ファイルを選ぶ</h2>
+    <ol>
+      <li>Chrome か Safari で <a href="/timeline-visualizer/">Timeline Visualizer</a> を開きます。SNS のアプリの中で開くと、保存できないことがあります。</li>
+      <li>「ファイルを選ぶ」を押し、書き出したファイルを選びます。</li>
+      <li>見たい期間を選びます。「2026年の旅」を押すと、その年の旅行だけを抜き出して再生します。7日、30日、1年、全期間もあります。</li>
+    </ol>
+    <p>通勤や買い物を外したいときは、「日常の移動を除く」を入れます。線の色は、徒歩、電車、車、飛行機などの移動手段を表します。</p>
+    <p>ファイルが手元になくても、「デモを見る」を押すと、架空の旅で動きを確かめられます。</p>
+
+    <h2 id="save">3. 動画を保存する</h2>
+    <p>「動画を保存」を押すと、MP4 の動画ができます。終わるまで画面を開いたままにして、できたら「ダウンロード」を押してください。1 枚の画像で残したいときは「画像を保存」を押します。</p>
+    <p>「自宅の周辺を隠す」が初めから入っていて、今の自宅を含む半径約 5km の円の中には線を出しません。前に住んでいた家や、よく行く場所は隠しません。公開する前に、一度動画を見ておくことをお勧めします。</p>
+
+    <h2 id="safe">安全に使えますか？</h2>
+    <ul>
+      <li><b>ファイルは送りません:</b> 選んだファイルの中身は、お使いの端末の中だけで処理します。動画を作るのも端末の中です。</li>
+      <li><b>登録もインストールもいりません:</b> Google アカウントへのログインも求めません。</li>
+      <li><b>外とやり取りするもの:</b> 地図の絵は OpenFreeMap から読み込むので、表示している地域は地図の配信元に伝わります。ページの訪問数と広告には Google の仕組みを使っています。</li>
+      <li><b>JSONデータの取り扱い:</b> Google マップから書き出したタイムラインのJSONデータは、自宅や行き先の記録がそのまま入っているため、取り扱いにご注意ください。</li>
+      <li><b>SNS に上げるとき:</b> 本ツールで作成した動画や画像を SNS に上げる際は、自宅を隠す機能などを使用することをお勧めします。</li>
+    </ul>
+    <p>同じ名前のツールやアプリがほかにもあります。この記事は path-biz.com の Timeline Visualizer の説明で、ほかのツールには当てはまりません。</p>
+
+    <h2 id="trouble">うまくいかないとき</h2>
+
+    <h3>「タイムライン」が見つからない</h3>
+    <p>まず Google マップのアプリを最新にしてください。タイムラインはアカウントごとに初めはオフなので、使ったことがなければ書き出す記録もありません。Android Go の端末では使えず、会社や学校のアカウント、国や地域によっても使えないことがあります。</p>
+
+    <h3>昔の記録が入っていない</h3>
+    <p>書き出されるのは、そのスマホの中にある記録だけです。よくある理由は次の 3 つです。</p>
+    <ul>
+      <li><b>機種変更:</b> スマホのデータ移行では、タイムラインは移りません。前のスマホでバックアップをオンにし、新しいスマホの Google マップで取り込む必要があります。</li>
+      <li><b>自動削除:</b> 3 か月、18 か月、36 か月のどれかで、古い記録を消す設定になっていることがあります。</li>
+      <li><b>初期化やアプリの削除:</b> スマホを初期化すると記録は消えます。iPhone では、Google マップのアプリを消したときも同じです。</li>
+    </ul>
+    <p>バックアップがあれば、取り戻せることがあります。Google マップでプロフィール写真 →「タイムライン」を開き、右上の雲のアイコンから、前の端末のバックアップを選んで「インポート」を押してください。昔の記録が見えるのを確かめてから、もう一度書き出します。前のスマホが手元にあれば、そちらから書き出すこともできます。</p>
+
+    <h3>「暗号化されたデータにアクセスできません」と出る</h3>
+    <p>バックアップを作ったスマホがまだ使えるなら、そのスマホでタイムラインの雲のアイコンを開きます。パスワードを聞かれたら入れ直すと、新しいスマホから取り込めるようになります。</p>
+    <p class="note">元のスマホがない場合、Google のヘルプはバックアップをすべて削除して作り直すよう案内しています。削除したバックアップは戻せないので、ほかに記録が残っていないかを先に確かめることをお勧めします。</p>
+
+    <h3>パソコンから書き出したい</h3>
+    <p>パソコン版の Google マップでは、タイムラインを使えなくなりました。スマホで書き出してから、Google ドライブや AirDrop、ケーブルなどでパソコンへ移してください。</p>
+
+    <h3>ファイルが読めない、開けない</h3>
+    <ul>
+      <li><b>途中で切れている:</b> 保存やコピーが終わる前に開くと起こります。終わるのを待つか、もう一度書き出してください。</li>
+      <li><b>クラウドに置いたまま:</b> ドライブなどから開けないときは、端末の中に保存し直してから選んでください。</li>
+      <li><b>ファイルが大きい:</b> 何年分もあると、数十 MB 以上になることがあります。スマホで読めないときは、パソコンの Chrome で試してください。</li>
+      <li><b>SNS アプリの中で開いている:</b> アプリの中のブラウザでは、ファイルの読み込みや保存がうまくいかないことがあります。Chrome か Safari で開き直してください。</li>
+    </ul>
+
+    <h3>機種変更に備えたい</h3>
+    <p>書き出したファイルを Google マップに戻すことはできません。記録を残すには、Google マップのタイムラインでバックアップをオンにしておきます。</p>
+
+    <h2 id="sources">確かめた資料</h2>
+    <ul>
+      <li><a href="https://support.google.com/maps/answer/6258979?hl=ja" target="_blank" rel="noopener">Google マップ タイムラインを管理する（Google マップ ヘルプ）</a></li>
+      <li><a href="https://support.google.com/maps/community-guide/427723957?hl=ja" target="_blank" rel="noopener">タイムラインについて よくある質問（Google マップ ヘルプ コミュニティ）</a></li>
+    </ul>
+    <p><small>Google は設定の画面を更新している途中で、名前や並びが変わることがあります。この記事と Timeline Visualizer は PATH が作ったもので、Google の公式ではありません。</small></p>
+  </main>
+
+  <footer>
+    <nav aria-label="フッター">
+      <a href="/">PATH</a>
+      <a href="/timeline-visualizer/">Timeline Visualizer</a>
+      <a href="/passage/">Passage</a>
+      <a href="/privacy/">プライバシー情報</a>
+      <a href="/legal/">特定商取引法に基づく表記</a>
+    </nav>
+  </footer>
+</div>
+</body>
+</html>
