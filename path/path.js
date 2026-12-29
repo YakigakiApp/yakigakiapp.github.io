@@ -16,6 +16,7 @@
     const destinations = {
         passage: { name: 'Passage', code: 'PSG', direction: -1, ja: '/passage/', en: '/passage/en/' },
         timeline: { name: 'Timeline Visualizer', code: 'TLV', direction: 0, ja: '/timeline-visualizer/', en: '/timeline-visualizer/en/' },
+        flight: { name: 'Flight Log Visualizer', code: 'FLV', direction: 0, ja: '/flight-log-visualizer/', en: '/flight-log-visualizer/en/' },
         ratiofit: { name: 'RatioFit', code: 'RTF', direction: 1, ja: '/ratiofit/', en: '/ratiofit/en/' }
     };
     const phases = {
@@ -97,8 +98,8 @@
         const description = document.querySelector('meta[name="description"]');
         if (description) {
             description.content = english
-                ? 'Capture your journeys. Retrace your steps. Shape your memories. Passage, Timeline Visualizer, and RatioFit. Begin a new journey with PATH.'
-                : 'PATHの公式サイト。旅行写真にフライト・鉄道ルートを重ねるPassage、Google マップの移動履歴を地図で再生するTimeline Visualizer、写真・動画の比率を切り抜かずに変更するRatioFitをご紹介します。';
+                ? 'Capture your journeys. Retrace your steps. Shape your memories. Passage, Timeline Visualizer, Flight Log Visualizer, and RatioFit. Begin a new journey with PATH.'
+                : 'PATHの公式サイト。旅行写真にフライト・鉄道ルートを重ねるPassage、Google マップの移動履歴を地図で再生するTimeline Visualizer、フライト記録を地図の動画にするFlight Log Visualizer、写真・動画の比率を切り抜かずに変更するRatioFitをご紹介します。';
         }
         const socialTitle = document.querySelector('meta[property="og:title"]');
         const socialDescription = document.querySelector('meta[property="og:description"]');

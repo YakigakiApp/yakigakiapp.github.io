@@ -135,6 +135,7 @@ body.lang-en h1 { font-size: clamp(48px, 4.75vw, 72px); line-height: 1.13; font-
 .destination-card { --card-accent: var(--blue); background: rgba(255, 255, 255, .96); border: 1px solid var(--line); border-radius: 15px; padding: 24px 28px 0; min-width: 0; box-shadow: 0 7px 22px rgba(44, 71, 95, .025); transition: opacity .7s ease, transform .7s ease, border-color .3s ease, box-shadow .3s ease; }
 .destination-card:hover { border-color: #b9c8d7; box-shadow: 0 12px 32px rgba(44, 71, 95, .055); }
 .destination-card.timeline-card { --card-accent: #5e8587; }
+.destination-card.flight-card { --card-accent: #9a6a1c; }
 .destination-card.ratiofit-card { --card-accent: #c58360; }
 .will-reveal:not(.is-visible) { opacity: .25; transform: translateY(32px); }
 .destination-card:focus-within { opacity: 1; transform: none; }
@@ -145,6 +146,7 @@ body.lang-en h1 { font-size: clamp(48px, 4.75vw, 72px); line-height: 1.13; font-
 .ticket-main > img { object-fit: cover; }
 .ticket-main > div { min-width: 0; }
 .timeline-icon { display: grid; place-items: center; background: #e9efec; color: #6f8e88; font-size: 37px; font-weight: 400; line-height: 1; }
+.flight-icon { display: grid; place-items: center; background: #17453e; color: #e2b35c; }
 .timeline-mark { display: grid; place-items: center; color: #769495; background: #eaf0ec; }
 .timeline-mark svg { width: 29px; height: 29px; }
 .ticket-title { min-width: 0; }
