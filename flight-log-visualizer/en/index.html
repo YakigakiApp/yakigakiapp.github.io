@@ -5244,14 +5244,22 @@ const trail = {
     this.origin = [first.x, first.y]; // 桁落ちを防ぐため、始めの点からの差で持つ
     this.west = Infinity;
     this.east = -Infinity;
-    for (const sc of show.scenes) for (const v of sc.verts) {
-      this.west = Math.min(this.west, v.x);
-      this.east = Math.max(this.east, v.x);
+    // 座標は前の線から続いているので、地球を回るたびに 1 つ隣の世界へずれていく。
+    // 何周しても描き落とさないよう、線ごとに、始めの点のある世界へ戻して持つ
+    for (const sc of show.scenes) for (const part of sc.parts) {
+      part.laps = this.lapsAt(sc.verts[part.first].x);
+      for (let i = part.first; i <= part.last; i++) {
+        this.west = Math.min(this.west, sc.verts[i].x - part.laps);
+        this.east = Math.max(this.east, sc.verts[i].x - part.laps);
+      }
     }
     this.levels = TRAIL_LEVELS.map(([zoom, meters]) => ({
       zoom, data: this.simplify(show, view, meters), dirty: true,
     }));
   },
+
+  /** 始めの点のある世界から、何周ぶん離れているか */
+  lapsAt(x) { return Math.round(x - this.origin[0]); },
 
   /** 色を CSS から読み直す。色は番号で持たせてあるので、線は作り直さない */
   dye() {
@@ -5269,9 +5277,10 @@ const trail = {
       const name = gap ? state.gaps[part.s].category : view[part.s].category;
       const kind = Math.max(0, CATEGORIES.indexOf(name in CATEGORY_SPEED ? name : "other"));
       const cell = meters / (40075017 * Math.cos((latOfY(sc.verts[part.first].y) * Math.PI) / 180));
-      let along = 0, a = sc.verts[part.first];
+      const home = (i) => ({ x: sc.verts[i].x - part.laps, y: sc.verts[i].y, t: sc.verts[i].t });
+      let along = 0, a = home(part.first);
       for (let i = part.first + 1; i <= part.last; i++) {
-        const b = sc.verts[i], len = Math.hypot(b.x - a.x, b.y - a.y);
+        const b = home(i), len = Math.hypot(b.x - a.x, b.y - a.y);
         if (len < cell && i < part.last) continue;
         if (!gap) {
           // 両端の升目と手段を 1 つの数に畳む (52 ビットなので、まず衝突しない)
@@ -5419,13 +5428,13 @@ const trail = {
     const zoom = map.getZoom(), [thin, mid, bold] = state.show.style.width;
     const base = args.defaultProjectionData.mainMatrix;
     // 世界は横に繰り返しているので、隣の世界が画面に掛かっていれば、そこにも描く
-    const seen = map.getBounds(), around = Math.round(mercX(map.getCenter().lng) - this.origin[0]);
+    const seen = map.getBounds(), worlds = [];
+    for (let w = Math.ceil(mercX(seen.getWest()) - 0.02 - this.east); w <= mercX(seen.getEast()) + 0.02 - this.west; w++) worlds.push(w);
     return {
       zoom, ratio: map.getPixelRatio(),
       width: zoom < 4 ? thin : zoom < 10 ? thin + ((mid - thin) * (zoom - 4)) / 6
         : mid + ((bold - mid) * (Math.min(zoom, 16) - 10)) / 6,
-      worlds: [around - 1, around, around + 1].filter((w) =>
-        this.east + w >= mercX(seen.getWest()) - 0.02 && this.west + w <= mercX(seen.getEast()) + 0.02),
+      worlds,
       /** 原点を (x, y) へずらした行列。ずらす計算は桁の多い側 (JS) で済ませる */
       shifted(x, y) {
         const m = Float32Array.from(base);
@@ -5527,7 +5536,7 @@ const trail = {
       gl.uniform3fv(u(this.dot, "u_ink"), this.ink);
       gl.uniform3fv(u(this.dot, "u_edge"), this.ring);
       for (const w of worlds) {
-        gl.uniformMatrix4fv(u(this.dot, "u_matrix"), false, shifted(head.x + w, head.y));
+        gl.uniformMatrix4fv(u(this.dot, "u_matrix"), false, shifted(head.x - this.lapsAt(head.x) + w, head.y));
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
       this.release(gl, [at]);
