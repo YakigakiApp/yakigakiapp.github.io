@@ -270,6 +270,36 @@ swap("    speedEl.value = back.speed;\n", "");
 swap("  const count = Math.ceil(((show.total + FILM_HOLD_MS) / 1000) * FILM_FPS)", "  const length = show.total / pace, count = Math.ceil(((length + FILM_HOLD_MS) / 1000) * FILM_FPS)");
 swap("      anim.resting = ms >= show.total;\n      anim.play = Math.min(ms, show.total);", "      anim.resting = ms >= length;\n      anim.play = Math.min(ms * pace, show.total);");
 
+/* ---- 線の太さ ----
+ * 同じ 2 つの空港の間を飛んだ回数で太くする。後の便ほど太い線を、前の便の上に重ねて
+ * 描くので、再生が進むほど、よく飛ぶ路線が太く育つ。
+ */
+swap("const TRAIL_FLOATS = 10;\n", `const TRAIL_FLOATS = 11;
+/*
+ * 同じ路線 (往復は合わせる) の何便目かで決める、線の太さの倍率。はじめの数便で違いが
+ * 分かり、その先はゆるやかに増えて、ROUTE_FULL 便で止まる。いちばん太くても空港の印
+ * からはみ出さない。
+ */
+const ROUTE_FAT = 2, ROUTE_FULL = 30;
+const routeFat = (n) => Math.round(10 + 10 * (ROUTE_FAT - 1) * Math.min(1, Math.log(n) / Math.log(ROUTE_FULL))) / 10;
+`);
+swap("    for (const sc of show.scenes) for (const part of sc.parts) {\n      part.laps =", `    const flown = new Map(); // 路線 → ここまでに飛んだ回数
+    for (const sc of show.scenes) for (const part of sc.parts) {
+      const { from, to } = view[part.s].flight, route = from < to ? from + to : to + from;
+      flown.set(route, (flown.get(route) || 0) + 1);
+      part.fat = routeFat(flown.get(route));
+      part.laps =`);
+swap("          // 両端の升目と手段を 1 つの数に畳む (52 ビットなので、まず衝突しない)", "          // 両端の升目と手段と太さを 1 つの数に畳む (52 ビットなので、まず衝突しない)");
+swap("          let h1 = kind, h2 = kind;", "          let h1 = kind + part.fat * 100, h2 = h1;");
+swap("len * (to - from), kind, gap ? 1 : 0);", "len * (to - from), kind, gap ? 1 : 0, part.fat);");
+swap("attribute vec2 a_kind; // 移動手段の番号、補完した区間か", "attribute vec3 a_kind; // 移動手段の番号、補完した区間か、太さの倍率");
+swap("varying float v_along; varying float v_scale;", "varying float v_along; varying float v_scale; varying float v_half;", 2);
+swap("        float r = u_half + 1.0 + u_glow;", "        v_half = u_half * a_kind.z;\n        float r = v_half + 1.0 + u_glow;");
+swap("      uniform float u_half; uniform float u_dash;", "      uniform float u_dash;");
+swap("(d - u_half) / u_glow", "(d - v_half) / u_glow");
+swap("(u_dash > 0.0 ? u_half : u_half * (1.0 - 0.2 * gap))", "(u_dash > 0.0 ? v_half : v_half * (1.0 - 0.2 * gap))");
+swap('"a_kind", 2, stride, 32, 1)', '"a_kind", 3, stride, 32, 1)');
+
 /* ---- 読み込み ---- */
 swap("Timeline Visualizer map initialisation failed.", `${NAME} map initialisation failed.`);
 cut("const READ_BYTES = ", "/* ============================================================\n * 日付索引 / 絞り込み", read("flights/parse.js") + "\n");

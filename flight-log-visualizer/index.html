@@ -5219,7 +5219,14 @@ function updateCamera(now) {
  * シェーダが「今」より先の線分を捨て、途中の線分は現在地で切る。地図と同じ
  * フレームで描かれるので、線も現在地も遅れない。
  */
-const TRAIL_FLOATS = 10;
+const TRAIL_FLOATS = 11;
+/*
+ * 同じ路線 (往復は合わせる) の何便目かで決める、線の太さの倍率。はじめの数便で違いが
+ * 分かり、その先はゆるやかに増えて、ROUTE_FULL 便で止まる。いちばん太くても空港の印
+ * からはみ出さない。
+ */
+const ROUTE_FAT = 2, ROUTE_FULL = 30;
+const routeFat = (n) => Math.round(10 + 10 * (ROUTE_FAT - 1) * Math.min(1, Math.log(n) / Math.log(ROUTE_FULL))) / 10;
 const GLOW_PX = 6;      // 線の縁から、光が消えるまでの幅
 const GLOW_SCALE = 0.5; // 光を描く画の細かさ (1px あたりの画素)。ぼけた光なので粗くてよい
 
@@ -5245,7 +5252,11 @@ const trail = {
     this.east = -Infinity;
     // 座標は前の線から続いているので、地球を回るたびに 1 つ隣の世界へずれていく。
     // 何周しても描き落とさないよう、線ごとに、始めの点のある世界へ戻して持つ
+    const flown = new Map(); // 路線 → ここまでに飛んだ回数
     for (const sc of show.scenes) for (const part of sc.parts) {
+      const { from, to } = view[part.s].flight, route = from < to ? from + to : to + from;
+      flown.set(route, (flown.get(route) || 0) + 1);
+      part.fat = routeFat(flown.get(route));
       part.laps = this.lapsAt(sc.verts[part.first].x);
       for (let i = part.first; i <= part.last; i++) {
         this.west = Math.min(this.west, sc.verts[i].x - part.laps);
@@ -5282,9 +5293,9 @@ const trail = {
         const b = home(i), len = Math.hypot(b.x - a.x, b.y - a.y);
         if (len < cell && i < part.last) continue;
         if (!gap) {
-          // 両端の升目と手段を 1 つの数に畳む (52 ビットなので、まず衝突しない)
+          // 両端の升目と手段と太さを 1 つの数に畳む (52 ビットなので、まず衝突しない)
           const n = [a.x, a.y, b.x, b.y].map((v) => Math.round(v / cell));
-          let h1 = kind, h2 = kind;
+          let h1 = kind + part.fat * 100, h2 = h1;
           for (const v of n) { h1 = Math.imul(h1 ^ v, 0x9e3779b1); h1 ^= h1 >>> 15; h2 = Math.imul(h2 ^ v, 0x85ebca77); h2 ^= h2 >>> 13; }
           const key = (h1 >>> 6) * 67108864 + (h2 >>> 6);
           if (drawn.has(key)) { a = b; continue; }
@@ -5293,7 +5304,7 @@ const trail = {
         const put = (from, to) => {
           const at = (k) => [a.x - x0 + (b.x - a.x) * k, a.y - y0 + (b.y - a.y) * k];
           const when = (k) => a.t + (b.t - a.t) * k;
-          out.push(...at(from), ...at(to), when(from), when(to), along + len * from, len * (to - from), kind, gap ? 1 : 0);
+          out.push(...at(from), ...at(to), when(from), when(to), along + len * from, len * (to - from), kind, gap ? 1 : 0, part.fat);
         };
         if (!state.zone) put(0, 1); else for (const [from, to] of outsideZone(a, b)) put(from, to);
         along += len;
@@ -5330,10 +5341,10 @@ const trail = {
     this.line = program(`
       precision highp float;
       attribute vec2 a_corner; // x: 0 = 始点側 / 1 = 終点側、y: -1 / 1 = 線の両脇
-      attribute vec4 a_ab; attribute vec4 a_when; attribute vec2 a_kind; // 移動手段の番号、補完した区間か
+      attribute vec4 a_ab; attribute vec4 a_when; attribute vec3 a_kind; // 移動手段の番号、補完した区間か、太さの倍率
       uniform mat4 u_matrix; uniform vec2 u_view; uniform float u_now; uniform float u_half; uniform float u_glow;
       uniform vec3 u_colors[${CATEGORIES.length}];
-      varying vec2 v_pos; varying float v_len; varying vec4 v_color; varying float v_along; varying float v_scale;
+      varying vec2 v_pos; varying float v_len; varying vec4 v_color; varying float v_along; varying float v_scale; varying float v_half;
       void main() {
         vec2 a = a_ab.xy, b = a_ab.zw;
         if (a_when.x >= u_now) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -5343,7 +5354,8 @@ const trail = {
         vec2 sa = ca.xy / ca.w * u_view, sb = cb.xy / cb.w * u_view;
         float len = length(sb - sa);
         vec2 dir = len > 0.0001 ? (sb - sa) / len : vec2(1.0, 0.0);
-        float r = u_half + 1.0 + u_glow;
+        v_half = u_half * a_kind.z;
+        float r = v_half + 1.0 + u_glow;
         float x = a_corner.x > 0.5 ? len + r : -r;
         float y = a_corner.y * r;
         vec2 p = sa + dir * x + vec2(-dir.y, dir.x) * y;
@@ -5352,17 +5364,17 @@ const trail = {
         v_along = a_when.z; v_scale = len > 0.0001 ? a_when.w * k / len : 0.0;
       }`, `
       precision highp float;
-      uniform float u_half; uniform float u_dash; uniform float u_world; uniform float u_glow;
-      varying vec2 v_pos; varying float v_len; varying vec4 v_color; varying float v_along; varying float v_scale;
+      uniform float u_dash; uniform float u_world; uniform float u_glow;
+      varying vec2 v_pos; varying float v_len; varying vec4 v_color; varying float v_along; varying float v_scale; varying float v_half;
       void main() {
         float d = length(vec2(v_pos.x - clamp(v_pos.x, 0.0, v_len), v_pos.y)); // 端を丸めた太線
         float gap = step(0.5, v_color.a);
         float alpha;
         if (u_glow > 0.0) { // 縁から離れるほど薄い光。補完した区間は控えめに
-          float far = clamp((d - u_half) / u_glow, 0.0, 1.0);
+          float far = clamp((d - v_half) / u_glow, 0.0, 1.0);
           alpha = (1.0 - far) * (1.0 - far) * (1.0 - 0.45 * gap);
         } else {
-          alpha = clamp((u_dash > 0.0 ? u_half : u_half * (1.0 - 0.2 * gap)) + 0.5 - d, 0.0, 1.0);
+          alpha = clamp((u_dash > 0.0 ? v_half : v_half * (1.0 - 0.2 * gap)) + 0.5 - d, 0.0, 1.0);
           if (gap > 0.5 && u_dash > 0.0) { // 記録が途切れた区間は点線
             float at = (v_along + clamp(v_pos.x, 0.0, v_len) * v_scale) * u_world;
             if (mod(at, u_dash * 2.0) > u_dash) alpha = 0.0;
@@ -5457,7 +5469,7 @@ const trail = {
     if (level.dirty) { gl.bufferData(gl.ARRAY_BUFFER, level.data, gl.STATIC_DRAW); level.dirty = false; }
     const stride = TRAIL_FLOATS * 4;
     used.push(this.attr(gl, p, "a_ab", 4, stride, 0, 1), this.attr(gl, p, "a_when", 4, stride, 16, 1),
-      this.attr(gl, p, "a_kind", 2, stride, 32, 1));
+      this.attr(gl, p, "a_kind", 3, stride, 32, 1));
     gl.uniform2fv(u("u_view"), view);
     gl.uniform3fv(u("u_colors"), this.colors);
     gl.uniform1f(u("u_now"), anim.play);
